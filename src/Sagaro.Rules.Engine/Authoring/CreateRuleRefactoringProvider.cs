@@ -26,7 +26,7 @@ public sealed class CreateRuleRefactoringProvider : CodeRefactoringProvider
             return;
         }
 
-        ExpressionSyntax? target = FindTarget(root, context.Span);
+        SyntaxNode? target = FindTarget(root, context.Span);
         if (target is null)
         {
             return;
@@ -45,14 +45,24 @@ public sealed class CreateRuleRefactoringProvider : CodeRefactoringProvider
         }
     }
 
-    /// <summary>The call / member access / 'new' that the selection or caret is on.</summary>
-    private static ExpressionSyntax? FindTarget(SyntaxNode root, TextSpan span)
+    /// <summary>
+    /// A selected statement (the selection covers exactly it), or the call / member access / 'new' / attribute that the
+    /// selection or caret is on. Declarations get nothing.
+    /// </summary>
+    private static SyntaxNode? FindTarget(SyntaxNode root, TextSpan span)
     {
         SyntaxNode node = root.FindNode(span, getInnermostNodeForTie: true);
+        if (!span.IsEmpty && node.AncestorsAndSelf().OfType<StatementSyntax>().FirstOrDefault(s => s.Span == span) is { } statement and not BlockSyntax)
+        {
+            return statement;
+        }
+
         foreach (SyntaxNode n in node.AncestorsAndSelf())
         {
             switch (n)
             {
+                case AttributeSyntax attribute:
+                    return attribute;
                 case InvocationExpressionSyntax inv:
                     return inv;
                 case ObjectCreationExpressionSyntax oc:
@@ -67,7 +77,7 @@ public sealed class CreateRuleRefactoringProvider : CodeRefactoringProvider
         return null;
     }
 
-    private static IEnumerable<(string Label, RuleDraft Draft)> BuildDrafts(ExpressionSyntax target, SemanticModel model, Document document, CancellationToken cancellationToken)
+    private static IEnumerable<(string Label, RuleDraft Draft)> BuildDrafts(SyntaxNode target, SemanticModel model, Document document, CancellationToken cancellationToken)
     {
         if (SelectionGeneralizer.Generalize(target, model, cancellationToken) is not { } pattern)
         {
@@ -87,7 +97,7 @@ public sealed class CreateRuleRefactoringProvider : CodeRefactoringProvider
         });
 
         // Replace rule: when the codebase already has a wrapper for this API, pre-fill the replacement.
-        if (symbol is IMethodSymbol method)
+        if (target is ExpressionSyntax && symbol is IMethodSymbol method)
         {
             foreach (Wrapper wrapper in WrapperDetector.FindWrappersOf(method, model.Compilation, cancellationToken).Take(1))
             {
