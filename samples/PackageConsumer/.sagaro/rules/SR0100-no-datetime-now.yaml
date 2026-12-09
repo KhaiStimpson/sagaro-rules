@@ -1,0 +1,6 @@
+# Repo rule: every project in this repo.
+id: SR0100
+title: "Don't use DateTime.Now"
+severity: warning
+message: "Use TimeProvider instead of DateTime.Now"
+match: "System.DateTime.Now"

@@ -1,0 +1,6 @@
+# Repo rule: Contoso.Billing overrides it with its own SR0101.
+id: SR0101
+title: "Don't write to the console"
+severity: warning
+message: "Use ILogger instead of Console.WriteLine"
+match: "System.Console.WriteLine($value$)"

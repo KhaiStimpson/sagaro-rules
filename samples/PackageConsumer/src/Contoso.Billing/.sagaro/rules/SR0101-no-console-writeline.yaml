@@ -1,0 +1,6 @@
+# Project rule: same id as the repo rule, so this one wins in Contoso.Billing.
+id: SR0101
+title: "Billing: no console output"
+severity: warning
+message: "Billing logs through IAuditLog, not Console.WriteLine"
+match: "System.Console.WriteLine($value$)"

@@ -1,0 +1,6 @@
+# Project rule: only Contoso.Billing.
+id: SR0102
+title: "Don't new up HttpClient"
+severity: warning
+message: "Inject IHttpClientFactory instead of new HttpClient()"
+match: "new System.Net.Http.HttpClient()"

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Package verification: packs Sagaro.Rules (Release, into a temp folder), checks its layout and Roslyn 4.8
+    compatibility, evaluates the buildTransitive rule wiring, and builds samples/PackageConsumer from the package.
+    Slow (dotnet pack, build and msbuild in child processes), so every test carries the trait Category=Integration.
+    How to skip or run only these: docs/packaging.md.
+  -->
+
+</Project>

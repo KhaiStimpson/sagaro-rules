@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Built with the Roslyn 4.8 compiler (VS 2022 17.8 / .NET 8 SDK era), the oldest Roslyn the analyzers support,
+    to prove Engine + Core load and run there. Sagaro.Rules comes from Directory.Build.props.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- C# 12 is the newest language version the 4.8 compiler knows. -->
+    <LangVersion>12</LangVersion>
+    <!-- .NET 9+ SDKs point the build at their own compiler (RoslynCompilerType=Core) and so override the toolset
+         package's paths. Any other value is left alone, which lets Microsoft.Net.Compilers.Toolset's props win. -->
+    <RoslynCompilerType>ToolsetPackage</RoslynCompilerType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Net.Compilers.Toolset" Version="4.8.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- The .NET 10 targeting pack's own source generators need Roslyn 4.14 and would only add CS9057 noise here;
+       any CS9057 left in this build is about Sagaro.Rules, and the verification fails on it. -->
+  <Target Name="SagaroDropNewerFrameworkGenerators" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="$([System.String]::Copy('%(Analyzer.Identity)').Contains('Microsoft.NETCore.App.Ref'))" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Evidence for the verification: which compiler this project was built with. -->
+  <Target Name="SagaroReportCompiler" AfterTargets="CoreCompile">
+    <Message Importance="high" Text="SagaroCompiler: $(RoslynTasksAssembly)" />
+  </Target>
+
+</Project>

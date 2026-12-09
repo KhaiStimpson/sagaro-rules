@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    A customer repo that uses Sagaro Rules from the NuGet package only: no project references into src/,
+    no hand-wired AdditionalFiles. Deliberately does not import samples/ or the root Directory.Build.props.
+    Verified by tools/pack-and-verify.ps1 and tests/Sagaro.Rules.Package.Tests.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The version to test; tools/pack-and-verify.ps1 passes the one it just packed. -->
+    <SagaroRulesVersion Condition="'$(SagaroRulesVersion)' == ''">*-*</SagaroRulesVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Sagaro.Rules" Version="$(SagaroRulesVersion)" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
