@@ -1,0 +1,116 @@
+using System.Collections.Immutable;
+using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Sagaro.Rules.Core.Matching;
+using Sagaro.Rules.Core.Rules;
+using Sagaro.Rules.Core.Scoping;
+
+namespace Sagaro.Rules.Core.Evaluation;
+
+/// <summary>
+/// The rules a project runs, compiled once and indexed by pattern root (kind + key name) so a syntax node only
+/// meets the patterns that could match it. Built from a <see cref="RuleLoadResult"/>; <see cref="Errors"/> holds the
+/// load problems plus anything wrong with a pattern, so every host reports the same SR9999s.
+/// </summary>
+public sealed class RuleSet
+{
+    private RuleSet(ImmutableArray<CompiledRule> rules, ImmutableArray<RuleLoadError> errors)
+    {
+        Rules = rules;
+        Errors = errors;
+        Index = rules
+            .Where(r => r.Pattern is not null)
+            .GroupBy(r => (r.Pattern!.Kind, r.Pattern.KeyName))
+            .ToDictionary(g => g.Key, g => g.ToImmutableArray());
+    }
+
+    public static RuleSet Empty { get; } = new(ImmutableArray<CompiledRule>.Empty, ImmutableArray<RuleLoadError>.Empty);
+
+    public ImmutableArray<CompiledRule> Rules { get; }
+
+    /// <summary>Every problem (load and compile), each reported as SR9999. Warnings don't stop their rule.</summary>
+    public ImmutableArray<RuleLoadError> Errors { get; }
+
+    internal IReadOnlyDictionary<(PatternRootKind Kind, string KeyName), ImmutableArray<CompiledRule>> Index { get; }
+
+    public static RuleSet Create(IEnumerable<RuleFile> files) => Create(RuleLoader.Load(files));
+
+    public static RuleSet Create(RuleLoadResult loaded)
+    {
+        ImmutableArray<CompiledRule>.Builder rules = ImmutableArray.CreateBuilder<CompiledRule>();
+        ImmutableArray<RuleLoadError>.Builder errors = ImmutableArray.CreateBuilder<RuleLoadError>();
+        errors.AddRange(loaded.Errors);
+        foreach (Rule rule in loaded.Rules)
+        {
+            if (Compile(rule, errors) is { } compiled)
+            {
+                rules.Add(compiled);
+            }
+        }
+
+        return new RuleSet(rules.ToImmutable(), errors.ToImmutable());
+    }
+
+    /// <summary>Compiles one rule; null (with the reasons in <paramref name="errors"/>) when it can't run.</summary>
+    internal static CompiledRule? Compile(Rule rule, ICollection<RuleLoadError> errors)
+    {
+        if (rule.Kind != RuleKind.Match)
+        {
+            // require / forbid: parsed and modelled; their checks run in a later version.
+            return new CompiledRule(rule, null, CompiledScope.Create(rule));
+        }
+
+        int before = errors.Count;
+        PatternCompileResult compiled = CompiledPattern.Compile(rule);
+        if (compiled.Error is not null)
+        {
+            errors.Add(Error(rule, "match", compiled.Error));
+        }
+
+        HashSet<string> bound = new(PlaceholderCode.Create(rule.Match).Placeholders.Select(m => m.Groups[1].Value), StringComparer.Ordinal);
+        if (rule.Replace is { } replace)
+        {
+            CheckPlaceholders(rule, "replace", replace, bound, errors);
+            PlaceholderCode code = PlaceholderCode.Create(replace);
+            ExpressionSyntax parsed = SyntaxFactory.ParseExpression(code.Code);
+            if (string.IsNullOrWhiteSpace(replace))
+            {
+                errors.Add(Error(rule, "replace", "'replace' is empty. Write the code that replaces each match, e.g. $value$.IsBlank(), or remove 'replace' for a rule that only reports."));
+            }
+            else if (parsed.ContainsDiagnostics)
+            {
+                errors.Add(Error(rule, "replace", $"'replace' isn't valid C#: {CompiledPattern.DescribeFirstError(parsed, code)}. "
+                    + "Write the code that replaces each match, using the placeholders from 'match', e.g. $value$.IsBlank()."));
+            }
+        }
+
+        if (rule.Message is { } message)
+        {
+            CheckPlaceholders(rule, "message", message, bound, errors);
+        }
+
+        return errors.Count == before && compiled.Pattern is { } pattern ? new CompiledRule(rule, pattern, CompiledScope.Create(rule)) : null;
+    }
+
+    private static void CheckPlaceholders(Rule rule, string key, string template, HashSet<string> bound, ICollection<RuleLoadError> errors)
+    {
+        foreach (string name in CompiledPattern.PlaceholderRegex.Matches(template).Cast<Match>().Select(m => m.Groups[1].Value).Distinct())
+        {
+            if (bound.Contains(name))
+            {
+                continue;
+            }
+
+            string available = bound.Count == 0 ? "'match' has no placeholders" : "'match' binds " + string.Join(", ", bound.Select(b => "$" + b + "$"));
+            errors.Add(Error(rule, key, $"'{key}' uses ${name}$, but 'match' doesn't bind it, so there's nothing to fill it with ({available}). "
+                + $"Use a placeholder from 'match', or add ${name}$ to 'match'."));
+        }
+    }
+
+    private static RuleLoadError Error(Rule rule, string key, string message)
+    {
+        Rule.KeyLocation location = rule.LocationOf(key);
+        return new RuleLoadError(rule.Path, message, location.Span, location.LineSpan, isWarning: false);
+    }
+}

@@ -1,161 +1,423 @@
 using System.Text;
+using Sagaro.Rules.Core.Scoping;
+using Sagaro.Rules.Core.Yaml;
 
 namespace Sagaro.Rules.Core.Rules;
 
 /// <summary>
-/// Parses the tiny YAML subset rule files use: <c>key: value</c> scalars and one level of
-/// <c>- item</c> lists. Hand-rolled so the analyzer ships with zero dependencies
-/// (analyzer dependency loading is painful in VS / VS Code).
+/// Parses a rule file (format v1, docs/rule-format.md) into a <see cref="Rule"/>, collecting every problem with
+/// the line it is on. Unknown keys are warnings; everything else that's wrong stops the rule from running.
 /// </summary>
 public static class RuleParser
 {
+    /// <summary>The severities a rule file may use.</summary>
+    public static IReadOnlyList<string> Severities { get; } = ["error", "warning", "info", "hidden"];
+
+    private static readonly string[] TopKeys =
+        ["id", "title", "severity", "message", "enabled", "helpUrl", "match", "replace", "usings", "examples", "scope", "require", "forbid"];
+
+    private static readonly string[] ExampleKeys = ["bad", "good"];
+    private static readonly string[] ScopeKeys = ["include", "exclude", "projects"];
+    private static readonly string[] RequireKeys = ["on", "derivesFrom", "withAttribute", "anyAttribute"];
+    private static readonly string[] ForbidKeys = ["namespaces"];
+
     public static RuleParseResult Parse(string path, string text)
     {
+        YamlDocument document = YamlReader.Read(text);
         Rule rule = new() { Path = path };
-        List<string> errors = [];
-        string? currentList = null;
-        int lineNo = 0;
-
-        foreach (string rawLine in text.Split('\n'))
+        Context context = new(path, rule);
+        foreach (YamlProblem problem in document.Problems)
         {
-            lineNo++;
-            string line = StripComment(rawLine.TrimEnd('\r'));
-            if (line.Trim().Length == 0)
-            {
-                continue;
-            }
-
-            string trimmed = line.TrimStart();
-            if (trimmed.StartsWith("- ", StringComparison.Ordinal) || trimmed == "-")
-            {
-                if (currentList is null)
-                {
-                    errors.Add($"line {lineNo}: list item without a list key");
-                    continue;
-                }
-
-                string item = Unquote(trimmed.Substring(1).Trim());
-                if (currentList == "USINGS")
-                {
-                    rule.Usings.Add(item);
-                }
-
-                continue;
-            }
-
-            int colon = trimmed.IndexOf(':');
-            if (colon <= 0)
-            {
-                errors.Add($"line {lineNo}: expected 'key: value'");
-                continue;
-            }
-
-            string key = trimmed.Substring(0, colon).Trim().ToUpperInvariant();
-            string value = trimmed.Substring(colon + 1).Trim();
-            currentList = null;
-
-            if (value.Length == 0)
-            {
-                currentList = key; // start of a list (or an empty scalar)
-                continue;
-            }
-
-            value = Unquote(value);
-            switch (key)
-            {
-                case "ID":
-                    rule.Id = value;
-                    break;
-                case "TITLE":
-                    rule.Title = value;
-                    break;
-                case "MESSAGE":
-                    rule.Message = value;
-                    break;
-                case "SEVERITY":
-                    rule.Severity = value;
-                    break;
-                case "MATCH":
-                    rule.Match = value;
-                    break;
-                case "REPLACE":
-                    rule.Replace = value;
-                    break;
-                case "ENABLED":
-                    rule.Enabled = !string.Equals(value, "false", StringComparison.OrdinalIgnoreCase);
-                    break;
-                case "USINGS":
-                    rule.Usings.Add(value);
-                    break;
-                default:
-                    break; // unknown keys are ignored so newer rule files still load
-            }
+            context.Errors.Add(new RuleLoadError(path, problem.Message, problem.Span, problem.LineSpan, isWarning: false));
         }
 
-        if (string.IsNullOrWhiteSpace(rule.Id))
+        foreach (YamlEntry entry in document.Entries)
         {
-            errors.Add("missing 'id'");
+            rule.KeyLocations[entry.Key] = new Rule.KeyLocation(entry.Span, entry.LineSpan);
+            ReadTopLevel(context, entry);
         }
 
-        if (rule.Enabled && string.IsNullOrWhiteSpace(rule.Match))
-        {
-            errors.Add("missing 'match'");
-        }
-
-        if (rule.DiagnosticSeverity is null)
-        {
-            errors.Add($"unknown severity '{rule.Severity}' (use error, warning, info or hidden)");
-        }
-
+        Validate(context);
         if (string.IsNullOrWhiteSpace(rule.Title))
         {
             rule.Title = rule.Id;
         }
 
-        return new RuleParseResult(string.IsNullOrWhiteSpace(rule.Id) ? null : rule, errors);
+        return new RuleParseResult(string.IsNullOrWhiteSpace(rule.Id) ? null : rule, context.Errors);
     }
 
-    /// <summary>Quotes a value for writing to a rule file.</summary>
+    /// <summary>Quotes a value for writing to a rule file (YAML double quotes).</summary>
     public static string Quote(string value)
     {
         StringBuilder sb = new("\"");
-        sb.Append(value.Replace("\"", "\\\""));
+        foreach (char c in value)
+        {
+            sb.Append(c switch
+            {
+                '\\' => "\\\\",
+                '"' => "\\\"",
+                '\n' => "\\n",
+                '\r' => "\\r",
+                '\t' => "\\t",
+                _ => c.ToString(),
+            });
+        }
+
         sb.Append('"');
         return sb.ToString();
     }
 
-    private static string StripComment(string line)
+    private static void ReadTopLevel(Context c, YamlEntry entry)
     {
-        // '#' starts a comment unless it is inside quotes.
-        char? quote = null;
-        for (int i = 0; i < line.Length; i++)
+        Rule rule = c.Rule;
+        switch (entry.Key)
         {
-            char c = line[i];
-            if (quote is null && (c == '"' || c == '\''))
-            {
-                quote = c;
-            }
-            else if (quote == c)
-            {
-                quote = null;
-            }
-            else if (quote is null && c == '#' && (i == 0 || char.IsWhiteSpace(line[i - 1])))
-            {
-                return line.Substring(0, i);
-            }
-        }
+            case "id":
+                rule.Id = c.Scalar(entry) ?? "";
+                break;
+            case "title":
+                rule.Title = c.Scalar(entry) ?? "";
+                break;
+            case "severity":
+                rule.Severity = c.Scalar(entry) ?? "warning";
+                if (!Severities.Contains(rule.Severity))
+                {
+                    c.Error(entry, $"Unknown severity '{rule.Severity}'. Use error, warning, info or hidden.");
+                }
 
-        return line;
+                break;
+            case "message":
+                rule.Message = c.Scalar(entry);
+                break;
+            case "enabled":
+                string? enabled = c.Scalar(entry);
+                if (enabled is "true" or "false")
+                {
+                    rule.Enabled = enabled == "true";
+                }
+                else if (enabled is not null)
+                {
+                    c.Error(entry, $"'enabled' must be true or false, not '{enabled}'.");
+                }
+
+                break;
+            case "helpUrl":
+                string? url = c.Scalar(entry);
+                if (url is null)
+                {
+                    break;
+                }
+
+                if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                {
+                    rule.HelpUrl = url;
+                }
+                else
+                {
+                    c.Warning(entry, $"'helpUrl' must be an absolute http(s) link, e.g. https://wiki.contoso.com/{RuleIdOr(rule, "SR0001")}. The default help link is used instead.");
+                }
+
+                break;
+            case "match":
+                rule.Match = c.Scalar(entry) ?? "";
+                break;
+            case "replace":
+                rule.Replace = c.Scalar(entry);
+                break;
+            case "usings":
+                foreach (string ns in c.List(entry))
+                {
+                    rule.Usings.Add(ns);
+                }
+
+                break;
+            case "examples":
+                rule.Examples = new RuleExamples();
+                foreach (YamlEntry child in c.Map(entry, "bad and good"))
+                {
+                    c.Track(entry, child);
+                    switch (child.Key)
+                    {
+                        case "bad":
+                            rule.Examples.Bad = c.Scalar(child, entry.Key);
+                            break;
+                        case "good":
+                            rule.Examples.Good = c.Scalar(child, entry.Key);
+                            break;
+                        default:
+                            c.UnknownKey(child, ExampleKeys, entry.Key);
+                            break;
+                    }
+                }
+
+                break;
+            case "scope":
+                rule.Scope = new RuleScope();
+                foreach (YamlEntry child in c.Map(entry, "include, exclude or projects"))
+                {
+                    c.Track(entry, child);
+                    IList<string>? target = child.Key switch
+                    {
+                        "include" => rule.Scope.Include,
+                        "exclude" => rule.Scope.Exclude,
+                        "projects" => rule.Scope.Projects,
+                        _ => null,
+                    };
+                    if (target is null)
+                    {
+                        c.UnknownKey(child, ScopeKeys, entry.Key);
+                        continue;
+                    }
+
+                    foreach (string glob in c.List(child, entry.Key))
+                    {
+                        target.Add(glob);
+                        if (!Glob.TryParse(glob, out _, out string? why))
+                        {
+                            c.Error(child, $"The glob '{glob}' in 'scope.{child.Key}' can't be used: {why}. "
+                                + (child.Key == "projects"
+                                    ? "Project globs match assembly names and use * and ?, e.g. \"Contoso.Domain*\"."
+                                    : "File globs are relative to the folder that holds .sagaro/ and use * (any characters in a name), ** (any number of folders) and ? (one character), e.g. \"src/**\"."));
+                        }
+                    }
+                }
+
+                break;
+            case "require":
+                rule.Require = new RequireSpec();
+                foreach (YamlEntry child in c.Map(entry, "on, derivesFrom, withAttribute and anyAttribute"))
+                {
+                    c.Track(entry, child);
+                    switch (child.Key)
+                    {
+                        case "on":
+                            rule.Require.On = c.Scalar(child, entry.Key) ?? "";
+                            break;
+                        case "derivesFrom":
+                            rule.Require.DerivesFrom = c.Scalar(child, entry.Key);
+                            break;
+                        case "withAttribute":
+                            rule.Require.WithAttribute = c.Scalar(child, entry.Key);
+                            break;
+                        case "anyAttribute":
+                            foreach (string attribute in c.List(child, entry.Key))
+                            {
+                                rule.Require.AnyAttribute.Add(attribute);
+                            }
+
+                            break;
+                        default:
+                            c.UnknownKey(child, RequireKeys, entry.Key);
+                            break;
+                    }
+                }
+
+                break;
+            case "forbid":
+                rule.Forbid = new ForbidSpec();
+                foreach (YamlEntry child in c.Map(entry, "namespaces"))
+                {
+                    c.Track(entry, child);
+                    if (child.Key == "namespaces")
+                    {
+                        foreach (string ns in c.List(child, entry.Key))
+                        {
+                            rule.Forbid.Namespaces.Add(ns);
+                        }
+                    }
+                    else
+                    {
+                        c.UnknownKey(child, ForbidKeys, entry.Key);
+                    }
+                }
+
+                break;
+            default:
+                c.UnknownKey(entry, TopKeys, parent: null);
+                break;
+        }
     }
 
-    private static string Unquote(string value)
+    private static void Validate(Context c)
     {
-        if (value.Length >= 2 && (value[0] == '"' || value[0] == '\'') && value[value.Length - 1] == value[0])
+        Rule rule = c.Rule;
+        if (string.IsNullOrWhiteSpace(rule.Id))
         {
-            string inner = value.Substring(1, value.Length - 2);
-            return value[0] == '"' ? inner.Replace("\\\"", "\"") : inner.Replace("''", "'");
+            c.Errors.Add(new RuleLoadError(c.Path, "This rule has no id, so it can't run. Add a line like 'id: SR0001' with an unused id from SR0001 to SR4999."));
         }
 
-        return value;
+        List<string> kinds = [];
+        if (rule.KeyLocations.ContainsKey("match"))
+        {
+            kinds.Add("match");
+        }
+
+        if (rule.Require is not null)
+        {
+            kinds.Add("require");
+        }
+
+        if (rule.Forbid is not null)
+        {
+            kinds.Add("forbid");
+        }
+
+        if (kinds.Count > 1)
+        {
+            c.Error(rule.LocationOf(kinds[1]), $"This rule has both '{kinds[0]}' and '{kinds[1]}', but a rule checks one thing. Keep one of them and move the other into its own rule file.");
+        }
+        else if (kinds.Count == 0 && rule.Enabled)
+        {
+            c.Error(Rule.KeyLocation.FileStart, "This rule has nothing to check. Add one of 'match' (a C# pattern), 'require' or 'forbid'.");
+        }
+        else if (kinds.Count == 1 && kinds[0] == "match" && string.IsNullOrWhiteSpace(rule.Match))
+        {
+            c.Error(rule.LocationOf("match"), "'match' is empty. Write the C# code to look for, e.g. match: \"System.DateTime.Now\".");
+        }
+
+        if (rule.Require is { } require && kinds.Count == 1)
+        {
+            if (require.On.Length == 0)
+            {
+                c.Error(rule.LocationOf("require"), "'require' needs 'on: class' or 'on: method' to say what it checks.");
+            }
+            else if (require.On is not "class" and not "method")
+            {
+                c.Error(rule.LocationOf("require.on"), $"'require.on' must be class or method, not '{require.On}'.");
+            }
+
+            if (require.AnyAttribute.Count == 0)
+            {
+                c.Error(rule.LocationOf("require"), "'require' needs at least one attribute under 'anyAttribute': the class or method must carry one of them.");
+            }
+        }
+
+        if (rule.Forbid is { Namespaces.Count: 0 } && kinds.Count == 1)
+        {
+            c.Error(rule.LocationOf("forbid"), "'forbid' needs at least one namespace under 'namespaces', e.g. namespaces: [Microsoft.EntityFrameworkCore].");
+        }
+
+        if (rule.Kind != RuleKind.Match)
+        {
+            string kind = rule.Kind == RuleKind.Require ? "require" : "forbid";
+            foreach (string key in new[] { "replace", "usings" })
+            {
+                if (rule.KeyLocations.ContainsKey(key))
+                {
+                    c.Warning(rule.LocationOf(key), $"'{key}' only works with 'match', so it's ignored in a {kind} rule. Remove it.");
+                }
+            }
+        }
+
+        if (rule.Examples is { Bad: null, Good: null })
+        {
+            c.Warning(rule.LocationOf("examples"), "'examples' has neither 'bad' nor 'good', so there is nothing to test. Add a bad example (code the rule should flag) and a good one.");
+        }
+    }
+
+    private static string RuleIdOr(Rule rule, string fallback) => string.IsNullOrWhiteSpace(rule.Id) ? fallback : rule.Id;
+
+    /// <summary>Levenshtein distance, for "did you mean".</summary>
+    private static int Distance(string a, string b)
+    {
+        int[] previous = Enumerable.Range(0, b.Length + 1).ToArray();
+        for (int i = 1; i <= a.Length; i++)
+        {
+            int[] current = new int[b.Length + 1];
+            current[0] = i;
+            for (int j = 1; j <= b.Length; j++)
+            {
+                int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
+            }
+
+            previous = current;
+        }
+
+        return previous[b.Length];
+    }
+
+    private sealed class Context(string path, Rule rule)
+    {
+        public string Path { get; } = path;
+
+        public Rule Rule { get; } = rule;
+
+        public List<RuleLoadError> Errors { get; } = [];
+
+        public void Track(YamlEntry parent, YamlEntry child) =>
+            Rule.KeyLocations[parent.Key + "." + child.Key] = new Rule.KeyLocation(child.Span, child.LineSpan);
+
+        public string? Scalar(YamlEntry entry, string? parent = null)
+        {
+            switch (entry.Value.Kind)
+            {
+                case YamlValueKind.Scalar:
+                    return entry.Value.Text;
+                case YamlValueKind.Empty:
+                    return null;
+                default:
+                    Error(entry, $"'{Name(entry, parent)}' should be a single value, not a {(entry.Value.Kind == YamlValueKind.List ? "list" : "section")}.");
+                    return null;
+            }
+        }
+
+        public IReadOnlyList<string> List(YamlEntry entry, string? parent = null)
+        {
+            switch (entry.Value.Kind)
+            {
+                case YamlValueKind.List:
+                    return entry.Value.Items;
+                case YamlValueKind.Scalar:
+                    return [entry.Value.Text!];
+                case YamlValueKind.Empty:
+                    return [];
+                default:
+                    Error(entry, $"'{Name(entry, parent)}' should be a list ([a, b] or '- item' lines), not a section.");
+                    return [];
+            }
+        }
+
+        public IReadOnlyList<YamlEntry> Map(YamlEntry entry, string expectedKeys)
+        {
+            if (entry.Value.Kind is YamlValueKind.Map)
+            {
+                return entry.Value.Entries;
+            }
+
+            if (entry.Value.Kind is not YamlValueKind.Empty)
+            {
+                Error(entry, $"'{entry.Key}' should be a section: put {expectedKeys} on the lines below it, indented by two spaces.");
+            }
+
+            return [];
+        }
+
+        public void UnknownKey(YamlEntry entry, IReadOnlyList<string> known, string? parent)
+        {
+            string name = Name(entry, parent);
+            string? suggestion = known
+                .Select(k => (Key: k, Distance: string.Equals(k, entry.Key, StringComparison.OrdinalIgnoreCase) ? 0 : Distance(k.ToUpperInvariant(), entry.Key.ToUpperInvariant())))
+                .Where(k => k.Distance <= 2)
+                .OrderBy(k => k.Distance)
+                .Select(k => k.Key)
+                .FirstOrDefault();
+            string hint = suggestion is null
+                ? $"Known keys{(parent is null ? "" : " under '" + parent + "'")}: {string.Join(", ", known)}."
+                : $"Did you mean '{(parent is null ? "" : parent + ".")}{suggestion}'?";
+            Warning(entry, $"Unknown key '{name}' is ignored; the rule still loads. {hint}");
+        }
+
+        public void Error(YamlEntry entry, string message) => Error(new Rule.KeyLocation(entry.Span, entry.LineSpan), message);
+
+        public void Error(Rule.KeyLocation location, string message) =>
+            Errors.Add(new RuleLoadError(Path, message, location.Span, location.LineSpan, isWarning: false));
+
+        public void Warning(YamlEntry entry, string message) => Warning(new Rule.KeyLocation(entry.Span, entry.LineSpan), message);
+
+        public void Warning(Rule.KeyLocation location, string message) =>
+            Errors.Add(new RuleLoadError(Path, message, location.Span, location.LineSpan, isWarning: true));
+
+        private static string Name(YamlEntry entry, string? parent) => parent is null ? entry.Key : parent + "." + entry.Key;
     }
 }

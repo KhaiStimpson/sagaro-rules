@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Sagaro.Rules.Core.Rules;
@@ -43,23 +44,35 @@ public sealed class CompiledPattern
     public static PatternCompileResult Compile(Rule rule)
     {
         Dictionary<string, Placeholder> placeholders = [];
-        string code = PlaceholderRegex.Replace(rule.Match, m =>
+        PlaceholderCode code = PlaceholderCode.Create(rule.Match);
+        foreach (Match m in code.Placeholders)
         {
-            string name = m.Groups[1].Value;
-            string id = PlaceholderPrefix + name;
+            string id = PlaceholderPrefix + m.Groups[1].Value;
             string? type = m.Groups[2].Success ? m.Groups[2].Value.Trim() : null;
             if (!placeholders.TryGetValue(id, out Placeholder? existing) || existing.Type is null)
             {
-                placeholders[id] = new Placeholder(name, type);
+                placeholders[id] = new Placeholder(m.Groups[1].Value, type);
             }
+        }
 
-            return id;
-        });
+        if (code.Code.Trim().StartsWith("[", StringComparison.Ordinal))
+        {
+            return PatternCompileResult.Failure("'match' is an attribute pattern, which this version of Sagaro Rules can't run yet. "
+                + "Match an expression instead: a method call, member access, 'new' expression or name.");
+        }
 
-        ExpressionSyntax root = SyntaxFactory.ParseExpression(code);
+        ExpressionSyntax root = SyntaxFactory.ParseExpression(code.Code);
         if (root.ContainsDiagnostics)
         {
-            return PatternCompileResult.Failure($"'match' is not a valid C# expression: {root.GetDiagnostics().First().GetMessage(CultureInfo.InvariantCulture)}");
+            StatementSyntax statement = SyntaxFactory.ParseStatement(code.Code);
+            if (!statement.ContainsDiagnostics && statement is not ExpressionStatementSyntax)
+            {
+                return PatternCompileResult.Failure("'match' is a statement pattern, which this version of Sagaro Rules can't run yet. "
+                    + "Match an expression instead: a method call, member access, 'new' expression or name.");
+            }
+
+            return PatternCompileResult.Failure($"'match' isn't valid C#: {DescribeFirstError(root, code)}. "
+                + "Write it as code you could paste into a method, with $name$ placeholders, e.g. string.IsNullOrWhiteSpace($value:string$).");
         }
 
         while (root is ParenthesizedExpressionSyntax p)
@@ -77,8 +90,26 @@ public sealed class CompiledPattern
                 PatternCompileResult.Success(new CompiledPattern(rule, root, placeholders, PatternRootKind.ObjectCreation, t)),
             IdentifierNameSyntax id when !placeholders.ContainsKey(id.Identifier.ValueText) =>
                 PatternCompileResult.Success(new CompiledPattern(rule, root, placeholders, PatternRootKind.Identifier, id.Identifier.ValueText)),
-            _ => PatternCompileResult.Failure("'match' must be a method call, member access, 'new' expression or name (statement patterns are not supported yet)"),
+            _ => PatternCompileResult.Failure($"'match' is a {root.Kind()} ({rule.Match.Trim()}), which Sagaro Rules can't match yet. "
+                + "Start the pattern with a method call, member access, 'new' expression or name, e.g. System.DateTime.Now."),
         };
+    }
+
+    /// <summary>The C# parser's first message and where it is in the author's text, e.g. <c>) expected (column 27)</c>.</summary>
+    internal static string DescribeFirstError(SyntaxNode parsed, PlaceholderCode code)
+    {
+        Diagnostic first = parsed.GetDiagnostics().First(d => d.Severity == DiagnosticSeverity.Error);
+        int position = Math.Min(first.Location.SourceSpan.Start, code.Code.Length);
+        string before = code.Code.Substring(0, position);
+        int line = before.Count(c => c == '\n');
+        int column = code.OriginalColumn(position);
+        if (line > 0)
+        {
+            column -= code.OriginalColumn(before.LastIndexOf('\n') + 1) - 1;
+        }
+
+        string where = line > 0 ? $"line {line + 1}, column {column}" : $"column {column}";
+        return $"{first.GetMessage(CultureInfo.InvariantCulture)} ({where})";
     }
 
     /// <summary>The method or member name an expression ends in (<c>a.B</c> → <c>B</c>), if any.</summary>

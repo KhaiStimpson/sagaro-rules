@@ -11,13 +11,22 @@ public sealed class RuleBuilder
 {
     private readonly List<string> _usings = [];
     private readonly List<string> _extraLines = [];
+    private readonly List<string> _include = [];
+    private readonly List<string> _exclude = [];
+    private readonly List<string> _projects = [];
+    private readonly List<string> _forbidNamespaces = [];
     private string _id = "SR0001";
-    private string _match = "System.DateTime.Now";
+    private string? _match = "System.DateTime.Now";
     private string? _title;
     private string? _severity;
     private string? _message;
     private string? _replace;
+    private string? _helpUrl;
+    private string? _bad;
+    private string? _good;
     private bool? _enabled;
+    private bool _forbid;
+    private (string On, string[] AnyAttribute)? _require;
     private string _folder = TestPaths.RepoRules;
     private string? _fileName;
 
@@ -53,6 +62,13 @@ public sealed class RuleBuilder
         return this;
     }
 
+    /// <summary>Leaves <c>match</c> out (e.g. for a require or forbid rule).</summary>
+    public RuleBuilder WithoutMatch()
+    {
+        _match = null;
+        return this;
+    }
+
     public RuleBuilder ReplacingWith(string replace)
     {
         _replace = replace;
@@ -62,6 +78,58 @@ public sealed class RuleBuilder
     public RuleBuilder WithUsing(string ns)
     {
         _usings.Add(ns);
+        return this;
+    }
+
+    public RuleBuilder WithHelpUrl(string url)
+    {
+        _helpUrl = url;
+        return this;
+    }
+
+    /// <summary>Adds <c>examples</c>, written as <c>|</c> blocks.</summary>
+    public RuleBuilder WithExamples(string? bad, string? good)
+    {
+        _bad = bad;
+        _good = good;
+        return this;
+    }
+
+    /// <summary>Adds <c>scope.include</c> globs.</summary>
+    public RuleBuilder Including(params string[] globs)
+    {
+        _include.AddRange(globs);
+        return this;
+    }
+
+    /// <summary>Adds <c>scope.exclude</c> globs.</summary>
+    public RuleBuilder Excluding(params string[] globs)
+    {
+        _exclude.AddRange(globs);
+        return this;
+    }
+
+    /// <summary>Adds <c>scope.projects</c> assembly-name globs.</summary>
+    public RuleBuilder InProjects(params string[] assemblyGlobs)
+    {
+        _projects.AddRange(assemblyGlobs);
+        return this;
+    }
+
+    /// <summary>Makes this a <c>require</c> rule (and drops <c>match</c>).</summary>
+    public RuleBuilder Requiring(string on, params string[] anyAttribute)
+    {
+        _require = (on, anyAttribute);
+        _match = null;
+        return this;
+    }
+
+    /// <summary>Makes this a <c>forbid</c> rule (and drops <c>match</c>).</summary>
+    public RuleBuilder Forbidding(params string[] namespaces)
+    {
+        _forbid = true;
+        _forbidNamespaces.AddRange(namespaces);
+        _match = null;
         return this;
     }
 
@@ -107,6 +175,7 @@ public sealed class RuleBuilder
         }
 
         AppendIfSet(yaml, "message", _message);
+        AppendIfSet(yaml, "helpUrl", _helpUrl);
         AppendIfSet(yaml, "match", _match);
         AppendIfSet(yaml, "replace", _replace);
         if (_enabled is false)
@@ -123,6 +192,33 @@ public sealed class RuleBuilder
             }
         }
 
+        if (_bad is not null || _good is not null)
+        {
+            yaml.Append("examples:\n");
+            AppendBlock(yaml, "bad", _bad);
+            AppendBlock(yaml, "good", _good);
+        }
+
+        if (_include.Count + _exclude.Count + _projects.Count > 0)
+        {
+            yaml.Append("scope:\n");
+            AppendFlowList(yaml, "  include", _include);
+            AppendFlowList(yaml, "  exclude", _exclude);
+            AppendFlowList(yaml, "  projects", _projects);
+        }
+
+        if (_require is { } require)
+        {
+            yaml.Append("require:\n  on: ").Append(require.On).Append('\n');
+            AppendFlowList(yaml, "  anyAttribute", require.AnyAttribute);
+        }
+
+        if (_forbid)
+        {
+            yaml.Append("forbid:\n");
+            AppendFlowList(yaml, "  namespaces", _forbidNamespaces);
+        }
+
         foreach (string line in _extraLines)
         {
             yaml.Append(line).Append('\n');
@@ -137,7 +233,29 @@ public sealed class RuleBuilder
     {
         if (value is not null)
         {
-            yaml.Append(key).Append(": \"").Append(value.Replace("\"", "\\\"", StringComparison.Ordinal)).Append("\"\n");
+            yaml.Append(key).Append(": ").Append(RuleParser.Quote(value)).Append('\n');
+        }
+    }
+
+    private static void AppendBlock(StringBuilder yaml, string key, string? value)
+    {
+        if (value is null)
+        {
+            return;
+        }
+
+        yaml.Append("  ").Append(key).Append(": |\n");
+        foreach (string line in value.TrimEnd('\n').Split('\n'))
+        {
+            yaml.Append("    ").Append(line).Append('\n');
+        }
+    }
+
+    private static void AppendFlowList(StringBuilder yaml, string key, IReadOnlyCollection<string> items)
+    {
+        if (items.Count > 0)
+        {
+            yaml.Append(key).Append(": [").Append(string.Join(", ", items.Select(RuleParser.Quote))).Append("]\n");
         }
     }
 }

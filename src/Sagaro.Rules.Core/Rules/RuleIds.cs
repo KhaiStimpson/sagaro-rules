@@ -21,6 +21,12 @@ public static class RuleIds
     /// <summary>A rule file that can't be loaded.</summary>
     public const string InvalidRuleId = "SR9999";
 
+    /// <summary>Where each id's default help page lives: append the id and <c>.md</c> (see <see cref="DefaultHelpUrl"/>).</summary>
+    public const string HelpUrlBase = "https://github.com/KhaiStimpson/sagaro-rules/blob/main/docs/diagnostics/";
+
+    /// <summary>The help link a diagnostic gets when its rule has no <c>helpUrl</c>, e.g. <c>.../docs/diagnostics/SR0001.md</c>.</summary>
+    public static string DefaultHelpUrl(string id) => HelpUrlBase + Normalize(id) + ".md";
+
     /// <summary>Formats a pool number as an id, e.g. <c>42</c> → <c>SR0042</c>.</summary>
     public static string Format(int number) => Prefix + number.ToString("0000", CultureInfo.InvariantCulture);
 
