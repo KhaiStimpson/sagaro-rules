@@ -6,6 +6,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Discovery;
+using Sagaro.Rules.Core.Inference;
 
 namespace Sagaro.Rules.Engine.Authoring;
 
@@ -16,9 +17,6 @@ namespace Sagaro.Rules.Engine.Authoring;
 [ExportCodeRefactoringProvider(LanguageNames.CSharp, Name = nameof(CreateRuleRefactoringProvider)), Shared]
 public sealed class CreateRuleRefactoringProvider : CodeRefactoringProvider
 {
-    private static readonly SymbolDisplayFormat TypeFormat = SymbolDisplayFormat.CSharpErrorMessageFormat
-        .WithMiscellaneousOptions(SymbolDisplayFormat.CSharpErrorMessageFormat.MiscellaneousOptions & ~SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
-
     public override async Task ComputeRefactoringsAsync(CodeRefactoringContext context)
     {
         SyntaxNode? root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
@@ -71,18 +69,12 @@ public sealed class CreateRuleRefactoringProvider : CodeRefactoringProvider
 
     private static IEnumerable<(string Label, RuleDraft Draft)> BuildDrafts(ExpressionSyntax target, SemanticModel model, Document document, CancellationToken cancellationToken)
     {
-        ISymbol? symbol = model.GetSymbolInfo(target, cancellationToken).Symbol;
-        if (symbol is null)
+        if (SelectionGeneralizer.Generalize(target, model, cancellationToken) is not { } pattern)
         {
             yield break;
         }
 
-        (string? match, string display) = Generalize(target, symbol);
-        if (match is null)
-        {
-            yield break;
-        }
-
+        (string match, string display, ISymbol symbol) = (pattern.Match, pattern.Display, pattern.Symbol);
         string from = $"{Path.GetFileName(document.FilePath)}: {target}";
 
         // Ban rule: always available.
@@ -116,42 +108,4 @@ public sealed class CreateRuleRefactoringProvider : CodeRefactoringProvider
             }
         }
     }
-
-    /// <summary>
-    /// Selection → pattern: arguments become typed placeholders named after the parameters,
-    /// and the type is fully qualified so the pattern works from any file.
-    /// </summary>
-    private static (string? Match, string Display) Generalize(ExpressionSyntax target, ISymbol symbol)
-    {
-        switch (symbol)
-        {
-            case IMethodSymbol { MethodKind: MethodKind.Constructor } ctor:
-                return ($"new {TypeName(ctor.ContainingType)}({string.Join(", ", ctor.Parameters.Select(Placeholder))})",
-                        $"new {ctor.ContainingType.Name}(...)");
-
-            case IMethodSymbol m:
-                IMethodSymbol original = m.ReducedFrom ?? m;
-                if (original.IsStatic && !original.IsExtensionMethod)
-                {
-                    return ($"{TypeName(m.ContainingType)}.{m.Name}({string.Join(", ", m.Parameters.Select(Placeholder))})",
-                            $"{TypeName(m.ContainingType)}.{m.Name}(...)");
-                }
-
-                ITypeSymbol receiverType = m.ReducedFrom is not null ? m.ReceiverType! : m.ContainingType;
-                return ($"$target:{TypeName(receiverType)}$.{m.Name}({string.Join(", ", m.Parameters.Select(Placeholder))})",
-                        $"{receiverType.Name}.{m.Name}(...)");
-
-            case IPropertySymbol or IFieldSymbol when symbol.IsStatic:
-                return ($"{TypeName(symbol.ContainingType)}.{symbol.Name}", $"{TypeName(symbol.ContainingType)}.{symbol.Name}");
-
-            case IPropertySymbol or IFieldSymbol:
-                return ($"$target:{TypeName(symbol.ContainingType)}$.{symbol.Name}", $"{symbol.ContainingType.Name}.{symbol.Name}");
-        }
-
-        return (null, target.ToString());
-    }
-
-    private static string Placeholder(IParameterSymbol parameter) => $"${parameter.Name}:{parameter.Type.ToDisplayString(TypeFormat)}$";
-
-    private static string TypeName(ITypeSymbol type) => type.ToDisplayString(TypeFormat);
 }
