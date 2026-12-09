@@ -36,6 +36,8 @@ public sealed class RuleSet
 
     public static RuleSet Create(IEnumerable<RuleFile> files) => Create(RuleLoader.Load(files));
 
+    internal static RuleSet FromCompiled(IEnumerable<CompiledRule> rules) => new(rules.ToImmutableArray(), ImmutableArray<RuleLoadError>.Empty);
+
     public static RuleSet Create(RuleLoadResult loaded)
     {
         ImmutableArray<CompiledRule>.Builder rules = ImmutableArray.CreateBuilder<CompiledRule>();

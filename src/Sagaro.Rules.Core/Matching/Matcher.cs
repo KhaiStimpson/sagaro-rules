@@ -56,6 +56,15 @@ public static class Matcher
         return new MatchResult(bindings.ToDictionary(p => pattern.Placeholders[p.Key].Name, p => p.Value));
     }
 
+    /// <summary>The structural step alone (no semantics): placeholder name → bound code, or null when the shapes differ.</summary>
+    internal static IReadOnlyDictionary<string, ExpressionSyntax>? TryMatchStructure(CompiledPattern pattern, ExpressionSyntax candidate)
+    {
+        Dictionary<string, ExpressionSyntax> bindings = [];
+        return MatchRoot(pattern, candidate, bindings)
+            ? bindings.ToDictionary(p => pattern.Placeholders[p.Key].Name, p => p.Value)
+            : null;
+    }
+
     /// <summary>Same declaration, ignoring generic construction and extension-method reduction.</summary>
     public static bool SameSymbol(ISymbol? a, ISymbol? b)
     {

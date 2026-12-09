@@ -16,12 +16,7 @@ namespace Sagaro.Rules.Testing;
 /// </summary>
 public sealed class TestHost
 {
-    private static readonly ImmutableArray<MetadataReference> References =
-        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-            .Split(System.IO.Path.PathSeparator)
-            .Where(p => System.IO.Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal) || System.IO.Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll")
-            .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
-            .ToImmutableArray();
+    private static readonly ImmutableArray<MetadataReference> References = TestReferences.Framework;
 
     public TestHost()
     {
