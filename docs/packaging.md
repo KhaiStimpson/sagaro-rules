@@ -1,0 +1,96 @@
+# Packaging
+
+Sagaro Rules ships as one NuGet package, **`Sagaro.Rules`**, built by `src/Sagaro.Rules.Package`. Until a feed is chosen it is a local `.nupkg` in `artifacts/packages/` (see [releasing.md](releasing.md)).
+
+## What's in the package
+
+| Entry | Why |
+|---|---|
+| `analyzers/dotnet/cs/Sagaro.Rules.Engine.dll` | Analyzer, code fixes, create-rule refactoring, discovery. |
+| `analyzers/dotnet/cs/Sagaro.Rules.Core.dll` | Rules, matcher, discovery heuristics; loads next to the Engine in the host's analyzer context. |
+| `buildTransitive/Sagaro.Rules.props` | Defaults (`SagaroRulesAutoInclude`), `CompilerVisibleProperty` for `SagaroRulesRoot`. |
+| `buildTransitive/Sagaro.Rules.targets` | Finds the repo root and adds the `.sagaro` files as `AdditionalFiles`. |
+| `build/Sagaro.Rules.props`, `build/Sagaro.Rules.targets` | Import the `buildTransitive` files, for NuGet clients that don't read `buildTransitive/`. |
+| `README.md` | The package readme. |
+| `icon.png` | Only once `assets/icon/sagaro-rules-128.png` exists (the slot is wired; packing skips it until then). |
+
+No `lib/` assets and no dependencies: `DevelopmentDependency=true` (consumers get `PrivateAssets=all`), `IncludeBuildOutput=false`, `SuppressDependenciesWhenPacking=true`. Release notes come from the `CHANGELOG.md` section for the packed version (else `Unreleased`). License: MIT (`PackageLicenseExpression`), an assumption until the repo has a `LICENSE` file.
+
+The version lives in one place: `VersionPrefix` (and an optional `VersionSuffix`) in the root `Directory.Build.props`.
+
+## How rule files reach the analyzer
+
+A project needs only the `PackageReference`. The `.targets` add these as `AdditionalFiles`:
+
+| Files | Layer |
+|---|---|
+| `<project folder>/.sagaro/rules/**/*.yaml` (and `.yml`) | project rules |
+| `<root>/.sagaro/rules/**/*.yaml` (and `.yml`) | repo rules |
+| `<root>/.sagaro/dismissed.yaml` (if it exists) | dismissed discovery suggestions |
+| `<root>/.sagaro/baseline/*.json` | baselines |
+
+Rule files are removed from `None`, so Solution Explorer shows them once (as `AdditionalFiles`).
+
+### Finding the root
+
+No marker file is needed. In order:
+
+1. **`$(SagaroRulesRoot)`**, if you set it (in the project or a `Directory.Build.props`). A relative path is relative to the project folder.
+2. Otherwise, **walk up from the project's parent folder** and take the first folder that contains a `.sagaro` folder. The walk **stops at the folder that contains `.git`** (a folder or, in a worktree or submodule, a file), so a repo never picks up rules from outside itself, such as a `.sagaro` in your user profile. It also stops after 16 levels.
+3. Otherwise, if the **project folder itself** contains `.sagaro`, the project folder is the root (a project at the repo root). Its rules are then added once, not twice.
+4. Otherwise there is no root, and only project rules (if any) are used.
+
+A project that sits next to `.git` never looks above itself. With `.sagaro` folders at several ancestor levels, the nearest one wins: Sagaro Rules has two layers (repo and project), not one per folder.
+
+MSBuild has no loops and `GetDirectoryNameOfFileAbove` only finds files, so the walk is unrolled in the `.targets`; it is plain property evaluation, so IDEs see the same items as `dotnet build`.
+
+### Switches
+
+| Property | Default | Effect |
+|---|---|---|
+| `SagaroRulesRoot` | found as above | The folder whose `.sagaro/` applies to every project. Visible to the analyzer as `build_property.SagaroRulesRoot`. |
+| `SagaroRulesAutoInclude` | `true` | `false` adds no `.sagaro` files; wire `AdditionalFiles` yourself. |
+
+The analyzer gets the assembly name (for `scope.projects`) from the compilation, so no other property is passed through.
+
+### In this repo
+
+`samples/Directory.Build.props` and `samples/Directory.Build.targets` import the package's own `buildTransitive` files from `src/Sagaro.Rules.Package` and reference Engine + Core as analyzers, so the dev loop uses the same wiring without packing.
+
+## Verification
+
+| What | Where |
+|---|---|
+| Pack, list the package, clear the cached copy, build a clean consumer, assert the diagnostics | `tools/pack-and-verify.ps1` (PowerShell 7, any OS) |
+| The same, automated, in a temp copy with a unique prerelease version | `tests/Sagaro.Rules.Package.Tests` |
+| Rule wiring (root discovery, `.git` boundary, de-duplication, `None` removal, switches) by real MSBuild evaluation | `RuleFileWiringTests` |
+| Exact package entries and nuspec metadata | `PackageContentsTests` |
+| Roslyn 4.8 compatibility | `RoslynCompatibilityTests` |
+
+`samples/PackageConsumer` is the consumer: its own `Directory.Build.props`/`.targets`/`Directory.Packages.props` (nothing from `src/`), its own `nuget.config` (`Sagaro.Rules` only from `artifacts/packages`), repo rules in `.sagaro/rules` and three projects:
+
+- `Contoso.Billing`: repo rules, a project override of `SR0101` and a project-only `SR0102`.
+- `Contoso.Shipping`: repo rules only.
+- `Contoso.Roslyn48`: built by the **Roslyn 4.8 compiler** (`Microsoft.Net.Compilers.Toolset` 4.8.0, `LangVersion` 12). .NET 9+ SDKs override a toolset package's compiler paths unless `RoslynCompilerType` is set to something other than `Core`/`Framework`, so the project sets it. The 4.8 `csc.dll` runs on the .NET 10 runtime (its runtimeconfig rolls forward), so it can still target `net10.0`; the .NET 10 targeting pack's own source generators need Roslyn 4.14 and are dropped from that one project, so any CS9057 left is about Sagaro.Rules. The build prints `SagaroCompiler: <path>` as evidence of which compiler ran.
+
+### Roslyn compatibility check
+
+Core and Engine must load in hosts with Roslyn 4.8. `RoslynCompatibilityTests` reads the assemblies **out of the packed `.nupkg`** with `System.Reflection.Metadata` and fails if:
+
+- any `Microsoft.CodeAnalysis*` reference is newer than `4.8.0.0`, or
+- any reference is neither in the package nor provided by a Roslyn 4.8 host: `netstandard` 2.0, the Roslyn compiler/workspace assemblies, and the netstandard2.0 dependencies of `Microsoft.CodeAnalysis.Common` / `Workspaces.Common` 4.8.0, each capped at the assembly version those packages ship (for example `System.Collections.Immutable` 7.0.0.0).
+
+It also builds the `Contoso.Roslyn48` consumer and fails on CS8032/CS8033/CS9057 (analyzer can't load) or AD0001 (analyzer threw), and if `SR0100` isn't reported there.
+
+### Running the tests
+
+```powershell
+dotnet test                                                        # everything, including the package tests
+dotnet test -- --filter-not-trait "Category=Integration" --ignore-exit-code 8   # skip the slow ones
+dotnet test --project tests/Sagaro.Rules.Package.Tests             # only the package tests
+./tools/pack-and-verify.ps1                                        # the manual end-to-end check
+```
+
+(`--ignore-exit-code 8`: Microsoft.Testing.Platform exits with 8 when an assembly runs zero tests, which is what the filter does to the package tests.)
+
+The package tests need network access on a cold NuGet cache (`Microsoft.Net.Compilers.Toolset` 4.8.0 comes from nuget.org), and they delete the unique `sagaro.rules/<version>` folder they created in the global packages folder when they finish.

@@ -40,7 +40,10 @@ These screenshots were taken before the rename, so they show the working name "H
 ```powershell
 dotnet test                                      # Core + Engine tests (xunit.v3 on Microsoft.Testing.Platform)
 dotnet build samples/Contoso.Orders              # fails: SR0003 is an error (that's the point)
+./tools/pack-and-verify.ps1                      # packs artifacts/packages/Sagaro.Rules.<version>.nupkg and builds samples/PackageConsumer from it
 ```
+
+In your own repo, the package is all you need: `<PackageReference Include="Sagaro.Rules" Version="0.1.0" PrivateAssets="all" />`, then rules in `.sagaro/rules/` at the repo root and in any project folder. How the package finds them: [docs/packaging.md](docs/packaging.md). Releasing: [docs/releasing.md](docs/releasing.md), [CHANGELOG.md](CHANGELOG.md).
 
 Open `SagaroRules.sln` in VS 2026 or VS Code, then open `samples/Contoso.Orders/Extensions/StringExtensions.cs` and press Ctrl+. on `IsBlank`.
 In VS Code, a newly created rule file shows up after a project reload (a known gap, see design section 15).
@@ -50,12 +53,16 @@ In VS Code, a newly created rule file shows up after a project reload (a known g
 ```
 src/Sagaro.Rules.Core/        rules (parse, load, layer), pattern compiler + matcher, wrapper discovery, rule file writer; no host glue
 src/Sagaro.Rules.Engine/      analyzer, code fix, create-rule refactoring, discovery (SR9000); Roslyn host glue over Core
+src/Sagaro.Rules.Package/     packs the Sagaro.Rules NuGet package: Engine + Core as analyzers, buildTransitive rule wiring
 tests/Sagaro.Rules.Testing/   shared test kit: A.Rule() builder, in-memory TestHost, snippets
 tests/Sagaro.Rules.Core.Tests/    parser, loader/layering, id pool, pattern compiler, rule file writer
 tests/Sagaro.Rules.Engine.Tests/  analyzer, code fixes, layering, discovery, invalid rules (in-memory workspace)
+tests/Sagaro.Rules.Package.Tests/ package layout, Roslyn 4.8 compatibility, rule wiring, consumer build (slow: Category=Integration)
 samples/.sagaro/rules/             repo-level rules (every project under samples/)
 samples/Contoso.Orders/.sagaro/rules/   project-level rules (same id overrides the repo rule)
-samples/Directory.Build.props    wires rules + Engine + Core in as analyzers (the NuGet package's .props will do this)
+samples/Directory.Build.props    wires Engine + Core in as analyzers and imports the package's rule wiring from source
+samples/PackageConsumer/         a customer repo that uses only the packed Sagaro.Rules (incl. a Roslyn 4.8 compiler project)
+tools/pack-and-verify.ps1        pack + verify from a clean consumer; .github/workflows/ci.yml runs it in CI
 ```
 
 Core and Engine target `netstandard2.0` on Roslyn 4.8.0 so they load in VS 2026, C# Dev Kit and `dotnet build`; both ship in the package under `analyzers/dotnet/cs`. Rule ids come from the pool `SR0001`–`SR4999`; `SR9000` is a discovery suggestion and `SR9999` an invalid rule file.
