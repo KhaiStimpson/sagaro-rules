@@ -67,6 +67,8 @@ Roslyn can enforce all of these, but writing an analyzer means syntax trees, the
 
 Rules live in `.sagaro/rules/` folders, one rule per file, named `<id>-<slug>.yaml`.
 
+**The full format (v1) is specified in [rule-format.md](rule-format.md)**: `examples`, `scope`, `helpUrl`, `enabled`, and the `require` / `forbid` rule kinds, plus the YAML subset the engine reads and the SR9999 problems it reports. Editors validate rule files with [`schema/sagaro-rule.schema.json`](../schema/sagaro-rule.schema.json). The short version:
+
 ```yaml
 id: SR0001
 title: Use IsBlank() instead of string.IsNullOrWhiteSpace
@@ -76,19 +78,6 @@ match: "string.IsNullOrWhiteSpace($value:string$)"
 replace: "$value$.IsBlank()" # optional: omit for a ban rule
 usings:                      # namespaces the replacement needs; added only when missing
   - Contoso.Orders.Extensions
-```
-
-Planned fields (not in the prototype):
-
-```yaml
-examples:                    # doubles as docs and as the rule's unit tests
-  bad:  'if (string.IsNullOrWhiteSpace(name)) return;'
-  good: 'if (name.IsBlank()) return;'
-scope:
-  include: ["src/**"]
-  exclude: ["**/Generated/**", "**/*.Designer.cs"]
-  projects: ["Contoso.Domain*"]  # "forbid in context" rules
-helpUrl: https://wiki/sagaro-rules/SR0001
 ```
 
 ### Diagnostic IDs: a deliberate constraint

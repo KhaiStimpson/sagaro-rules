@@ -3,4 +3,11 @@ id: SR0002
 title: "Don't use DateTime.Now"
 severity: warning
 message: "Use IClock.Now instead of DateTime.Now so time can be faked in tests"
+helpUrl: https://learn.microsoft.com/dotnet/standard/datetime/timeprovider-overview
 match: "System.DateTime.Now"
+
+examples:
+  bad: |
+    DateTime created = DateTime.Now;
+  good: |
+    DateTime created = clock.Now;
