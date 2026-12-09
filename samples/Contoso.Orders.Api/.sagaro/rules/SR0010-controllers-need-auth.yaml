@@ -1,0 +1,15 @@
+# Project rule: every controller in Contoso.Orders.Api says who may call it.
+id: SR0010
+title: "Controllers need [Authorize] or [AllowAnonymous]"
+severity: warning
+require:
+  on: class
+  derivesFrom: Microsoft.AspNetCore.Mvc.ControllerBase
+  anyAttribute: [Microsoft.AspNetCore.Authorization.AuthorizeAttribute, Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute]
+
+examples:
+  bad: |
+    public sealed class ReportsController : Microsoft.AspNetCore.Mvc.ControllerBase { }
+  good: |
+    [Microsoft.AspNetCore.Authorization.Authorize]
+    public sealed class ReportsController : Microsoft.AspNetCore.Mvc.ControllerBase { }

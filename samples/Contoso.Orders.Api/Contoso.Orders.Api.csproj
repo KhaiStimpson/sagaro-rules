@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Contoso.Orders fails its own build on purpose (SR0003 is an error rule), so as a dependency it builds without analyzers. -->
+    <ProjectReference Include="..\Contoso.Orders\Contoso.Orders.csproj" AdditionalProperties="RunAnalyzers=false" />
+  </ItemGroup>
+
+</Project>

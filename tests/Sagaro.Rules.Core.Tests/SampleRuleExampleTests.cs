@@ -17,7 +17,12 @@ public sealed class SampleRuleExampleTests
         """;
 
     public static TheoryData<string> SampleRulesWithExamples() =>
-        [.. new[] { "samples/.sagaro/rules/SR0002-no-datetime-now.yaml", "samples/Contoso.Orders/.sagaro/rules/SR0003-no-new-httpclient.yaml" }];
+        [.. new[]
+        {
+            "samples/.sagaro/rules/SR0002-no-datetime-now.yaml",
+            "samples/Contoso.Orders/.sagaro/rules/SR0003-no-new-httpclient.yaml",
+            "samples/Contoso.Orders.Api/.sagaro/rules/SR0011-throw-if-null.yaml",
+        }];
 
     [Theory]
     [MemberData(nameof(SampleRulesWithExamples))]
@@ -29,6 +34,18 @@ public sealed class SampleRuleExampleTests
             .Select(File.ReadAllText)];
 
         RuleExampleResult result = RuleExampleRunner.Run(rule, TestReferences.Framework, projectSource, TestContext.Current.CancellationToken);
+
+        result.Failures.ShouldBeEmpty();
+        result.Passed.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Given_the_sample_controller_rule_When_its_examples_run_against_asp_net_stand_ins_Then_they_pass()
+    {
+        const string RelativePath = "samples/Contoso.Orders.Api/.sagaro/rules/SR0010-controllers-need-auth.yaml";
+        Rule rule = RuleParser.Parse(RepoFiles.PathOf(RelativePath), RepoFiles.Read(RelativePath)).Rule!;
+
+        RuleExampleResult result = RuleExampleRunner.Run(rule, [.. TestReferences.Framework, TestAssemblies.AspNetCore], [], TestContext.Current.CancellationToken);
 
         result.Failures.ShouldBeEmpty();
         result.Passed.ShouldBeTrue();

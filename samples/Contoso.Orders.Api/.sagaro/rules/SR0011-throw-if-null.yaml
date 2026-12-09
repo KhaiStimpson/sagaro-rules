@@ -1,0 +1,15 @@
+# Project rule: a statement pattern with a code fix.
+id: SR0011
+title: "Use ArgumentNullException.ThrowIfNull"
+severity: warning
+message: "Use ArgumentNullException.ThrowIfNull($x$) instead of an if/throw null check"
+match: "if ($x$ == null) throw new System.ArgumentNullException(nameof($x$));"
+replace: "System.ArgumentNullException.ThrowIfNull($x$);"
+
+examples:
+  bad: |
+    string? customer = null;
+    if (customer == null) throw new ArgumentNullException(nameof(customer));
+  good: |
+    string? customer = null;
+    System.ArgumentNullException.ThrowIfNull(customer);
