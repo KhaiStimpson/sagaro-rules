@@ -39,6 +39,11 @@ internal static class RuleCreator
             baseDirectories.UnionWith(ProjectRules.BaseDirectories(project));
         }
 
+        if (projects.Count == 0)
+        {
+            baseDirectories.UnionWith(FoldersWithRules(root, depth: 6));
+        }
+
         List<string> taken = [.. RuleFileWriter.FilesOnDisk(folder).Select(f => Path.GetFileName(f))];
         string? existingPath = null;
         string? wantedId = string.IsNullOrWhiteSpace(draft.Id) ? null : RuleIds.Normalize(draft.Id);
@@ -102,6 +107,44 @@ internal static class RuleCreator
             .Select(p => p.FilePath!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>Folders under <paramref name="root"/> holding <c>.sagaro/rules</c> (when no workspace is loaded), skipping build output.</summary>
+    private static IEnumerable<string> FoldersWithRules(string root, int depth)
+    {
+        if (Directory.Exists(Path.Combine(root, ".sagaro", "rules")))
+        {
+            yield return Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
+        }
+
+        if (depth == 0)
+        {
+            yield break;
+        }
+
+        IEnumerable<string> children;
+        try
+        {
+            children = Directory.GetDirectories(root);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            yield break;
+        }
+
+        foreach (string child in children)
+        {
+            string name = Path.GetFileName(child);
+            if (name is "bin" or "obj" or "node_modules" or ".git" or ".vs" or ".sagaro")
+            {
+                continue;
+            }
+
+            foreach (string folder in FoldersWithRules(child, depth - 1))
+            {
+                yield return folder;
+            }
+        }
     }
 
     private static bool IsIn(string file, string folder) =>
