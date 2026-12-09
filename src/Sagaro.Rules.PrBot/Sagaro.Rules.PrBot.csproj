@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The Sagaro Rules GitHub App (design 8.4): review comments and merged suggestions become rule PRs. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sagaro.Rules.Core\Sagaro.Rules.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sagaro.Rules.PrBot.Tests" />
+  </ItemGroup>
+
+</Project>

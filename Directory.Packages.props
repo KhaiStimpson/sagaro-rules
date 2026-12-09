@@ -9,6 +9,10 @@
     <!-- The analyzer must load in the oldest IDE we support (VS 2026, C# Dev Kit, dotnet build): do not raise without checking. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.8.0" />
   </ItemGroup>
+  <ItemGroup Label="PR bot">
+    <!-- In-process TestServer: PR bot tests and tools/prbot-replay post webhooks to the bot without opening a port. -->
+    <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.13" />
+  </ItemGroup>
   <ItemGroup Label="Testing">
     <!-- Property-based tests: the inference round-trip (before -> rule -> after) over generated call rewrites. -->
     <PackageVersion Include="CsCheck" Version="5.0.0" />

@@ -147,3 +147,7 @@ indent_size = 2
 
 [*.sln]
 indent_style = tab
+
+# PR bot: Result<T>.Success/Failure factories read better than a separate static class
+[src/Sagaro.Rules.PrBot/GitHub/GitHubResult.cs]
+dotnet_diagnostic.CA1000.severity = none
