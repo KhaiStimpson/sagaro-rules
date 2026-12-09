@@ -1,0 +1,4 @@
+<Project>
+  <!-- NuGet clients without buildTransitive support read build/; everything lives in buildTransitive/. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\buildTransitive\Sagaro.Rules.props" />
+</Project>

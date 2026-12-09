@@ -1,0 +1,19 @@
+<Project>
+  <!--
+    Sagaro.Rules: settings you can override in your project or Directory.Build.props.
+    The rule files themselves are wired in by Sagaro.Rules.targets, after your project has set these.
+
+      SagaroRulesRoot          The repo root whose .sagaro/ applies to every project. Default: found automatically
+                               (the nearest ancestor folder of the project with a .sagaro folder, not looking above
+                               the folder that holds .git; see docs/packaging.md).
+      SagaroRulesAutoInclude   false = add no .sagaro files at all (wire AdditionalFiles yourself).
+  -->
+  <PropertyGroup>
+    <SagaroRulesAutoInclude Condition="'$(SagaroRulesAutoInclude)' == ''">true</SagaroRulesAutoInclude>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Lets the engine find the repo root (build_property.SagaroRulesRoot) even when it has no rule files yet. -->
+    <CompilerVisibleProperty Include="SagaroRulesRoot" />
+  </ItemGroup>
+</Project>

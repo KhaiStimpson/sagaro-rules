@@ -1,0 +1,72 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Packs the Sagaro.Rules NuGet package. Compiles nothing of its own: it ships Engine + Core as analyzers
+    (analyzers/dotnet/cs) and the buildTransitive .props/.targets that wire .sagaro/ files in as AdditionalFiles.
+    Layout and checks: tests/Sagaro.Rules.Package.Tests. Release steps: docs/releasing.md.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackageId>Sagaro.Rules</PackageId>
+    <Title>Sagaro Rules</Title>
+    <Description>Your team's coding rules as Roslyn analyzers and code fixes, written as small YAML files in .sagaro/rules/. No analyzer code, no recompile.</Description>
+    <PackageTags>roslyn;analyzer;analyzers;codefix;rules;coding-standards;code-review;yaml;sagaro</PackageTags>
+    <PackageProjectUrl>https://github.com/KhaiStimpson/sagaro-rules</PackageProjectUrl>
+    <!-- Assumption: MIT until the repo carries a LICENSE file that says otherwise. -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <!-- An analyzer package: no lib/ assets, no dependencies, PrivateAssets=all for consumers. -->
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <IncludeSymbols>false</IncludeSymbols>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_SagaroAddAnalyzersToPackage</TargetsForTfmSpecificContentInPackage>
+    <PackageOutputPath Condition="'$(PackageOutputPath)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\packages\</PackageOutputPath>
+
+    <_SagaroIconPath>$(MSBuildThisFileDirectory)..\..\assets\icon\sagaro-rules-128.png</_SagaroIconPath>
+    <_SagaroChangelogPath>$(MSBuildThisFileDirectory)..\..\CHANGELOG.md</_SagaroChangelogPath>
+  </PropertyGroup>
+
+  <!-- Icon slot: picked up automatically once assets/icon/sagaro-rules-128.png exists. -->
+  <PropertyGroup Condition="Exists('$(_SagaroIconPath)')">
+    <PackageIcon>icon.png</PackageIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sagaro.Rules.Engine\Sagaro.Rules.Engine.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\Sagaro.Rules.Core\Sagaro.Rules.Core.csproj" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="$(_SagaroIconPath)" Pack="true" PackagePath="icon.png" Visible="false" Condition="Exists('$(_SagaroIconPath)')" />
+    <None Include="buildTransitive\Sagaro.Rules.props" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="buildTransitive\Sagaro.Rules.targets" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="build\Sagaro.Rules.props" Pack="true" PackagePath="build\" />
+    <None Include="build\Sagaro.Rules.targets" Pack="true" PackagePath="build\" />
+  </ItemGroup>
+
+  <!-- Engine + Core load together in the host's analyzer context. -->
+  <Target Name="_SagaroAddAnalyzersToPackage" DependsOnTargets="ResolveProjectReferences">
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="@(_ResolvedProjectReferencePaths)" PackagePath="analyzers/dotnet/cs" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Release notes: the CHANGELOG.md section for this version, else the Unreleased section. -->
+  <Target Name="_SagaroSetReleaseNotes" BeforeTargets="GenerateNuspec" Condition="Exists('$(_SagaroChangelogPath)')">
+    <PropertyGroup>
+      <_SagaroChangelog>$([System.IO.File]::ReadAllText('$(_SagaroChangelogPath)').Replace('&#13;', ''))</_SagaroChangelog>
+      <_SagaroNotesPattern>(?ms)(?&lt;=^## \[$(VersionPrefix.Replace('.', '\.'))\][^\n]*\n).*?(?=^## \[|^\[[^\]]+\]:|\z)</_SagaroNotesPattern>
+      <_SagaroNotes>$([System.Text.RegularExpressions.Regex]::Match('$(_SagaroChangelog)', '$(_SagaroNotesPattern)').Value.Trim())</_SagaroNotes>
+      <_SagaroNotesPattern>(?ms)(?&lt;=^## \[Unreleased\][^\n]*\n).*?(?=^## \[|^\[[^\]]+\]:|\z)</_SagaroNotesPattern>
+      <_SagaroNotes Condition="'$(_SagaroNotes)' == ''">$([System.Text.RegularExpressions.Regex]::Match('$(_SagaroChangelog)', '$(_SagaroNotesPattern)').Value.Trim())</_SagaroNotes>
+      <PackageReleaseNotes Condition="'$(_SagaroNotes)' != ''">$(_SagaroNotes)
+
+Full history: https://github.com/KhaiStimpson/sagaro-rules/blob/main/CHANGELOG.md</PackageReleaseNotes>
+    </PropertyGroup>
+  </Target>
+
+</Project>

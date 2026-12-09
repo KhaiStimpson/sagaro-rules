@@ -17,7 +17,21 @@
     <RootNamespace>$(MSBuildProjectName)</RootNamespace>
   </PropertyGroup>
 
-  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+  <!-- Version: the one place it lives. Release: bump VersionPrefix (and CHANGELOG.md), see docs/releasing.md.
+       Prereleases: dotnet pack -p:VersionSuffix=preview.1 (or set it here). -->
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionSuffix></VersionSuffix>
+    <Authors>Khai Stimpson</Authors>
+    <Company>Sagaro</Company>
+    <Product>Sagaro Rules</Product>
+    <Copyright>Copyright (c) Khai Stimpson</Copyright>
+    <RepositoryUrl>https://github.com/KhaiStimpson/sagaro-rules</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <!-- Only src/Sagaro.Rules.Package produces a package (Sagaro.Rules); Core and Engine ship inside it. -->
+  <PropertyGroup>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 </Project>

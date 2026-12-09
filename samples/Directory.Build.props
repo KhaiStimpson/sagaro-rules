@@ -1,14 +1,14 @@
 <Project>
   <!--
-    What the Sagaro.Rules NuGet package's buildTransitive .props will do for you (prototype: wired by hand).
+    Wires Sagaro Rules in the way the Sagaro.Rules NuGet package does, but from source so the dev loop needs no pack:
+    the package's own buildTransitive .props/.targets (rule discovery, see docs/packaging.md) plus Engine + Core as analyzers.
     Layers: repo rules (samples/.sagaro/rules) + project rules (<project>/.sagaro/rules). Same id in both: the project wins.
     This file deliberately does not import the root Directory.Build.props: samples/ stands in for a customer repo.
+    samples/PackageConsumer has its own Directory.Build.props/.targets and uses the real package instead.
   -->
-  <ItemGroup>
-    <AdditionalFiles Include="$(MSBuildThisFileDirectory).sagaro\rules\**\*.yaml" />
-    <AdditionalFiles Include="$(MSBuildProjectDirectory)\.sagaro\rules\**\*.yaml" />
-    <None Remove="$(MSBuildProjectDirectory)\.sagaro\rules\**\*.yaml" />
+  <Import Project="$(MSBuildThisFileDirectory)..\src\Sagaro.Rules.Package\buildTransitive\Sagaro.Rules.props" />
 
+  <ItemGroup>
     <!-- Engine + Core load together as analyzers, like analyzers/dotnet/cs in the package. -->
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\Sagaro.Rules.Engine\Sagaro.Rules.Engine.csproj"
                       OutputItemType="Analyzer"

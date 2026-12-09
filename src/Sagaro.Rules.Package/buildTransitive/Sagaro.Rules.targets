@@ -1,0 +1,89 @@
+<Project>
+  <!--
+    Sagaro.Rules: wires .sagaro/ files in as AdditionalFiles, so a PackageReference is all a project needs.
+
+      <project dir>/.sagaro/rules/**/*.yaml   project rules (only this project)
+      <root>/.sagaro/rules/**/*.yaml          repo rules (every project under the root)
+      <root>/.sagaro/dismissed.yaml           dismissed discovery suggestions
+      <root>/.sagaro/baseline/*.json          baselines
+
+    Root: $(SagaroRulesRoot) when set. Otherwise walk up from the project's parent folder and take the first folder
+    that has a .sagaro folder, stopping at the folder that holds .git (a repo never inherits rules from outside it)
+    and after 16 levels. If nothing is found, a project folder that has its own .sagaro is its own root.
+    When the project folder is the root, its rules are added once. Details: docs/packaging.md.
+
+    MSBuild has no loops and GetDirectoryNameOfFileAbove only finds files, so the walk is unrolled below.
+  -->
+  <PropertyGroup Condition="'$(SagaroRulesRoot)' == '' and '$(SagaroRulesAutoInclude)' != 'false'">
+    <_SagaroProbe>$(MSBuildProjectDirectory)</_SagaroProbe>
+    <!-- A project at the repo root (next to .git) never looks above itself. -->
+    <_SagaroProbeDone Condition="Exists('$(MSBuildProjectDirectory)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
+    <SagaroRulesRoot Condition="'$(SagaroRulesRoot)' == '' and Exists('$(MSBuildProjectDirectory)/.sagaro')">$(MSBuildProjectDirectory)</SagaroRulesRoot>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(SagaroRulesAutoInclude)' != 'false'">
+    <_SagaroProjectDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)'))</_SagaroProjectDir>
+    <_SagaroRootDir Condition="'$(SagaroRulesRoot)' != ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(SagaroRulesRoot)'))</_SagaroRootDir>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(SagaroRulesAutoInclude)' != 'false'">
+    <AdditionalFiles Include="$(_SagaroProjectDir).sagaro/rules/**/*.yaml;$(_SagaroProjectDir).sagaro/rules/**/*.yml"
+                     Condition="'$(_SagaroProjectDir)' != '$(_SagaroRootDir)'" />
+    <AdditionalFiles Include="$(_SagaroRootDir).sagaro/rules/**/*.yaml;$(_SagaroRootDir).sagaro/rules/**/*.yml;$(_SagaroRootDir).sagaro/baseline/*.json"
+                     Condition="'$(_SagaroRootDir)' != ''" />
+    <!-- Not a wildcard, so only when it exists (a missing AdditionalFiles item is a compiler error). -->
+    <AdditionalFiles Include="$([System.IO.Path]::GetFullPath('$(_SagaroRootDir).sagaro/dismissed.yaml'))"
+                     Condition="'$(_SagaroRootDir)' != '' and Exists('$(_SagaroRootDir).sagaro/dismissed.yaml')" />
+
+    <!-- Shown once, as AdditionalFiles, not again as None. -->
+    <None Remove="$(_SagaroProjectDir).sagaro/**;.sagaro/**" />
+  </ItemGroup>
+</Project>
