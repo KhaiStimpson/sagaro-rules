@@ -1,0 +1,16 @@
+{
+  "name": "sagaro-rules-docs-site",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Builds the Sagaro Rules docs (docs/diagnostics, docs/rules/examples) into a static site with the Sagaro look.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "screenshots": "node build.mjs && node scripts/screenshots.mjs",
+    "icons": "node scripts/render-icons.mjs"
+  },
+  "devDependencies": {
+    "marked": "15.0.12",
+    "playwright": "1.57.0"
+  }
+}
