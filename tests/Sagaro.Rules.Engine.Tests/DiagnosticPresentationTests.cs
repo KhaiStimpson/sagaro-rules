@@ -20,7 +20,7 @@ public sealed class DiagnosticPresentationTests
     }
 
     [Fact]
-    public async Task Given_a_rule_without_a_help_url_When_it_is_reported_Then_the_diagnostic_links_to_the_pool_docs()
+    public async Task Given_a_rule_without_a_help_url_When_it_is_reported_Then_the_diagnostic_links_to_the_shared_rule_page()
     {
         TestHost host = new TestHost()
             .WithRule(A.Rule().WithId("SR0002"))
@@ -28,7 +28,7 @@ public sealed class DiagnosticPresentationTests
 
         Diagnostic diagnostic = (await host.DiagnosticsAsync(new SagaroRulesAnalyzer())).ShouldHaveSingleItem();
 
-        diagnostic.Descriptor.HelpLinkUri.ShouldBe("https://github.com/KhaiStimpson/sagaro-rules/blob/main/docs/diagnostics/SR0002.md");
+        diagnostic.Descriptor.HelpLinkUri.ShouldBe("https://github.com/KhaiStimpson/sagaro-rules/blob/main/docs/diagnostics/rule.md");
     }
 
     [Fact]

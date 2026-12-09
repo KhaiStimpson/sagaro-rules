@@ -21,11 +21,22 @@ public static class RuleIds
     /// <summary>A rule file that can't be loaded.</summary>
     public const string InvalidRuleId = "SR9999";
 
-    /// <summary>Where each id's default help page lives: append the id and <c>.md</c> (see <see cref="DefaultHelpUrl"/>).</summary>
+    /// <summary>The folder that holds the default help pages (see <see cref="DefaultHelpUrl"/>).</summary>
     public const string HelpUrlBase = "https://github.com/KhaiStimpson/sagaro-rules/blob/main/docs/diagnostics/";
 
-    /// <summary>The help link a diagnostic gets when its rule has no <c>helpUrl</c>, e.g. <c>.../docs/diagnostics/SR0001.md</c>.</summary>
-    public static string DefaultHelpUrl(string id) => HelpUrlBase + Normalize(id) + ".md";
+    /// <summary>The page every rule-file diagnostic shares: what such a diagnostic is and how to read, tune or switch off its rule.</summary>
+    public const string RuleHelpPage = "rule.md";
+
+    /// <summary>
+    /// The help link a diagnostic gets when its rule has no <c>helpUrl</c>. <see cref="SuggestionId"/> and
+    /// <see cref="InvalidRuleId"/> have their own pages (<c>.../SR9000.md</c>, <c>.../SR9999.md</c>); every other id
+    /// comes from a rule file in the repo, so it links to the shared <c>.../rule.md</c>, which explains how to find that file.
+    /// </summary>
+    public static string DefaultHelpUrl(string id)
+    {
+        string normalized = Normalize(id);
+        return HelpUrlBase + (normalized is SuggestionId or InvalidRuleId ? normalized + ".md" : RuleHelpPage);
+    }
 
     /// <summary>Formats a pool number as an id, e.g. <c>42</c> → <c>SR0042</c>.</summary>
     public static string Format(int number) => Prefix + number.ToString("0000", CultureInfo.InvariantCulture);
