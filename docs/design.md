@@ -97,9 +97,7 @@ Patterns are **parsed as real C#** (placeholders are swapped for identifiers fir
 3. **Type constraints:** `$x:string$` checks the bound expression's type.
 4. **Symbol check:** the pattern, with bound code substituted in, is **speculatively bound at the candidate's position**, and the resulting symbol must equal the candidate's symbol. This is what makes matching robust against aliases, `using static` and extension-vs-static call forms, and it rejects an unrelated `MyThing.IsNullOrWhiteSpace`.
 
-Supported pattern roots (prototype): method invocations, member access (properties and fields), object creation and identifiers.
-
-Future: statement patterns (`if ($x$ == null) throw new ArgumentNullException(...)` → `ArgumentNullException.ThrowIfNull($x$)`), attribute patterns, "must have" rules (every controller has `[Authorize]`), and type/namespace reference rules ("Domain must not reference EF").
+Supported pattern roots: method invocations, member access (properties and fields), object creation (also target-typed `new()`), identifiers, `?.` access, `await`, binary and unary operators and literals (e.g. `$s$.Count() > 0`, `""`), one statement, and one attribute. Besides `match` there are "must have" rules (`require`: every controller has `[Authorize]`) and layer rules (`forbid`: "Domain must not use EF"). Index keys: binary patterns by operator family plus the name (or literal kind) of an operand, unary by operator plus operand name, literals by literal kind, statements by statement kind (plus the called name for an expression statement), attributes by attribute name without the suffix; target-typed `new()` and aliased attributes are the only candidates that need the semantic model to find their key. Step 4 checks every call, member access, `new` and attribute the structural walk pairs up, not just the root. The matching rules (`?.`, named arguments, lambdas, constants) are in [rule-format.md](rule-format.md#how-patterns-match).
 
 ### Replacement
 

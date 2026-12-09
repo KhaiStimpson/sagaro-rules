@@ -32,11 +32,25 @@ scope:                         # optional
 
 | Kind | Example |
 |---|---|
-| Expression | `string.IsNullOrWhiteSpace($value:string$)`, `System.DateTime.Now`, `new System.Net.Http.HttpClient()` |
-| Statement (ends with `;` or is a block statement) | `if ($x$ == null) throw new System.ArgumentNullException($name$);` → `replace: "System.ArgumentNullException.ThrowIfNull($x$);"` |
-| Attribute (in `[...]`) | `[System.Obsolete]` |
+| Expression | `string.IsNullOrWhiteSpace($value:string$)`, `System.DateTime.Now`, `new System.Net.Http.HttpClient()`, `$s$?.Trim()`, `await $t$.ConfigureAwait(false)`, `$source$.Count() > 0`, `!string.IsNullOrEmpty($s$)`, `""`, `$x$ == null` |
+| Statement (one, ending with `;` or a block) | `if ($x$ == null) throw new System.ArgumentNullException(nameof($x$));` → `replace: "System.ArgumentNullException.ThrowIfNull($x$);"` |
+| Attribute (one, in `[...]`) | `[System.Obsolete]`, `[System.Obsolete($message$)]` |
 
-Placeholders: `$name$` (any expression) or `$name:Type$` (an expression of that type). The same name twice must bind to equivalent code.
+Placeholders: `$name$` (any expression) or `$name:Type$` (an expression of that type). The same name twice must bind to equivalent code. In a type position (`System.Linq.Enumerable.Empty<$T$>()`, `new System.Collections.Generic.List<$T$>()`) a placeholder binds a type. `replace` must be the same kind as `match`: an expression, one statement, or one attribute in brackets.
+
+### How patterns match
+
+Types and members in a pattern are matched by symbol, not by text: every call, member access, `new` and attribute in the pattern is bound at the candidate's position (with the placeholders' code plugged in) and must mean the same method, member, constructor or attribute. So `string.`, `String.`, `System.String.`, `using static` and aliases all match, and a lookalike type with the same name doesn't.
+
+- **`?.`** A pattern written with `?.` (`$s$?.Trim()`) matches only `?.` code, and its replacement keeps the `?.` you write in `replace`. A pattern written with `.` matches `.` code, and also `a?.M()` when the rule has no `replace` (it still calls `M`, so a ban rule reports it); a replace rule only rewrites code that uses the same operator as its pattern.
+- **Arguments** match by parameter, not position: `System.Math.Round($value$, $digits$)` matches `Math.Round(digits: 2, value: x)`, and `replace` gets each placeholder's own code. An optional parameter the pattern leaves out matches a call that leaves it out or passes its default value (`Log.Write($m$)` matches `Log.Write("a", level: 0)` but not `Log.Write("a", 2)`).
+- **Target-typed `new()`** matches `new T()` patterns: `HttpClient c = new();` is `new System.Net.Http.HttpClient()`. (Not when the pattern's type has a placeholder type argument.)
+- **Generics**: a pattern without type arguments matches calls with or without them (`$q$.Select($f$)` matches `q.Select<int, int>(f)`); a pattern with type arguments needs the call to write the same number.
+- **Lambdas**: a placeholder can bind a whole lambda (`$list$.ForEach($action$)`). A lambda written in the pattern matches the same shape with any parameter names (`$q$.Select(x => x)` matches `items.Select(i => i)`, not `items.Select(i => k)`); code inside it is compared by structure, not by symbol. Locals a statement pattern declares work the same way.
+- **Comparisons** also match the mirrored form: `$x$ == null` matches `null == x`, and `$s$.Count() > 0` matches `0 < s.Count()`. A pattern needs a fixed part: `$a$ + $b$` is rejected.
+- **Constants**: where C# needs a compile-time constant (attribute arguments, `const` initializers, `case` labels and patterns, default parameter values, enum member values) a literal pattern (`""`) never matches, and a replace rule only fires when its replacement is a literal.
+- **Statements**: a statement pattern matches one statement; `{ s; }` and `s` are the same body, and an `if` without `else` doesn't match one with an `else`. A pattern of several statements is rejected. Replacing a statement keeps its comments and indentation.
+- **Attributes** match the attribute type in any spelling (`Obsolete`, `ObsoleteAttribute`, an alias, inside `[A, Obsolete]`). Without an argument list (`[System.Obsolete]`) any arguments match; with one (`[System.Obsolete()]`, `[System.Obsolete($message$)]`) the constructor and arguments must match, so `[System.Obsolete()]` → `[System.Obsolete("Use X")]` doesn't fire again on its own result.
 
 ## "Must have" rules (`require`)
 
@@ -50,6 +64,12 @@ require:
     - Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute
 ```
 
+- **Targets**: `on: class` checks class declarations (a partial class once, on its first part); `on: method` checks public, non-static, non-abstract ordinary methods.
+- **`derivesFrom`** is transitive and sees through generic bases (`CrudController<T> : ControllerBase`) and interfaces; write the type without type arguments. With `derivesFrom`, abstract classes are skipped (their concrete subclasses are checked), and for `on: method` so are methods of abstract classes. For `on: method` it filters the method's class.
+- **`withAttribute`** filters the target itself (the class, or the method).
+- **`anyAttribute`**: names with or without the `Attribute` suffix; an attribute class derived from one counts (`[Admin] : AuthorizeAttribute`). A class counts the attributes it inherits from base classes (those whose `[AttributeUsage]` says `Inherited`, the default). A method counts its own, those on methods it overrides, and its class's, so `[Authorize]` on a controller covers all its actions.
+- **Report**: on the class or method name, e.g. `OrdersController has neither [Authorize] nor [AllowAnonymous]. Add one (SR0010, SR0010-x.yaml)` (or the rule's `message`). The code fix offers "Add [X]" for each attribute in `anyAttribute` and adds its `using` when needed.
+
 ## Layer rules (`forbid`)
 
 ```yaml
@@ -58,6 +78,8 @@ forbid:
 scope:
   projects: ["Contoso.Domain*"]
 ```
+
+Every name that refers to a namespace, type or member in a forbidden namespace (or one below it, not one that merely starts with the same text) is reported: types in declarations (fields, parameters, base lists, generic arguments), member access, attributes, `typeof`, `using` directives (the directive once, and then each use), and extension method calls whose class is in the namespace. A dotted name (`Microsoft.EntityFrameworkCore.DbContext`) is one finding. `var` and locals of a forbidden type are not uses. Message: `Contoso.Domain must not use Microsoft.EntityFrameworkCore (DbContext). (SR0011, SR0011-x.yaml)` (or the rule's `message`). There is no code fix.
 
 ## YAML subset
 
@@ -75,5 +97,4 @@ These were left open by the spec above; the engine (v1, part 1) settles them lik
 - **A file that only switches a rule off** (`id` + `enabled: false`) needs no `match`/`require`/`forbid`.
 - **Problems.** Unknown keys and an unusable `helpUrl` are warnings: the rule still loads. Everything else (missing id, id outside SR0001–SR4999, the same id claimed by two files at the same layer, bad YAML, unknown severity, none or more than one of match/require/forbid, a bad glob, a pattern or `replace` that isn't valid C#, a placeholder used in `replace` or `message` that `match` doesn't bind) stops the rule, and a broken project rule does not fall back to the repo rule with its id. The schema is stricter in one place: it rejects unknown keys outright, so editors flag them.
 - **Globs**: `*` is any characters within one folder or file name, `**` (a whole path segment) any number of folders, `?` one character; matching ignores case and treats `\` as `/`. A glob without `/` matches only at the top level (`*.cs` is files directly in the folder; write `**/*.cs` for any depth). Absolute paths, `..`, `[ ]`, `{ }` and `!` are rejected. A file outside the folder that holds `.sagaro/` never matches `include`. `projects` globs match the project's assembly name; when the assembly name is unknown, a rule with `projects` doesn't run.
-- **Examples as tests**: statements are wrapped in a method of a generated class with `using System;` and the rule's `usings`; member declarations go in a class; type declarations are used as they are. A name the bad example uses without declaring becomes a parameter of that method when the pattern gives its type (`name` bound to `$value:string$` is a `string`), so `if (string.IsNullOrWhiteSpace(name)) return;` works as written. The good example doesn't have to compile (it only must not be flagged); a bad example that doesn't compile is reported with the compiler's error when it produces no finding. `fix(bad) == good` compares code ignoring whitespace and comments.
-- **Not yet enforced**: statement and attribute patterns, `require` and `forbid` are parsed and validated, but this engine version doesn't run them yet (a statement or attribute `match` is reported as not supported yet).
+- **Examples as tests** work for every rule kind (for `require` and `forbid`, write type or member declarations, e.g. a controller class without attributes as the bad example; the fix check applies to `replace` rules only). Statements are wrapped in a method of a generated class with `using System;` and the rule's `usings`; member declarations go in a class; type declarations are used as they are. A name the bad example uses without declaring becomes a parameter of that method when the pattern gives its type (`name` bound to `$value:string$` is a `string`), so `if (string.IsNullOrWhiteSpace(name)) return;` works as written. The good example doesn't have to compile (it only must not be flagged); a bad example that doesn't compile is reported with the compiler's error when it produces no finding. `fix(bad) == good` compares code ignoring whitespace and comments.
