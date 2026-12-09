@@ -1,0 +1,167 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  dotnet:
+    name: .NET (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET (version from global.json)
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore SagaroRules.sln
+
+      # samples/ stands in for a customer repo and has its own style settings.
+      - name: Check formatting
+        run: dotnet format SagaroRules.sln --verify-no-changes --no-restore --exclude samples/
+
+      # Every project under src/ and tests/ (warnings are errors via Directory.Build.props).
+      # Not the solution: samples/Contoso.Orders fails its build on purpose (SR0003 is an error rule).
+      - name: Build
+        run: |
+          foreach ($project in Get-ChildItem src, tests -Recurse -Filter *.csproj) {
+            dotnet build $project.FullName -c Release --no-restore -warnaserror
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      # Includes tests/Sagaro.Rules.Package.Tests (Category=Integration: packs and builds the consumer sample).
+      - name: Test
+        run: dotnet test --solution SagaroRules.sln -c Release
+
+      - name: Pack and verify from a clean consumer
+        run: ./tools/pack-and-verify.ps1
+
+      # Once the CLI exists: run every rule's examples (bad -> one diagnostic, good -> none, fix(bad) == good).
+      # - name: Test rule examples
+      #   run: dotnet tool run sagaro-rules test
+
+      - name: Upload package
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sagaro.Rules-nupkg
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error
+
+  # Assumes a conventional extension layout at extensions/vscode (package.json with lint, typecheck and test scripts,
+  # package-lock.json). Skipped step by step until that folder exists (hashFiles can't be used in a job-level if).
+  vscode-extension:
+    name: VS Code extension
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extensions/vscode
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect extension
+        id: detect
+        working-directory: .
+        run: echo "present=${{ hashFiles('extensions/vscode/package.json') != '' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node 20
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: extensions/vscode/package-lock.json
+
+      - name: Install
+        if: steps.detect.outputs.present == 'true'
+        run: npm ci
+
+      - name: Lint
+        if: steps.detect.outputs.present == 'true'
+        run: npm run lint
+
+      - name: Typecheck
+        if: steps.detect.outputs.present == 'true'
+        run: npm run typecheck
+
+      # xvfb: extension-host tests (@vscode/test-electron) need a display on Linux.
+      - name: Test
+        if: steps.detect.outputs.present == 'true'
+        run: xvfb-run -a npm test
+
+      - name: Package VSIX
+        if: steps.detect.outputs.present == 'true'
+        run: npx --yes @vscode/vsce package --out sagaro-rules-vscode.vsix
+
+      - name: Upload VSIX
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sagaro-rules-vscode
+          path: extensions/vscode/sagaro-rules-vscode.vsix
+          if-no-files-found: error
+
+  # Assumes a VSIX project somewhere under extensions/vs (a .sln there is preferred, else the first .csproj).
+  vs-extension:
+    name: Visual Studio extension
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect extension
+        id: detect
+        run: echo "present=${{ hashFiles('extensions/vs/**/*.csproj') != '' }}" >> $env:GITHUB_OUTPUT
+
+      - name: Set up .NET (version from global.json)
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Set up MSBuild
+        if: steps.detect.outputs.present == 'true'
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build VSIX
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          $target = Get-ChildItem extensions/vs -Recurse -Filter *.sln | Select-Object -First 1
+          if (-not $target) { $target = Get-ChildItem extensions/vs -Recurse -Filter *.csproj | Select-Object -First 1 }
+          msbuild $target.FullName /restore /m /p:Configuration=Release /p:DeployExtension=false /p:TreatWarningsAsErrors=true
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload VSIX
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sagaro-rules-vs
+          path: extensions/vs/**/bin/Release/**/*.vsix
+          if-no-files-found: error
