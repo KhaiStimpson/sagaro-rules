@@ -8,7 +8,6 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Matching;
 using Sagaro.Rules.Core.Rules;
-using RuleSet = Sagaro.Rules.Core.Evaluation.RuleSet;
 
 namespace Sagaro.Rules.Core.Examples;
 
@@ -40,7 +39,7 @@ public static class RuleExampleRunner
         }
 
         List<RuleLoadError> problems = [];
-        if (RuleSet.Compile(rule, problems) is not { } compiled)
+        if (CompiledRuleSet.Compile(rule, problems) is not { } compiled)
         {
             return Failed(rule, new RuleExampleFailure(RuleExampleKind.Rule, "The rule itself can't run: " + problems[0].Message));
         }
@@ -208,7 +207,7 @@ public static class RuleExampleRunner
     {
         private readonly Rule _rule;
         private readonly CompiledRule _compiled;
-        private readonly RuleSet _rules;
+        private readonly CompiledRuleSet _rules;
         private readonly CSharpCompilation _base;
         private readonly CancellationToken _cancellationToken;
 
@@ -216,7 +215,7 @@ public static class RuleExampleRunner
         {
             _rule = rule;
             _compiled = compiled;
-            _rules = RuleSet.FromCompiled([compiled]);
+            _rules = CompiledRuleSet.FromCompiled([compiled]);
             _cancellationToken = cancellationToken;
             CSharpParseOptions parse = new(LanguageVersion.Latest);
             _base = CSharpCompilation.Create(

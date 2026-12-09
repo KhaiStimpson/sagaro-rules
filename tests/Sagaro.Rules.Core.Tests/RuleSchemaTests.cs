@@ -1,9 +1,9 @@
 using System.Text.Json.Nodes;
 using Json.Schema;
+using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Rules;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
-using RuleSet = Sagaro.Rules.Core.Evaluation.RuleSet;
 
 namespace Sagaro.Rules.Core.Tests;
 
@@ -52,7 +52,7 @@ public sealed class RuleSchemaTests
         EvaluationResults schema = Validate(yaml);
 
         schema.IsValid.ShouldBeTrue(Describe(schema));
-        RuleSet.Create([new RuleFile(RepoFiles.PathOf(relativePath), yaml)]).Errors.ShouldBeEmpty();
+        CompiledRuleSet.Create([new RuleFile(RepoFiles.PathOf(relativePath), yaml)]).Errors.ShouldBeEmpty();
     }
 
     [Theory]
@@ -71,7 +71,7 @@ public sealed class RuleSchemaTests
     public void Given_an_invalid_rule_When_checked_Then_the_schema_and_the_parser_both_reject_it(string why, string yaml)
     {
         EvaluationResults schema = Validate(yaml);
-        RuleSet rules = RuleSet.Create([new RuleFile(TestPaths.RepoRules + "SR0001-rule.yaml", yaml)]);
+        CompiledRuleSet rules = CompiledRuleSet.Create([new RuleFile(TestPaths.RepoRules + "SR0001-rule.yaml", yaml)]);
 
         schema.IsValid.ShouldBeFalse($"schema accepted: {why}");
         rules.Errors.ShouldContain(e => !e.IsWarning, $"parser accepted: {why}");
@@ -96,7 +96,7 @@ public sealed class RuleSchemaTests
         EvaluationResults schema = Validate(rule.ToYaml());
 
         schema.IsValid.ShouldBeTrue(Describe(schema));
-        RuleSet.Create([rule.ToRuleFile()]).Errors.ShouldBeEmpty();
+        CompiledRuleSet.Create([rule.ToRuleFile()]).Errors.ShouldBeEmpty();
     }
 
     private static EvaluationResults Validate(string yaml) =>

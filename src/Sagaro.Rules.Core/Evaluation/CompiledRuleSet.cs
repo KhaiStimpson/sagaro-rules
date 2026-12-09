@@ -13,9 +13,9 @@ namespace Sagaro.Rules.Core.Evaluation;
 /// meets the patterns that could match it. Built from a <see cref="RuleLoadResult"/>; <see cref="Errors"/> holds the
 /// load problems plus anything wrong with a pattern, so every host reports the same SR9999s.
 /// </summary>
-public sealed class RuleSet
+public sealed class CompiledRuleSet
 {
-    private RuleSet(ImmutableArray<CompiledRule> rules, ImmutableArray<RuleLoadError> errors)
+    private CompiledRuleSet(ImmutableArray<CompiledRule> rules, ImmutableArray<RuleLoadError> errors)
     {
         Rules = rules;
         Errors = errors;
@@ -25,7 +25,7 @@ public sealed class RuleSet
             .ToDictionary(g => g.Key, g => g.ToImmutableArray());
     }
 
-    public static RuleSet Empty { get; } = new(ImmutableArray<CompiledRule>.Empty, ImmutableArray<RuleLoadError>.Empty);
+    public static CompiledRuleSet Empty { get; } = new(ImmutableArray<CompiledRule>.Empty, ImmutableArray<RuleLoadError>.Empty);
 
     public ImmutableArray<CompiledRule> Rules { get; }
 
@@ -34,11 +34,11 @@ public sealed class RuleSet
 
     internal IReadOnlyDictionary<(PatternRootKind Kind, string KeyName), ImmutableArray<CompiledRule>> Index { get; }
 
-    public static RuleSet Create(IEnumerable<RuleFile> files) => Create(RuleLoader.Load(files));
+    public static CompiledRuleSet Create(IEnumerable<RuleFile> files) => Create(RuleLoader.Load(files));
 
-    internal static RuleSet FromCompiled(IEnumerable<CompiledRule> rules) => new(rules.ToImmutableArray(), ImmutableArray<RuleLoadError>.Empty);
+    internal static CompiledRuleSet FromCompiled(IEnumerable<CompiledRule> rules) => new(rules.ToImmutableArray(), ImmutableArray<RuleLoadError>.Empty);
 
-    public static RuleSet Create(RuleLoadResult loaded)
+    public static CompiledRuleSet Create(RuleLoadResult loaded)
     {
         ImmutableArray<CompiledRule>.Builder rules = ImmutableArray.CreateBuilder<CompiledRule>();
         ImmutableArray<RuleLoadError>.Builder errors = ImmutableArray.CreateBuilder<RuleLoadError>();
@@ -51,7 +51,7 @@ public sealed class RuleSet
             }
         }
 
-        return new RuleSet(rules.ToImmutable(), errors.ToImmutable());
+        return new CompiledRuleSet(rules.ToImmutable(), errors.ToImmutable());
     }
 
     /// <summary>Compiles one rule; null (with the reasons in <paramref name="errors"/>) when it can't run.</summary>

@@ -4,7 +4,6 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Rules;
-using RuleSet = Sagaro.Rules.Core.Evaluation.RuleSet;
 
 namespace Sagaro.Rules.Engine;
 
@@ -21,7 +20,7 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
     internal const string PropUsings = "SagaroRules.Usings";
 
     /// <summary>Per-rule descriptors (title, severity, help link), made once per compiled rule set.</summary>
-    private static readonly ConditionalWeakTable<RuleSet, Dictionary<Rule, DiagnosticDescriptor>> DescriptorsByRuleSet = new();
+    private static readonly ConditionalWeakTable<CompiledRuleSet, Dictionary<Rule, DiagnosticDescriptor>> DescriptorsByRuleSet = new();
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         Descriptors.Pool.Add(Descriptors.ConfigError);
@@ -41,7 +40,7 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        RuleSet rules = RuleSetCache.GetOrCreate(files);
+        CompiledRuleSet rules = CompiledRuleSetCache.GetOrCreate(files);
         Dictionary<Rule, DiagnosticDescriptor> descriptors = DescriptorsByRuleSet.GetValue(rules, CreateDescriptors);
         string? assemblyName = start.Compilation.AssemblyName;
 
@@ -73,7 +72,7 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
     /// Roslyn descriptors are fixed per id, so each rule gets its own descriptor with the pool id it claims,
     /// its title, its severity as the default, and its help link.
     /// </summary>
-    private static Dictionary<Rule, DiagnosticDescriptor> CreateDescriptors(RuleSet rules)
+    private static Dictionary<Rule, DiagnosticDescriptor> CreateDescriptors(CompiledRuleSet rules)
     {
         Dictionary<Rule, DiagnosticDescriptor> descriptors = [];
         foreach (CompiledRule compiled in rules.Rules)

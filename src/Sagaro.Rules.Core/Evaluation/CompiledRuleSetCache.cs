@@ -9,22 +9,22 @@ namespace Sagaro.Rules.Core.Evaluation;
 /// rules at every compilation start (every keystroke in the IDE), so unchanged rule files cost one hash.
 /// Thread-safe and bounded: the least recently used set is dropped past <see cref="Capacity"/>.
 /// </summary>
-public static class RuleSetCache
+public static class CompiledRuleSetCache
 {
     public const int Capacity = 32;
 
     private static readonly object Gate = new();
-    private static readonly Dictionary<string, LinkedListNode<(string Key, RuleSet Set)>> Entries = new(StringComparer.Ordinal);
-    private static readonly LinkedList<(string Key, RuleSet Set)> Recency = new();
+    private static readonly Dictionary<string, LinkedListNode<(string Key, CompiledRuleSet Set)>> Entries = new(StringComparer.Ordinal);
+    private static readonly LinkedList<(string Key, CompiledRuleSet Set)> Recency = new();
 
     /// <summary>The compiled set for these rule files, from the cache when the same files were seen before.</summary>
-    public static RuleSet GetOrCreate(IEnumerable<RuleFile> files)
+    public static CompiledRuleSet GetOrCreate(IEnumerable<RuleFile> files)
     {
         List<RuleFile> list = [.. files];
         string key = KeyOf(list);
         lock (Gate)
         {
-            if (Entries.TryGetValue(key, out LinkedListNode<(string Key, RuleSet Set)>? hit))
+            if (Entries.TryGetValue(key, out LinkedListNode<(string Key, CompiledRuleSet Set)>? hit))
             {
                 Recency.Remove(hit);
                 Recency.AddFirst(hit);
@@ -32,10 +32,10 @@ public static class RuleSetCache
             }
         }
 
-        RuleSet created = RuleSet.Create(list);
+        CompiledRuleSet created = CompiledRuleSet.Create(list);
         lock (Gate)
         {
-            if (Entries.TryGetValue(key, out LinkedListNode<(string Key, RuleSet Set)>? raced))
+            if (Entries.TryGetValue(key, out LinkedListNode<(string Key, CompiledRuleSet Set)>? raced))
             {
                 return raced.Value.Set;
             }

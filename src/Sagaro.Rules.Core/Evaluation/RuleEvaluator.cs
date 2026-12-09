@@ -8,7 +8,7 @@ using Sagaro.Rules.Core.Rules;
 namespace Sagaro.Rules.Core.Evaluation;
 
 /// <summary>
-/// Runs a <see cref="RuleSet"/> over one syntax tree. The analyzer, CLI, PR bot, preview and examples runner all
+/// Runs a <see cref="CompiledRuleSet"/> over one syntax tree. The analyzer, CLI, PR bot, preview and examples runner all
 /// call this, so they agree on every finding.
 /// </summary>
 public static class RuleEvaluator
@@ -23,7 +23,7 @@ public static class RuleEvaluator
     /// <param name="filePath">The file's path in the same terms as the rule files' paths (absolute, or relative to the same root); defaults to <see cref="SyntaxTree.FilePath"/>.</param>
     /// <param name="cancellationToken">Cancels the walk.</param>
     public static ImmutableArray<RuleFinding> Analyze(
-        RuleSet rules,
+        CompiledRuleSet rules,
         SyntaxTree tree,
         SemanticModel model,
         string? projectAssemblyName,
@@ -35,11 +35,11 @@ public static class RuleEvaluator
         return Analyze(rules, active, tree, model, cancellationToken);
     }
 
-    /// <summary>Like <see cref="Analyze(RuleSet, SyntaxTree, SemanticModel, string?, string?, CancellationToken)"/> but ignores scope (e.g. for rule examples).</summary>
-    internal static ImmutableArray<RuleFinding> AnalyzeIgnoringScope(RuleSet rules, SyntaxTree tree, SemanticModel model, CancellationToken cancellationToken) =>
+    /// <summary>Like <see cref="Analyze(CompiledRuleSet, SyntaxTree, SemanticModel, string?, string?, CancellationToken)"/> but ignores scope (e.g. for rule examples).</summary>
+    internal static ImmutableArray<RuleFinding> AnalyzeIgnoringScope(CompiledRuleSet rules, SyntaxTree tree, SemanticModel model, CancellationToken cancellationToken) =>
         Analyze(rules, [.. rules.Rules.Where(r => r.Pattern is not null)], tree, model, cancellationToken);
 
-    private static ImmutableArray<RuleFinding> Analyze(RuleSet rules, HashSet<CompiledRule> active, SyntaxTree tree, SemanticModel model, CancellationToken cancellationToken)
+    private static ImmutableArray<RuleFinding> Analyze(CompiledRuleSet rules, HashSet<CompiledRule> active, SyntaxTree tree, SemanticModel model, CancellationToken cancellationToken)
     {
         if (active.Count == 0)
         {

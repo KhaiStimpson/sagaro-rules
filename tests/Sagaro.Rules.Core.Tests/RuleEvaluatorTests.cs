@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Sagaro.Rules.Core.Evaluation;
-using RuleSet = Sagaro.Rules.Core.Evaluation.RuleSet;
 
 namespace Sagaro.Rules.Core.Tests;
 
@@ -17,7 +16,7 @@ public sealed class RuleEvaluatorTests
         }
         """;
 
-    private static readonly RuleSet IsBlank = RuleSet.Create([A.Rule()
+    private static readonly CompiledRuleSet IsBlank = CompiledRuleSet.Create([A.Rule()
         .WithId("SR0001")
         .WithMessage("Use $value$.IsBlank()")
         .Matching("string.IsNullOrWhiteSpace($value:string$)")
