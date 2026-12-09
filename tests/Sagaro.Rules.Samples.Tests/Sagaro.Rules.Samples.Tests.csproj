@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Dogfood check: builds samples/Bookings (Sagaro Rules wired from source) and pins the exact set of Sagaro
+    diagnostics its planted violations produce. Slow (a full dotnet build in a child process), so every test
+    carries the trait Category=Integration.
+  -->
+
+</Project>
