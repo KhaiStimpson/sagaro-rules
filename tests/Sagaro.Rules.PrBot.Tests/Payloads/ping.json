@@ -1,0 +1,19 @@
+{
+  "zen": "Design for failure.",
+  "hook_id": 470012345,
+  "hook": {
+    "type": "App",
+    "id": 470012345,
+    "name": "web",
+    "active": true,
+    "events": ["pull_request", "pull_request_review_comment"],
+    "config": {
+      "content_type": "json",
+      "insecure_ssl": "0",
+      "url": "https://sagaro-rules.example.com/api/github/webhooks"
+    },
+    "updated_at": "2026-12-10T08:00:00Z",
+    "created_at": "2026-12-10T08:00:00Z",
+    "app_id": 1012345
+  }
+}

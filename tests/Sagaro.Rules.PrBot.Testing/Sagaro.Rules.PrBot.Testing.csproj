@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- PR bot test kit, shared by the bot's tests and tools/prbot-replay: the bot on an in-process TestServer with a
+       fake GitHub, webhook signing, and the recorded-style payloads (copied to Payloads/ in every referencing output). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Sagaro.Rules.PrBot\Sagaro.Rules.PrBot.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\Sagaro.Rules.PrBot.Tests\Payloads\**\*.json" LinkBase="Payloads" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

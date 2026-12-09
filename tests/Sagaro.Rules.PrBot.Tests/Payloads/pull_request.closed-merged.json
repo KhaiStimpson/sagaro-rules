@@ -1,0 +1,57 @@
+{
+  "action": "closed",
+  "number": 41,
+  "pull_request": {
+    "url": "https://api.github.com/repos/contoso/orders/pulls/41",
+    "id": 2049310041,
+    "node_id": "PR_kwDOKc0nTM56JXpZ",
+    "html_url": "https://github.com/contoso/orders/pull/41",
+    "number": 41,
+    "state": "closed",
+    "locked": false,
+    "title": "Ship partial orders",
+    "user": { "login": "dana", "id": 5170004, "type": "User", "site_admin": false },
+    "body": "Ships whatever is ready instead of waiting for the whole order.",
+    "created_at": "2026-11-30T16:12:00Z",
+    "updated_at": "2026-12-01T11:30:00Z",
+    "closed_at": "2026-12-01T11:30:00Z",
+    "merged_at": "2026-12-01T11:30:00Z",
+    "merge_commit_sha": "7d2b4f6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c",
+    "draft": false,
+    "head": {
+      "label": "contoso:feature/partial-shipments",
+      "ref": "feature/partial-shipments",
+      "sha": "5e8a0c2f4b6d8e1a3c5e7f9b1d3f5a7c9e1b3d5f",
+      "user": { "login": "contoso", "id": 9100001, "type": "Organization", "site_admin": false }
+    },
+    "base": {
+      "label": "contoso:main",
+      "ref": "main",
+      "sha": "3f1c2a9d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39",
+      "user": { "login": "contoso", "id": 9100001, "type": "Organization", "site_admin": false }
+    },
+    "author_association": "MEMBER",
+    "merged": true,
+    "mergeable": null,
+    "merged_by": { "login": "dana", "id": 5170004, "type": "User", "site_admin": false },
+    "comments": 1,
+    "review_comments": 5,
+    "commits": 3,
+    "additions": 15,
+    "deletions": 0,
+    "changed_files": 1
+  },
+  "repository": {
+    "id": 701234567,
+    "node_id": "R_kgDOKc0nTA",
+    "name": "orders",
+    "full_name": "contoso/orders",
+    "private": true,
+    "owner": { "login": "contoso", "id": 9100001, "type": "Organization", "site_admin": false },
+    "html_url": "https://github.com/contoso/orders",
+    "default_branch": "main"
+  },
+  "organization": { "login": "contoso", "id": 9100001 },
+  "installation": { "id": 48151623, "node_id": "MDIzOkludGVncmF0aW9uSW5zdGFsbGF0aW9uNDgxNTE2MjM=" },
+  "sender": { "login": "dana", "id": 5170004, "type": "User", "site_admin": false }
+}

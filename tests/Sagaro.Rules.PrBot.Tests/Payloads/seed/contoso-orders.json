@@ -1,0 +1,223 @@
+{
+  "repositories": [
+    {
+      "owner": "contoso",
+      "name": "orders",
+      "defaultBranch": "main",
+      "commits": [
+        {
+          "branch": "main",
+          "sha": "3f1c2a9d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39",
+          "files": {
+            ".sagaro/rules/SR0001-use-ihttpclientfactory-instead-of-new-httpclient.yaml": [
+              "id: SR0001",
+              "title: \"Use IHttpClientFactory instead of new HttpClient()\"",
+              "severity: error",
+              "message: \"Use IHttpClientFactory instead of new HttpClient()\"",
+              "match: \"new System.Net.Http.HttpClient()\""
+            ],
+            ".sagaro/rules/SR0002-don-t-block-with-thread-sleep.yaml": [
+              "id: SR0002",
+              "title: \"Don't block with Thread.Sleep\"",
+              "severity: warning",
+              "message: \"Use await Task.Delay(...) instead of Thread.Sleep\"",
+              "match: \"System.Threading.Thread.Sleep($millisecondsTimeout:int$)\""
+            ],
+            "src/Contoso.Orders/Billing/InvoiceService.cs": [
+              "using System;",
+              "",
+              "namespace Contoso.Orders.Billing;",
+              "",
+              "public sealed class InvoiceService",
+              "{",
+              "    public Invoice Create(Customer customer, decimal amount) => new(customer.Name, amount);",
+              "}"
+            ]
+          }
+        },
+        {
+          "branch": "feature/partial-shipments",
+          "from": "main",
+          "sha": "5e8a0c2f4b6d8e1a3c5e7f9b1d3f5a7c9e1b3d5f",
+          "files": {
+            "src/Contoso.Orders/Shipping/ShipmentService.cs": [
+              "using System.Collections.Generic;",
+              "using System.Linq;",
+              "",
+              "namespace Contoso.Orders.Shipping;",
+              "",
+              "public sealed class ShipmentService",
+              "{",
+              "    public Shipment? Next(Order order, IReadOnlyList<Parcel> parcels, IReadOnlyList<Carrier> carriers)",
+              "    {",
+              "        OrderLine? gift = order.Lines.Where(l => l.IsGift).FirstOrDefault();",
+              "        Parcel? open = parcels.Where(p => !p.IsSealed).FirstOrDefault();",
+              "        Carrier? carrier = carriers.Where(c => c.Supports(order.Country)).FirstOrDefault();",
+              "        return open is null || carrier is null ? null : new Shipment(open, carrier, gift);",
+              "    }",
+              "}"
+            ]
+          }
+        },
+        {
+          "branch": "main",
+          "sha": "7d2b4f6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c",
+          "files": {
+            "src/Contoso.Orders/Shipping/ShipmentService.cs": [
+              "using System.Collections.Generic;",
+              "using System.Linq;",
+              "",
+              "namespace Contoso.Orders.Shipping;",
+              "",
+              "public sealed class ShipmentService",
+              "{",
+              "    public Shipment? Next(Order order, IReadOnlyList<Parcel> parcels, IReadOnlyList<Carrier> carriers)",
+              "    {",
+              "        OrderLine? gift = order.Lines.FirstOrDefault(l => l.IsGift);",
+              "        Parcel? open = parcels.FirstOrDefault(p => !p.IsSealed);",
+              "        Carrier? carrier = carriers.FirstOrDefault(c => c.Supports(order.Country));",
+              "        return open is null || carrier is null ? null : new Shipment(open, carrier, gift);",
+              "    }",
+              "}"
+            ]
+          }
+        },
+        {
+          "branch": "feature/invoice-due-dates",
+          "from": "main",
+          "sha": "9c4e7f2a1b3d5c6e8f0a2b4c6d8e0f1a3b5c7d9e",
+          "files": {
+            "src/Contoso.Orders/Billing/InvoiceService.cs": [
+              "using System;",
+              "",
+              "namespace Contoso.Orders.Billing;",
+              "",
+              "public sealed class InvoiceService",
+              "{",
+              "    public Invoice Create(Customer customer, decimal amount)",
+              "    {",
+              "        if (string.IsNullOrWhiteSpace(customer.Name))",
+              "        {",
+              "            throw new ArgumentException(\"A customer needs a name.\", nameof(customer));",
+              "        }",
+              "",
+              "        DateTime due = DateTime.Now.AddDays(30);",
+              "        return new Invoice(customer.Name, amount, due);",
+              "    }",
+              "}"
+            ],
+            "docs/billing.md": [
+              "# Billing",
+              "",
+              "Invoices are due 30 days after they are created."
+            ]
+          }
+        }
+      ],
+      "pullRequests": [
+        { "number": 41, "title": "Ship partial orders", "head": "feature/partial-shipments", "base": "main", "merged": true },
+        { "number": 42, "title": "Add invoice due dates", "head": "feature/invoice-due-dates", "base": "main" }
+      ],
+      "reviewComments": [
+        {
+          "id": 2001,
+          "path": "src/Contoso.Orders/Shipping/ShipmentService.cs",
+          "commit_id": "5e8a0c2f4b6d8e1a3c5e7f9b1d3f5a7c9e1b3d5f",
+          "original_commit_id": "5e8a0c2f4b6d8e1a3c5e7f9b1d3f5a7c9e1b3d5f",
+          "line": 10,
+          "original_line": 10,
+          "side": "RIGHT",
+          "body": "FirstOrDefault takes the predicate itself.\n```suggestion\n        OrderLine? gift = order.Lines.FirstOrDefault(l => l.IsGift);\n```",
+          "html_url": "https://github.com/contoso/orders/pull/41#discussion_r2001",
+          "pull_request_url": "https://api.github.com/repos/contoso/orders/pulls/41",
+          "user": { "login": "alice", "type": "User" },
+          "created_at": "2026-12-01T09:14:03Z"
+        },
+        {
+          "id": 2002,
+          "path": "src/Contoso.Orders/Shipping/ShipmentService.cs",
+          "commit_id": "5e8a0c2f4b6d8e1a3c5e7f9b1d3f5a7c9e1b3d5f",
+          "original_commit_id": "5e8a0c2f4b6d8e1a3c5e7f9b1d3f5a7c9e1b3d5f",
+          "line": 11,
+          "original_line": 11,
+          "side": "RIGHT",
+          "body": "Same here:\n```suggestion\n        Parcel? open = parcels.FirstOrDefault(p => !p.IsSealed);\n```",
+          "html_url": "https://github.com/contoso/orders/pull/41#discussion_r2002",
+          "pull_request_url": "https://api.github.com/repos/contoso/orders/pulls/41",
+          "user": { "login": "bob", "type": "User" },
+          "created_at": "2026-12-01T09:20:41Z"
+        },
+        {
+          "id": 2003,
+          "path": "src/Contoso.Orders/Shipping/ShipmentService.cs",
+          "commit_id": "5e8a0c2f4b6d8e1a3c5e7f9b1d3f5a7c9e1b3d5f",
+          "original_commit_id": "5e8a0c2f4b6d8e1a3c5e7f9b1d3f5a7c9e1b3d5f",
+          "line": 12,
+          "original_line": 12,
+          "side": "RIGHT",
+          "body": "```suggestion\n        Carrier? carrier = carriers.FirstOrDefault(c => c.Supports(order.Country));\n```",
+          "html_url": "https://github.com/contoso/orders/pull/41#discussion_r2003",
+          "pull_request_url": "https://api.github.com/repos/contoso/orders/pulls/41",
+          "user": { "login": "alice", "type": "User" },
+          "created_at": "2026-12-01T09:22:10Z"
+        },
+        {
+          "id": 2004,
+          "path": "src/Contoso.Orders/Shipping/ShipmentService.cs",
+          "commit_id": "5e8a0c2f4b6d8e1a3c5e7f9b1d3f5a7c9e1b3d5f",
+          "original_commit_id": "5e8a0c2f4b6d8e1a3c5e7f9b1d3f5a7c9e1b3d5f",
+          "line": 13,
+          "original_line": 13,
+          "side": "RIGHT",
+          "body": "Nice, this reads well.",
+          "html_url": "https://github.com/contoso/orders/pull/41#discussion_r2004",
+          "pull_request_url": "https://api.github.com/repos/contoso/orders/pulls/41",
+          "user": { "login": "carol", "type": "User" },
+          "created_at": "2026-12-01T10:02:55Z"
+        },
+        {
+          "id": 2005,
+          "path": "src/Contoso.Orders/Shipping/ShipmentService.cs",
+          "commit_id": "5e8a0c2f4b6d8e1a3c5e7f9b1d3f5a7c9e1b3d5f",
+          "original_commit_id": "5e8a0c2f4b6d8e1a3c5e7f9b1d3f5a7c9e1b3d5f",
+          "line": 10,
+          "original_line": 10,
+          "side": "RIGHT",
+          "body": "```suggestion\n        OrderLine? gift = order.Lines.FirstOrDefault(l => l.IsGift);\n```",
+          "html_url": "https://github.com/contoso/orders/pull/41#discussion_r2005",
+          "pull_request_url": "https://api.github.com/repos/contoso/orders/pulls/41",
+          "user": { "login": "lint-helper[bot]", "type": "Bot" },
+          "created_at": "2026-12-01T10:05:00Z"
+        },
+        {
+          "id": 1001,
+          "path": "src/Contoso.Orders/Billing/InvoiceService.cs",
+          "commit_id": "9c4e7f2a1b3d5c6e8f0a2b4c6d8e0f1a3b5c7d9e",
+          "original_commit_id": "9c4e7f2a1b3d5c6e8f0a2b4c6d8e0f1a3b5c7d9e",
+          "line": 14,
+          "original_line": 14,
+          "side": "RIGHT",
+          "body": "/rule warn \"Use IClock instead of DateTime.Now, so tests can control time.\"",
+          "html_url": "https://github.com/contoso/orders/pull/42#discussion_r1001",
+          "pull_request_url": "https://api.github.com/repos/contoso/orders/pulls/42",
+          "user": { "login": "alice", "type": "User" },
+          "created_at": "2026-12-09T14:02:11Z"
+        },
+        {
+          "id": 1002,
+          "path": "src/Contoso.Orders/Billing/InvoiceService.cs",
+          "commit_id": "9c4e7f2a1b3d5c6e8f0a2b4c6d8e0f1a3b5c7d9e",
+          "original_commit_id": "9c4e7f2a1b3d5c6e8f0a2b4c6d8e0f1a3b5c7d9e",
+          "line": 9,
+          "original_line": 9,
+          "side": "RIGHT",
+          "body": "We have an extension for this.\n\n```suggestion\n        if (customer.Name.IsBlank())\n```\n\n/rule replace",
+          "html_url": "https://github.com/contoso/orders/pull/42#discussion_r1002",
+          "pull_request_url": "https://api.github.com/repos/contoso/orders/pulls/42",
+          "user": { "login": "bob", "type": "User" },
+          "created_at": "2026-12-09T14:05:37Z"
+        }
+      ]
+    }
+  ]
+}

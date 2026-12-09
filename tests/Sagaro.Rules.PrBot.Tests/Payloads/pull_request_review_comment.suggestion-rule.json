@@ -1,0 +1,84 @@
+{
+  "action": "created",
+  "comment": {
+    "url": "https://api.github.com/repos/contoso/orders/pulls/comments/1002",
+    "pull_request_review_id": 3102,
+    "id": 1002,
+    "node_id": "PRRC_kwDOKc0nTM5O0AAAAAAA-o",
+    "diff_hunk": "@@ -4,5 +4,9 @@ namespace Contoso.Orders.Billing;\n \n public sealed class InvoiceService\n {\n-    public Invoice Create(Customer customer, decimal amount) => new(customer.Name, amount);\n+    public Invoice Create(Customer customer, decimal amount)\n+    {\n+        if (string.IsNullOrWhiteSpace(customer.Name))",
+    "path": "src/Contoso.Orders/Billing/InvoiceService.cs",
+    "commit_id": "9c4e7f2a1b3d5c6e8f0a2b4c6d8e0f1a3b5c7d9e",
+    "original_commit_id": "9c4e7f2a1b3d5c6e8f0a2b4c6d8e0f1a3b5c7d9e",
+    "user": {
+      "login": "bob",
+      "id": 5170002,
+      "node_id": "MDQ6VXNlcjUxNzAwMDI=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/5170002?v=4",
+      "html_url": "https://github.com/bob",
+      "type": "User",
+      "site_admin": false
+    },
+    "body": "We have an extension for this.\n\n```suggestion\n        if (customer.Name.IsBlank())\n```\n\n/rule replace",
+    "created_at": "2026-12-09T14:05:37Z",
+    "updated_at": "2026-12-09T14:05:37Z",
+    "html_url": "https://github.com/contoso/orders/pull/42#discussion_r1002",
+    "pull_request_url": "https://api.github.com/repos/contoso/orders/pulls/42",
+    "author_association": "MEMBER",
+    "_links": {
+      "self": { "href": "https://api.github.com/repos/contoso/orders/pulls/comments/1002" },
+      "html": { "href": "https://github.com/contoso/orders/pull/42#discussion_r1002" },
+      "pull_request": { "href": "https://api.github.com/repos/contoso/orders/pulls/42" }
+    },
+    "reactions": { "url": "https://api.github.com/repos/contoso/orders/pulls/comments/1002/reactions", "total_count": 0 },
+    "start_line": null,
+    "original_start_line": null,
+    "start_side": null,
+    "line": 9,
+    "original_line": 9,
+    "side": "RIGHT",
+    "original_position": 9,
+    "position": 9,
+    "subject_type": "line"
+  },
+  "pull_request": {
+    "url": "https://api.github.com/repos/contoso/orders/pulls/42",
+    "id": 2049310042,
+    "node_id": "PR_kwDOKc0nTM56JXpa",
+    "html_url": "https://github.com/contoso/orders/pull/42",
+    "number": 42,
+    "state": "open",
+    "locked": false,
+    "title": "Add invoice due dates",
+    "user": { "login": "dana", "id": 5170004, "type": "User", "site_admin": false },
+    "body": "Invoices are now due 30 days after they are created.",
+    "created_at": "2026-12-09T11:40:00Z",
+    "updated_at": "2026-12-09T14:05:37Z",
+    "draft": false,
+    "head": {
+      "label": "contoso:feature/invoice-due-dates",
+      "ref": "feature/invoice-due-dates",
+      "sha": "9c4e7f2a1b3d5c6e8f0a2b4c6d8e0f1a3b5c7d9e",
+      "user": { "login": "contoso", "id": 9100001, "type": "Organization", "site_admin": false }
+    },
+    "base": {
+      "label": "contoso:main",
+      "ref": "main",
+      "sha": "7d2b4f6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c",
+      "user": { "login": "contoso", "id": 9100001, "type": "Organization", "site_admin": false }
+    },
+    "author_association": "MEMBER"
+  },
+  "repository": {
+    "id": 701234567,
+    "node_id": "R_kgDOKc0nTA",
+    "name": "orders",
+    "full_name": "contoso/orders",
+    "private": true,
+    "owner": { "login": "contoso", "id": 9100001, "type": "Organization", "site_admin": false },
+    "html_url": "https://github.com/contoso/orders",
+    "default_branch": "main"
+  },
+  "organization": { "login": "contoso", "id": 9100001 },
+  "installation": { "id": 48151623, "node_id": "MDIzOkludGVncmF0aW9uSW5zdGFsbGF0aW9uNDgxNTE2MjM=" },
+  "sender": { "login": "bob", "id": 5170002, "type": "User", "site_admin": false }
+}

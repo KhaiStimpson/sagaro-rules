@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Sagaro.Rules.PrBot\Sagaro.Rules.PrBot.csproj" />
+    <ProjectReference Include="..\Sagaro.Rules.PrBot.Testing\Sagaro.Rules.PrBot.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Sagaro.Rules.PrBot.Testing" />
+  </ItemGroup>
+
+</Project>
