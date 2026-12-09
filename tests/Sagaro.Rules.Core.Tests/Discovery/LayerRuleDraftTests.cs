@@ -1,21 +1,24 @@
 using Sagaro.Rules.Core.Authoring;
+using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Core.Tests.Discovery;
 
 public sealed class LayerRuleDraftTests
 {
     [Fact]
-    public void Given_a_forbid_draft_scoped_to_a_project_When_rendered_Then_it_writes_forbid_and_scope_instead_of_match()
+    public void Given_a_forbid_draft_scoped_to_a_project_When_rendered_Then_it_parses_as_a_scoped_forbid_rule()
     {
         RuleDraft draft = new() { Title = "Keep Microsoft.EntityFrameworkCore out of Contoso.Domain" };
         draft.ForbidNamespaces.Add("Microsoft.EntityFrameworkCore");
         draft.ScopeProjects.Add("Contoso.Domain");
 
-        string yaml = RuleFileWriter.Render("SR0007", draft);
+        Rule? rule = RuleParser.Parse(@"C:\repo\.sagaro\rules\SR0007-layer.yaml", RuleFileWriter.Render("SR0007", draft)).Rule;
 
-        yaml.ShouldContain("forbid:\n  namespaces: [Microsoft.EntityFrameworkCore]\n");
-        yaml.ShouldContain("scope:\n  projects: [\"Contoso.Domain\"]\n");
-        yaml.ShouldNotContain("match:");
+        rule.ShouldNotBeNull();
+        rule.Kind.ShouldBe(RuleKind.Forbid);
+        rule.Forbid!.Namespaces.ShouldBe(["Microsoft.EntityFrameworkCore"]);
+        rule.Scope!.Projects.ShouldBe(["Contoso.Domain"]);
+        rule.Match.ShouldBeEmpty();
     }
 
     [Fact]
@@ -25,9 +28,11 @@ public sealed class LayerRuleDraftTests
         draft.ScopeProjects.Add("App");
         draft.ScopeProjects.Add("Common");
 
-        string yaml = RuleFileWriter.Render("SR0001", draft);
+        Rule? rule = RuleParser.Parse(@"C:\repo\.sagaro\rules\SR0001-isblank.yaml", RuleFileWriter.Render("SR0001", draft)).Rule;
 
-        yaml.ShouldContain("match: \"string.IsNullOrWhiteSpace($value:string$)\"\n");
-        yaml.ShouldContain("scope:\n  projects: [\"App\", \"Common\"]\n");
+        rule.ShouldNotBeNull();
+        rule.Match.ShouldBe("string.IsNullOrWhiteSpace($value:string$)");
+        rule.Replace.ShouldBe("$value$.IsBlank()");
+        rule.Scope!.Projects.ShouldBe(["App", "Common"]);
     }
 }

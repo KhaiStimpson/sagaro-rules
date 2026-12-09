@@ -1,4 +1,5 @@
 using Sagaro.Rules.Core.Rules;
+using Sagaro.Rules.Core.Scoping;
 
 namespace Sagaro.Rules.Core.Discovery;
 
@@ -18,6 +19,23 @@ public static class SuggestionCoverage
         string call = "." + wrapper.WrapperMethod.Name + "(";
         return rules.Any(r => r.Enabled && r.Replace is { } replace && replace.IndexOf(call, StringComparison.Ordinal) >= 0)
             || HasRuleMatching(rules, wrapper.Match);
+    }
+
+    /// <summary>A <c>forbid</c> rule that already bans <paramref name="ns"/> (or a parent namespace) in <paramref name="project"/>.</summary>
+    public static bool HasForbidRule(IEnumerable<Rule> rules, string project, string ns) =>
+        rules.Any(r => r.Enabled
+            && r.Forbid is { } forbid
+            && forbid.Namespaces.Any(f => ns == f || ns.StartsWith(f + ".", StringComparison.Ordinal))
+            && AppliesToProject(r, project));
+
+    private static bool AppliesToProject(Rule rule, string project)
+    {
+        if (rule.Scope is null || rule.Scope.Projects.Count == 0)
+        {
+            return true;
+        }
+
+        return rule.Scope.Projects.Any(p => Glob.TryParse(p, out Glob? glob, out _) && glob!.IsMatch(project));
     }
 
     private static string Normalize(string pattern)

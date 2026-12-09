@@ -41,6 +41,24 @@ public sealed class LayerLeakDiscoveryTests
     }
 
     [Fact]
+    public async Task Given_an_existing_forbid_rule_for_that_project_When_discovery_runs_Then_there_is_no_layer_leak_suggestion()
+    {
+        TestSolution solution = DiscoveryFixtures.Contoso()
+            .WithRepoFile(".sagaro/rules/SR0007-keep-ef-out-of-domain.yaml", """
+                id: SR0007
+                title: Keep EF Core out of the domain
+                forbid:
+                  namespaces: [Microsoft.EntityFrameworkCore]
+                scope:
+                  projects: ["*.Domain"]
+                """);
+
+        IReadOnlyList<Suggestion> suggestions = await solution.DiscoverAsync();
+
+        suggestions.ShouldNotContain(s => s.Kind == SuggestionKind.LayerLeak);
+    }
+
+    [Fact]
     public async Task Given_a_domain_project_using_EF_Core_in_one_file_When_discovery_runs_Then_the_evidence_names_the_file_and_the_sibling()
     {
         TestSolution solution = DiscoveryFixtures.Contoso();

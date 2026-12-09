@@ -47,6 +47,7 @@ public static class DiscoveryRunner
 
         IReadOnlyList<Suggestion> result = all
             .Where(s => !options.DismissedIds.Contains(s.Id))
+            .Where(s => !IsCoveredLayerLeak(s, options))
             .GroupBy(s => s.Id, StringComparer.Ordinal)
             .Select(g => g.First())
             .OrderBy(s => s.Kind)
@@ -95,4 +96,9 @@ public static class DiscoveryRunner
             to.Add(item);
         }
     }
+
+    private static bool IsCoveredLayerLeak(Suggestion suggestion, DiscoveryOptions options) =>
+        suggestion.Kind == SuggestionKind.LayerLeak
+        && suggestion.Draft is { } draft
+        && draft.ForbidNamespaces.All(ns => draft.ScopeProjects.All(project => SuggestionCoverage.HasForbidRule(options.ExistingRules, project, ns)));
 }
