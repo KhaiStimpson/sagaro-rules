@@ -54,15 +54,18 @@ In VS Code, a newly created rule file shows up after a project reload (a known g
 src/Sagaro.Rules.Core/        rules (parse, load, layer), pattern compiler + matcher, wrapper discovery, rule file writer; no host glue
 src/Sagaro.Rules.Engine/      analyzer, code fix, create-rule refactoring, discovery (SR9000); Roslyn host glue over Core
 src/Sagaro.Rules.Package/     packs the Sagaro.Rules NuGet package: Engine + Core as analyzers, buildTransitive rule wiring
+src/Sagaro.Rules.PrBot/       GitHub App: /rule comments, suggestion blocks and merged suggestions become rule PRs (docs/pr-bot.md)
 tests/Sagaro.Rules.Testing/   shared test kit: A.Rule() builder, in-memory TestHost, snippets
 tests/Sagaro.Rules.Core.Tests/    parser, loader/layering, id pool, pattern compiler, rule file writer
 tests/Sagaro.Rules.Engine.Tests/  analyzer, code fixes, layering, discovery, invalid rules (in-memory workspace)
 tests/Sagaro.Rules.Package.Tests/ package layout, Roslyn 4.8 compatibility, rule wiring, consumer build (slow: Category=Integration)
+tests/Sagaro.Rules.PrBot.Tests/  PR bot: signatures, idempotency, the three flows end to end on replayed payloads, GitHub contract suite
 samples/.sagaro/rules/             repo-level rules (every project under samples/)
 samples/Contoso.Orders/.sagaro/rules/   project-level rules (same id overrides the repo rule)
 samples/Directory.Build.props    wires Engine + Core in as analyzers and imports the package's rule wiring from source
 samples/PackageConsumer/         a customer repo that uses only the packed Sagaro.Rules (incl. a Roslyn 4.8 compiler project)
 tools/pack-and-verify.ps1        pack + verify from a clean consumer; .github/workflows/ci.yml runs it in CI
+tools/prbot-replay/              replays recorded webhooks into the PR bot in-process (fake GitHub) and prints what it did
 ```
 
 Core and Engine target `netstandard2.0` on Roslyn 4.8.0 so they load in VS 2026, C# Dev Kit and `dotnet build`; both ship in the package under `analyzers/dotnet/cs`. Rule ids come from the pool `SR0001`–`SR4999`; `SR9000` is a discovery suggestion and `SR9999` an invalid rule file.
