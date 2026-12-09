@@ -1,0 +1,13 @@
+# Team standard "Endpoints": every endpoint says who may call it. There is no fallback policy, so a controller
+# without either attribute is silently public.
+id: SR0021
+title: Controllers must say who can call them
+severity: error
+message: "Add [Authorize] (with a policy where it applies) or, for public endpoints, [AllowAnonymous]"
+helpUrl: https://engineering.bookings.example/rules/SR0021-controllers-declare-access.html
+require:
+  on: class
+  derivesFrom: Microsoft.AspNetCore.Mvc.ControllerBase
+  anyAttribute:
+    - Microsoft.AspNetCore.Authorization.AuthorizeAttribute
+    - Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute

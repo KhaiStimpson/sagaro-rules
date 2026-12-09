@@ -1,0 +1,17 @@
+# Team standard "Logging": ILogger with [LoggerMessage]. Console output is lost in the container logs' noise.
+id: SR0016
+title: "Don't write to the console"
+severity: warning
+message: "Log through ILogger with a [LoggerMessage] method instead of Console.WriteLine"
+helpUrl: https://engineering.bookings.example/rules/SR0016-no-console-writeline.html
+match: "System.Console.WriteLine($value$)"
+
+examples:
+  bad: |
+    Console.WriteLine("Booking created");
+  good: |
+    LogBookingCreated(logger, bookingId);
+
+scope:
+  # tools/ holds console apps; writing to the console is their job.
+  exclude: ["tools/**"]

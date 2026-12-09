@@ -1,0 +1,17 @@
+# We have IsBlank() (Bookings.Domain.Common.StringExtensions, with [NotNullWhen(false)] so nullable flow survives).
+# Reviewers kept asking for it, so it's a replace rule with a code fix.
+id: SR0010
+title: Use IsBlank() instead of string.IsNullOrWhiteSpace
+severity: info
+message: "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace($value$)"
+helpUrl: https://engineering.bookings.example/rules/SR0010-use-isblank.html
+match: "string.IsNullOrWhiteSpace($value:string$)"
+replace: "$value$.IsBlank()"
+usings:
+  - Bookings.Domain.Common
+
+examples:
+  bad: |
+    if (string.IsNullOrWhiteSpace(name)) return;
+  good: |
+    if (name.IsBlank()) return;

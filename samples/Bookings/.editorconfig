@@ -1,0 +1,6 @@
+# Bookings app settings. Inherits samples/.editorconfig (no root = true here).
+
+# Legacy code: Count() > 0 there is a suggestion, not a warning. It's slated for rewrite (BOOK-412),
+# and nobody wants to touch the nightly finance export for a style fix.
+[src/Bookings.Application/Legacy/**]
+dotnet_diagnostic.SR0015.severity = suggestion

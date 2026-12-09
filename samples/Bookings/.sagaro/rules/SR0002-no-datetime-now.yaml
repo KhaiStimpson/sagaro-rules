@@ -1,0 +1,14 @@
+# Team standard "Time": read the time through IClock. DateTime.Now is also local time, which is wrong on a server.
+# Application/Legacy has a pile of these; they're baselined (.sagaro/baseline/SR0002.json) and burn down over time.
+id: SR0002
+title: "Don't read DateTime.Now"
+severity: warning
+message: "Use IClock.UtcNow instead of DateTime.Now (local server time, and can't be faked in tests)"
+helpUrl: https://engineering.bookings.example/rules/SR0002-no-datetime-now.html
+match: "System.DateTime.Now"
+
+examples:
+  bad: |
+    DateTime today = DateTime.Now.Date;
+  good: |
+    DateOnly today = clock.Today;

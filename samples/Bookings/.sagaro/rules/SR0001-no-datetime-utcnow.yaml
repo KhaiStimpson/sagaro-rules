@@ -1,0 +1,18 @@
+# Team standard "Time": read the time through IClock, never the system clock, so tests can fake it.
+# One of four rules (SR0001–SR0004) for what the team thinks of as one rule; see README.md, finding F1.
+id: SR0001
+title: "Don't read DateTime.UtcNow"
+severity: warning
+message: "Use IClock.UtcNow instead of DateTime.UtcNow so time can be faked in tests"
+helpUrl: https://engineering.bookings.example/rules/SR0001-no-datetime-utcnow.html
+match: "System.DateTime.UtcNow"
+
+examples:
+  bad: |
+    DateTime stamp = DateTime.UtcNow;
+  good: |
+    DateTimeOffset stamp = clock.UtcNow;
+
+scope:
+  # EF migrations are generated and replayed as they are; a seed row stamped at migration time is fine.
+  exclude: ["**/Migrations/**"]

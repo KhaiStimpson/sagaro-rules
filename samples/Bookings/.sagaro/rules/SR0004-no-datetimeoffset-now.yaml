@@ -1,0 +1,13 @@
+# Team standard "Time": read the time through IClock.
+id: SR0004
+title: "Don't read DateTimeOffset.Now"
+severity: warning
+message: "Use IClock.UtcNow instead of DateTimeOffset.Now so time can be faked in tests"
+helpUrl: https://engineering.bookings.example/rules/SR0004-no-datetimeoffset-now.html
+match: "System.DateTimeOffset.Now"
+
+examples:
+  bad: |
+    DateTimeOffset now = DateTimeOffset.Now;
+  good: |
+    DateTimeOffset now = clock.UtcNow;

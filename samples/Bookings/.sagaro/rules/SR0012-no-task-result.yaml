@@ -1,0 +1,14 @@
+# Team standard "Async": async all the way down. Blocking on a task deadlocks under a sync context and starves the pool.
+# The placeholder is typed so a DTO's own "Result" property isn't flagged; see README.md, finding F2, for how that typing behaves.
+id: SR0012
+title: "Don't block on Task.Result"
+severity: warning
+message: "Await $task$ instead of reading .Result (sync-over-async)"
+helpUrl: https://engineering.bookings.example/rules/SR0012-no-task-result.html
+match: "$task:System.Threading.Tasks.Task<TResult>$.Result"
+
+examples:
+  bad: |
+    int Total(System.Threading.Tasks.Task<int> pending) => pending.Result;
+  good: |
+    async System.Threading.Tasks.Task<int> TotalAsync(System.Threading.Tasks.Task<int> pending) => await pending;

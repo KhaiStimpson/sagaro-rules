@@ -1,0 +1,20 @@
+# Project rule: only Bookings.Domain. Team standard "Errors": expected failures are values (Result + Error);
+# exceptions are for bugs. In the Domain, InvalidOperationException is almost always an expected failure in disguise.
+id: SR0030
+title: Return a Result for expected failures in the Domain
+severity: warning
+message: "Return Result.Failure(...) with an Error instead of throwing InvalidOperationException($message$)"
+helpUrl: https://engineering.bookings.example/rules/SR0030-domain-failures-are-values.html
+match: "throw new System.InvalidOperationException($message$);"
+
+examples:
+  bad: |
+    void Cancel(bool cancelled)
+    {
+        if (cancelled) throw new InvalidOperationException("Already cancelled.");
+    }
+  good: |
+    Result Cancel(bool cancelled)
+    {
+        return cancelled ? Result.Failure(BookingErrors.AlreadyCancelled) : Result.Success();
+    }

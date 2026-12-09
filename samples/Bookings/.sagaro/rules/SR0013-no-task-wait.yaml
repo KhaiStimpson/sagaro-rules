@@ -1,0 +1,13 @@
+# Team standard "Async": async all the way down.
+id: SR0013
+title: "Don't block on Task.Wait()"
+severity: warning
+message: "Await $task$ instead of calling .Wait() (sync-over-async)"
+helpUrl: https://engineering.bookings.example/rules/SR0013-no-task-wait.html
+match: "$task:System.Threading.Tasks.Task$.Wait()"
+
+examples:
+  bad: |
+    void Send(System.Threading.Tasks.Task sending) => sending.Wait();
+  good: |
+    async System.Threading.Tasks.Task SendAsync(System.Threading.Tasks.Task sending) => await sending;

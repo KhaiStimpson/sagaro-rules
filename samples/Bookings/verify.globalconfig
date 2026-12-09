@@ -1,0 +1,6 @@
+# Used only by `dotnet build -p:BookingsVerify=true` (see Directory.Build.props): keeps the planted errors from
+# stopping dependent projects compiling, so every planted diagnostic can be checked in one build.
+is_global = true
+
+dotnet_diagnostic.SR0011.severity = warning
+dotnet_diagnostic.SR0021.severity = warning

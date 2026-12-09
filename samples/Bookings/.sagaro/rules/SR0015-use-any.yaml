@@ -1,0 +1,17 @@
+# Count() walks the whole sequence (or the whole table, on IQueryable) to answer a yes/no question.
+# Turned down to a suggestion in Application/Legacy by .editorconfig.
+id: SR0015
+title: Use Any() instead of Count() > 0
+severity: warning
+message: "Use $source$.Any() instead of counting everything"
+helpUrl: https://engineering.bookings.example/rules/SR0015-use-any.html
+match: "$source$.Count() > 0"
+replace: "$source$.Any()"
+usings:
+  - System.Linq
+
+examples:
+  bad: |
+    bool HasBookings(System.Collections.Generic.List<int> bookings) => bookings.Count() > 0;
+  good: |
+    bool HasBookings(System.Collections.Generic.List<int> bookings) => bookings.Any();

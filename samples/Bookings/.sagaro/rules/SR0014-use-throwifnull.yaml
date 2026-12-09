@@ -1,0 +1,22 @@
+# Team standard "Guards": one line, and the parameter name can't drift from the check.
+id: SR0014
+title: Use ArgumentNullException.ThrowIfNull
+severity: info
+message: "Use ArgumentNullException.ThrowIfNull($x$)"
+helpUrl: https://engineering.bookings.example/rules/SR0014-use-throwifnull.html
+match: "if ($x$ == null) throw new System.ArgumentNullException(nameof($x$));"
+replace: "ArgumentNullException.ThrowIfNull($x$);"
+usings:
+  - System
+
+examples:
+  bad: |
+    void Greet(string name)
+    {
+        if (name == null) throw new ArgumentNullException(nameof(name));
+    }
+  good: |
+    void Greet(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+    }

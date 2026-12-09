@@ -1,0 +1,11 @@
+# Team standard "Layers": the Domain knows nothing about persistence or the web. Mapping lives in Infrastructure.
+id: SR0020
+title: Keep EF Core and ASP.NET Core out of the Domain
+severity: warning
+message: "Bookings.Domain must not depend on EF Core or ASP.NET Core; configure persistence in Bookings.Infrastructure"
+helpUrl: https://engineering.bookings.example/rules/SR0020-domain-layer.html
+forbid:
+  namespaces: [Microsoft.EntityFrameworkCore, Microsoft.AspNetCore]
+
+scope:
+  projects: ["Bookings.Domain"]
