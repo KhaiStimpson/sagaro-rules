@@ -15,6 +15,7 @@ internal static class CliApp
         root.Subcommands.Add(FixAllCommand.Create(env));
         root.Subcommands.Add(BaselineCommand.Create(env));
         root.Subcommands.Add(PrScanCommand.Create(env));
+        root.Subcommands.Add(ServeCommand.Create(env));
         return root;
     }
 
