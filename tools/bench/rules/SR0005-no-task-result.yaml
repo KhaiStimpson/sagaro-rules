@@ -1,0 +1,4 @@
+id: SR0005
+title: "Don't block on Task.Result"
+severity: warning
+match: "$task:System.Threading.Tasks.Task$.Result"

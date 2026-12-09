@@ -1,0 +1,4 @@
+id: SR0014
+title: "Use an injected id generator"
+severity: hidden
+match: "System.Guid.NewGuid()"

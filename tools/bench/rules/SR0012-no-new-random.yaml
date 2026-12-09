@@ -1,0 +1,5 @@
+id: SR0012
+title: "Use Random.Shared"
+severity: info
+match: "new System.Random()"
+replace: "System.Random.Shared"

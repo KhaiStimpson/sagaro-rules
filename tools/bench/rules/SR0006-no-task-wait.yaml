@@ -1,0 +1,4 @@
+id: SR0006
+title: "Don't block on Task.Wait()"
+severity: warning
+match: "$task$.Wait()"

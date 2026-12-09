@@ -1,0 +1,4 @@
+id: SR0004
+title: "Don't write to the console"
+severity: warning
+match: "System.Console.WriteLine($x$)"

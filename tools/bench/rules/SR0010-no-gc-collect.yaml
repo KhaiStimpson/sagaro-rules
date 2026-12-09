@@ -1,0 +1,4 @@
+id: SR0010
+title: "Don't call GC.Collect()"
+severity: warning
+match: "System.GC.Collect()"

@@ -1,0 +1,4 @@
+id: SR0013
+title: "Use interpolation instead of string.Format"
+severity: info
+match: "string.Format($format$, $arg$)"

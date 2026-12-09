@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using Sagaro.Rules.Cli.Serve.Protocol;
 using Sagaro.Rules.Cli.Workspace;
@@ -81,10 +80,10 @@ internal static class PreviewEngine
 
     private static PreviewMatch ToMatch(RuleFinding finding, CompiledRule rule, SemanticModel model, SourceText text, string path, string project, CancellationToken cancellationToken)
     {
-        TextSpan span = finding.Node.Span;
+        TextSpan span = finding.Span;
         LinePositionSpan lines = text.Lines.GetLinePositionSpan(span);
         Dictionary<string, string>? bindings = null;
-        if (rule.Pattern is { } pattern && finding.Node is ExpressionSyntax expression && Matcher.TryMatch(pattern, expression, model, cancellationToken) is { } match)
+        if (rule.Pattern is { } pattern && Matcher.TryMatch(pattern, finding.Node, model, cancellationToken) is { } match)
         {
             bindings = match.Bindings.ToDictionary(b => b.Key, b => b.Value.ToString(), StringComparer.Ordinal);
         }

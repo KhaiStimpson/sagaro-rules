@@ -1,0 +1,4 @@
+id: SR0007
+title: "Don't use DateTime.Today"
+severity: info
+match: "System.DateTime.Today"

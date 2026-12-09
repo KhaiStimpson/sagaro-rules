@@ -1,0 +1,4 @@
+id: SR0015
+title: "Don't read from the console"
+severity: warning
+match: "System.Console.ReadLine()"

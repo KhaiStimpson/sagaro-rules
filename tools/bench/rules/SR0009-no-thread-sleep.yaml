@@ -1,0 +1,4 @@
+id: SR0009
+title: "Don't use Thread.Sleep"
+severity: warning
+match: "System.Threading.Thread.Sleep($ms$)"

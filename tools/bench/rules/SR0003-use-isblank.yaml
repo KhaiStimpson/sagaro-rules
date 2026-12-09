@@ -1,0 +1,5 @@
+id: SR0003
+title: "Use IsBlank() instead of string.IsNullOrWhiteSpace"
+severity: warning
+match: "string.IsNullOrWhiteSpace($value:string$)"
+replace: "$value$.IsBlank()"

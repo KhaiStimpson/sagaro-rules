@@ -1,0 +1,5 @@
+id: SR0008
+title: "Use UtcNow instead of DateTimeOffset.Now"
+severity: warning
+match: "System.DateTimeOffset.Now"
+replace: "System.DateTimeOffset.UtcNow"

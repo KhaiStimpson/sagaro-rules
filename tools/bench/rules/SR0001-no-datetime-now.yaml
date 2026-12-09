@@ -1,0 +1,4 @@
+id: SR0001
+title: "Don't use DateTime.Now"
+severity: warning
+match: "System.DateTime.Now"

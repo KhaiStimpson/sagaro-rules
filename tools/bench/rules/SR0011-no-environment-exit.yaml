@@ -1,0 +1,4 @@
+id: SR0011
+title: "Don't call Environment.Exit"
+severity: warning
+match: "System.Environment.Exit($code$)"
