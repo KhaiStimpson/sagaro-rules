@@ -1,0 +1,66 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Text;
+using Sagaro.Rules.Cli.Workspace;
+using Sagaro.Rules.Core.Evaluation;
+
+namespace Sagaro.Rules.Cli.Fixing;
+
+/// <summary>
+/// <c>fix-all</c>: applies every replace rule's fix with <see cref="RuleFixer"/> (one pass per document, each using
+/// added once), repeating while nested matches remain. Each document is fixed on its own fork of the solution.
+/// </summary>
+internal static class SolutionFixer
+{
+    private const int MaxPasses = 5;
+
+    public static async Task<IReadOnlyList<FileFix>> FixAsync(LoadedWorkspace workspace, string? ruleId, CancellationToken cancellationToken)
+    {
+        List<FileFix> fixes = [];
+        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(workspace.Projects, ProjectRules.For, cancellationToken).ConfigureAwait(false))
+        {
+            List<RuleFinding> fixable = [.. scanned.Findings.Where(f => IsWanted(f, ruleId))];
+            if (fixable.Count == 0)
+            {
+                continue;
+            }
+
+            CompiledRuleSet rules = ProjectRules.For(scanned.Project);
+            Document document = scanned.Document;
+            Dictionary<string, int> before = Count(fixable);
+            for (int pass = 0; pass < MaxPasses && fixable.Count > 0; pass++)
+            {
+                document = await RuleFixer.ApplyAsync(document, fixable, cancellationToken).ConfigureAwait(false);
+                SemanticModel model = (await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false))!;
+                fixable = [.. RuleEvaluator.Analyze(rules, model.SyntaxTree, model, scanned.Project.AssemblyName, document.FilePath, cancellationToken).Where(f => IsWanted(f, ruleId))];
+            }
+
+            SourceText oldText = await scanned.Document.GetTextAsync(cancellationToken).ConfigureAwait(false);
+            SourceText newText = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
+            if (oldText.ContentEquals(newText))
+            {
+                continue;
+            }
+
+            Dictionary<string, int> after = Count(fixable);
+            Dictionary<string, int> fixedByRule = before.ToDictionary(kv => kv.Key, kv => kv.Value - after.GetValueOrDefault(kv.Key), StringComparer.Ordinal);
+            fixes.Add(new FileFix(scanned.Document.FilePath!, oldText, newText, fixedByRule));
+        }
+
+        return fixes;
+    }
+
+    /// <summary>Writes each fixed file back, keeping its encoding.</summary>
+    public static void Write(IEnumerable<FileFix> fixes)
+    {
+        foreach (FileFix fix in fixes)
+        {
+            File.WriteAllText(fix.Path, fix.NewText.ToString(), fix.OldText.Encoding ?? new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        }
+    }
+
+    private static bool IsWanted(RuleFinding finding, string? ruleId) =>
+        finding.Replacement is not null && (ruleId is null || string.Equals(finding.Rule.Id, ruleId, StringComparison.OrdinalIgnoreCase));
+
+    private static Dictionary<string, int> Count(IEnumerable<RuleFinding> findings) =>
+        findings.GroupBy(f => f.Rule.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+}

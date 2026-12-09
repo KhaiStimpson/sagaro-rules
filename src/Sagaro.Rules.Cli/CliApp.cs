@@ -11,6 +11,9 @@ internal static class CliApp
     {
         RootCommand root = new("Sagaro Rules: your team's coding rules as Roslyn analyzers. Docs: docs/cli.md");
         root.Subcommands.Add(TestCommand.Create(env));
+        root.Subcommands.Add(DiscoverCommand.Create(env));
+        root.Subcommands.Add(FixAllCommand.Create(env));
+        root.Subcommands.Add(BaselineCommand.Create(env));
         return root;
     }
 
