@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The sagaro-rules dotnet tool (test, discover, fix-all, baseline, pr-scan, serve) and the server the IDE
+    extensions bundle. Docs: docs/cli.md, docs/protocol.md. Loads solutions with MSBuildWorkspace (docs/spikes/cli-serve.md).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>sagaro-rules</AssemblyName>
+    <RootNamespace>Sagaro.Rules.Cli</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>sagaro-rules</ToolCommandName>
+    <PackageId>Sagaro.Rules.Cli</PackageId>
+    <Description>The sagaro-rules command line: run rule examples, discover rules, fix all, baselines, PR mining, and the IDE server.</Description>
+    <PackageTags>roslyn;analyzers;rules;cli</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)../../artifacts/packages</PackageOutputPath>
+    <!-- A repo pinning a newer SDK than this runtime still loads (docs/spikes/cli-serve.md, risk 2). -->
+    <RollForward>LatestMajor</RollForward>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Roslyn 5.12 here (the engine and package stay on 4.8, pinned centrally). -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="5.12.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" />
+    <PackageReference Include="Microsoft.Build.Locator" />
+    <PackageReference Include="Microsoft.Build.Framework" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.StringTools" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="StreamJsonRpc" />
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sagaro.Rules.Core\Sagaro.Rules.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sagaro.Rules.Cli.Tests" />
+  </ItemGroup>
+
+</Project>

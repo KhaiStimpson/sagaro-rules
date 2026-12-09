@@ -1,0 +1,13 @@
+id: SR0001
+title: "Use IsBlank() instead of string.IsNullOrWhiteSpace"
+severity: warning
+message: "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace"
+match: "string.IsNullOrWhiteSpace($value:string$)"
+replace: "$value$.IsBlank()"
+usings:
+  - Shop.Core.Extensions
+examples:
+  bad: |
+    if (string.IsNullOrWhiteSpace(name)) return;
+  good: |
+    if (name.IsBlank()) return;

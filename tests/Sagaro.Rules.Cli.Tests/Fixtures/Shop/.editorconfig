@@ -1,0 +1,2 @@
+# A customer repo used by the CLI tests: none of the Sagaro Rules repo's style rules apply.
+root = true

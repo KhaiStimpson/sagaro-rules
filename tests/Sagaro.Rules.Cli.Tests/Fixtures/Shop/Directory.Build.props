@@ -1,0 +1,3 @@
+<Project>
+  <!-- Stops MSBuild looking further up: this fixture stands in for a customer repo (tests copy it to a temp folder). -->
+</Project>

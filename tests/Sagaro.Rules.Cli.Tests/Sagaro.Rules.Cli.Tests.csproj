@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    CLI and serve tests. Command tests copy Fixtures/<repo> to a temp folder, run dotnet restore there (never in the
+    source tree) and drive the commands in-process; those are slow and carry Category=Integration.
+    Fixtures/ are customer repos, not part of this project's build.
+  -->
+  <ItemGroup>
+    <Compile Remove="Fixtures/**" />
+    <None Remove="Fixtures/**" />
+    <Content Include="Recorded/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Same Roslyn as the CLI (the shared test kit compiles against 4.8, which runs on 5.12). -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="5.12.0" />
+    <!-- As in the CLI: the located MSBuild's copies must load, not these (MSBL001). -->
+    <PackageReference Include="Microsoft.Build.Framework" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.StringTools" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Sagaro.Rules.Cli\Sagaro.Rules.Cli.csproj" />
+  </ItemGroup>
+
+</Project>

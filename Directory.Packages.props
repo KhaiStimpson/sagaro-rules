@@ -13,6 +13,21 @@
     <!-- In-process TestServer: PR bot tests and tools/prbot-replay post webhooks to the bot without opening a port. -->
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.13" />
   </ItemGroup>
+  <ItemGroup Label="CLI (src/Sagaro.Rules.Cli only; never referenced by Core, Engine or the package)">
+    <!-- Loads .sln/.slnx/.slnf/.csproj for the CLI and serve; the CLI overrides Roslyn to 5.12 with VersionOverride (the engine stays on 4.8). -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.12.0" />
+    <!-- Finds the SDK's MSBuild at run time (RegisterDefaults in Main); see docs/spikes/cli-serve.md. -->
+    <PackageVersion Include="Microsoft.Build.Locator" Version="1.11.2" />
+    <!-- Compile-only (ExcludeAssets=runtime) so the located MSBuild's copies load (MSBL001). -->
+    <PackageVersion Include="Microsoft.Build.Framework" Version="18.7.1" />
+    <PackageVersion Include="Microsoft.NET.StringTools" Version="18.7.1" />
+    <!-- serve: JSON-RPC over stdio with LSP framing; 2.26.66 is the version VS 2026 ships, so both ends match. -->
+    <PackageVersion Include="StreamJsonRpc" Version="2.26.66" />
+    <!-- Transitive pin only (via StreamJsonRpc; serve uses JSON, not MessagePack): 2.5.302 has a known vulnerability (NU1902). -->
+    <PackageVersion Include="MessagePack" Version="2.5.307" />
+    <!-- Command-line parsing and help for the sagaro-rules tool (2.0 is the first stable API). -->
+    <PackageVersion Include="System.CommandLine" Version="2.0.0" />
+  </ItemGroup>
   <ItemGroup Label="Testing">
     <!-- Property-based tests: the inference round-trip (before -> rule -> after) over generated call rewrites. -->
     <PackageVersion Include="CsCheck" Version="5.0.0" />
