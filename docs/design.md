@@ -186,6 +186,15 @@ rule:   string.IsNullOrWhiteSpace($value$)  →  $value$.IsBlank()
 
 Constants that differ between the two become the edit. Constants that are the same stay literal. Ambiguous cases (the same sub-expression appears twice) are shown to the user to choose from.
 
+**As built** (`Sagaro.Rules.Core.Inference`):
+
+1. **Parse.** `RuleInference.Infer(before, after, context?)` parses each side as an expression, else as one or more statements. Bad input, mixed kinds and identical code come back as result values (`Invalid`, `NoChange`), never exceptions.
+2. **Shared code.** Walk *before* top-down. The first expression whose whitespace-normalized text also appears in *after* becomes a placeholder, and the walk doesn't descend into it, so the largest shared expression wins. Literals, constants, types, member names, method groups and the whole snippet never become placeholders. If *after* also uses part of a shared expression on its own (`F(a.B)` → `G(a.B, a)`), that expression is split, so `a` becomes the placeholder. Shared code that appears more than once in *before* uses one placeholder (all occurrences must be equal), and `Ambiguities` lists the other readings.
+3. **Names.** With an `InferenceContext` (a semantic model plus a position in a method body), each snippet is bound speculatively there. A placeholder takes the name of the parameter it's passed to (`value`, or `source` for an extension receiver), and gets a type constraint when that type is sealed or a value type. Types and static receivers in `match` are fully qualified, and `usings` come from the types and extension methods that the replacement names. Without a context, names come from the code (`customer.Name` → `name`), then `x`, `y`, … are used. Upper-case receivers (`Console.`) are assumed to be types.
+4. **Output.** A `RuleDraft` (title, message, match, replace, usings), bindings with before/after spans for highlighting, notes, and a canonical form (`$p1$`, `$p2$`, normalized whitespace) that `SuggestionMiner` clusters on. Tests check the round trip: filling `replace` with the code bound from *before* gives back *after*.
+
+`SuggestionPairExtractor` turns a PR suggestion (file + line range + `` ```suggestion `` body) into the minimal pair before inference. It drops the common leading and trailing tokens, then widens the rest to the smallest whole expression or statement run on both sides. `SelectionGeneralizer` is flow 8.1 (selection → typed pattern), shared with the Ctrl+. refactoring.
+
 ### 8.3 Discovery (rules you didn't know you had)
 
 Deterministic heuristics run by the CLI (whole solution) and, cheaply, by the analyzer (`SR9000` on the declaration):
