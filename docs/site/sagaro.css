@@ -1,0 +1,238 @@
+/* Sagaro Rules docs: the Sagaro brand on paper.
+   Cream paper, slate ink, Georgia headlines, rust for "the finding" and rules (lines), charcoal at night.
+   Contrast (WCAG 2.2): slate on cream 8.2:1; muted slate on cream 4.6:1; rust on cream 4.8:1 (AA for text, but
+   only used here for marks, lines and link underlines); cream on charcoal 14.6:1. Rust on charcoal is 3.0:1,
+   so in dark mode rust is never text, only the square, the rules and the underlines. */
+
+:root {
+  --cream: #F4EFE5;
+  --slate: #34495A;
+  --sand: #ECD9B8;
+  --rust: #A4513B;
+  --charcoal: #1E1E1E;
+
+  --paper: var(--cream);
+  --ink: var(--slate);
+  --ink-muted: #5C6F7E;
+  --line: rgba(52, 73, 90, 0.18);
+  --code-bg: #EAE2D2;
+  --code-ink: var(--slate);
+  --mark: var(--rust);
+
+  --serif: Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: var(--charcoal);
+    --ink: var(--cream);
+    --ink-muted: #A9B4BD;
+    --line: rgba(244, 239, 229, 0.16);
+    --code-bg: #2A2A2A;
+    --code-ink: #F4EFE5;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.6 var(--sans);
+}
+
+.masthead,
+main,
+.colophon {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+/* Wordmark: Georgia Bold until the official lockup exists; the full stop is a small rust square. */
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-top: 28px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--mark);
+}
+
+.wordmark {
+  font: 700 1.5rem/1 var(--serif);
+  color: var(--ink);
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+
+.wordmark .stop {
+  display: inline-block;
+  width: 0.2em;
+  height: 0.2em;
+  margin-left: 0.07em;
+  background: var(--mark);
+}
+
+.masthead nav {
+  display: flex;
+  gap: 20px;
+  font: 0.8125rem var(--mono);
+}
+
+.masthead nav a { color: var(--ink-muted); }
+
+main { padding-top: 40px; padding-bottom: 56px; }
+
+h1, h2, h3 {
+  font-family: var(--serif);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+h1 { font-size: 2.25rem; margin: 0 0 20px; letter-spacing: -0.01em; }
+
+h2 { font-size: 1.5rem; margin: 48px 0 14px; }
+
+/* A short rust rule over each section: the "rule" in the brand's sense. */
+h2::before {
+  content: "";
+  display: block;
+  width: 32px;
+  height: 3px;
+  margin-bottom: 14px;
+  background: var(--mark);
+}
+
+h3 { font-size: 1.15rem; margin: 32px 0 10px; }
+
+em { font-family: var(--serif); font-style: italic; }
+
+/* The plain answer: the first paragraph, set large, marked by the rust square (the finding). */
+.answer {
+  position: relative;
+  margin: 0 0 28px;
+  padding-left: 26px;
+  font: 400 1.3rem/1.45 var(--serif);
+}
+
+.answer strong { font-weight: 700; }
+
+.answer::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.5em;
+  width: 12px;
+  height: 12px;
+  background: var(--mark);
+}
+
+a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--mark);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+a:hover { text-decoration-thickness: 3px; }
+
+a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+code {
+  font: 0.875em var(--mono);
+  background: var(--code-bg);
+  color: var(--code-ink);
+  padding: 0.1em 0.35em;
+  border-radius: 3px;
+}
+
+pre {
+  margin: 16px 0 20px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  background: var(--code-bg);
+  border-left: 3px solid var(--mark);
+  line-height: 1.5;
+}
+
+pre code { padding: 0; background: none; font-size: 0.875rem; }
+
+/* Fences without a language are diagnostic output: wrap them rather than scroll. */
+pre:has(> code:not([class])) { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.table-wrap { overflow-x: auto; margin: 16px 0 24px; }
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9375rem;
+}
+
+th, td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+th {
+  font: 0.75rem var(--mono);
+  text-transform: lowercase;
+  color: var(--ink-muted);
+  border-bottom-width: 2px;
+}
+
+td { overflow-wrap: anywhere; }
+
+td:first-child { overflow-wrap: normal; }
+
+td code { white-space: normal; }
+
+/* A "| | |" header row (a facts table) has nothing to say. */
+thead tr:not(:has(th:not(:empty))) { display: none; }
+
+tbody tr:first-child td { border-top: 2px solid var(--line); }
+
+blockquote {
+  margin: 20px 0;
+  padding: 2px 0 2px 16px;
+  border-left: 3px solid var(--line);
+  color: var(--ink-muted);
+}
+
+ul { padding-left: 22px; }
+
+li { margin: 4px 0; }
+
+.colophon {
+  padding-top: 18px;
+  padding-bottom: 40px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font: 0.8125rem var(--mono);
+}
+
+.colophon em { font-family: var(--serif); font-size: 0.9375rem; color: var(--ink); }
+
+@media (max-width: 600px) {
+  h1 { font-size: 1.75rem; }
+  .answer { font-size: 1.15rem; }
+  main { padding-top: 28px; }
+}
