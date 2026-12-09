@@ -199,6 +199,24 @@ Deterministic heuristics run by the CLI (whole solution) and, cheaply, by the an
 
 Suggestions show counts and are accepted (writes the rule) or **dismissed** (written to `.sagaro/dismissed.yaml` so they don't come back).
 
+**What's built** (`Sagaro.Rules.Core/Discovery`): `DiscoveryRunner.RunAsync` takes a Roslyn `Solution` or a list of `DiscoveryProject`s (plain `Compilation`s) plus `DiscoveryOptions`, and returns `Suggestion`s: a stable id (`<kind>-<16 hex>`, a SHA-256 of the kind and the identifying facts, never counts), a title and one-line explanation, evidence (counts, a summary line, file/line/column/snippet locations) and a ready `RuleDraft`. `DiscoveryReport.ToText/ToMarkdown` formats them for the CLI. Heuristics and default thresholds:
+
+| Heuristic | Rule |
+|---|---|
+| Unused wrapper | Direct calls are counted in every project that can see the wrapper (its own, or one referencing its assembly when the wrapper is public). If some projects can't, the draft gets `scope.projects`. |
+| Wrapper nullability | Compares `[NotNullWhen]`, `[MaybeNullWhen]`, `[NotNull]`, `[MaybeNull]`, `[AllowNull]`, `[DisallowNull]`, `[NotNullIfNotNull]`, `[DoesNotReturnIf]` on each wrapped parameter (and the return value) with the wrapper parameter passed to it; a negated wrapper flips the bool. Its own suggestion (no rule draft, the attribute text to copy), and the unused-wrapper suggestion says "first copy ...". SR9000 offers a code fix that adds the attribute. |
+| Inconsistency | `""` vs `string.Empty` (not in attribute arguments, const initializers, case labels/patterns or default parameter values), `Enumerable.Count() > 0 / != 0 / >= 1` (with or without a predicate) vs `.Any()` (only ever suggests `Any`), `DateTime`/`DateTimeOffset` `Now` vs `UtcNow`. Majority ≥ 70% of ≥ 5 uses, solution-wide. |
+| Layer leak | A `*.Domain`/`*.Core`/`*.Contracts`/`*.Abstractions` project using EF Core, ASP.NET Core, SqlClient or `System.Net.Http`, or any project using a package namespace (not `System.*`) its same-suffix siblings never use, in ≤ 2 files and ≤ 10% of its files → `forbid` + `scope.projects`. |
+
+Suggestions an existing rule covers (same `match`, or a `replace` that already calls the wrapper) are skipped. `.sagaro/dismissed.yaml` is a sorted list in the rule-file YAML subset, read by the CLI and, as an AdditionalFile, by SR9000:
+
+```yaml
+- id: layer-leak-cfe513855a77ace0
+  title: "Keep Microsoft.EntityFrameworkCore out of Contoso.Orders.Domain"
+  dismissedBy: "khail"         # optional
+  reason: "the mapping lives here on purpose"   # optional
+```
+
 ### 8.4 Rules from PR comments
 
 Three entry points, all deterministic:

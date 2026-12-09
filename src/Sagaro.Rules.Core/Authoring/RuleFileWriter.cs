@@ -27,6 +27,30 @@ public static class RuleFileWriter
             rule.Usings.Add(u);
         }
 
+        if (draft.ForbidNamespaces.Count > 0)
+        {
+            ForbidSpec forbid = new();
+            foreach (string ns in draft.ForbidNamespaces)
+            {
+                forbid.Namespaces.Add(ns);
+            }
+
+            rule.Forbid = forbid;
+            rule.Match = "";
+            rule.Replace = null;
+        }
+
+        if (draft.ScopeProjects.Count > 0)
+        {
+            RuleScope scope = new();
+            foreach (string project in draft.ScopeProjects)
+            {
+                scope.Projects.Add(project);
+            }
+
+            rule.Scope = scope;
+        }
+
         return Render(rule, "# Created by Sagaro Rules" + (draft.CreatedFrom is null ? "" : " from " + draft.CreatedFrom));
     }
 

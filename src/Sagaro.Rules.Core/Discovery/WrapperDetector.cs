@@ -66,7 +66,7 @@ public static class WrapperDetector
         List<IParameterSymbol> args = [];
         foreach (ArgumentSyntax a in call.ArgumentList.Arguments)
         {
-            if (model.GetSymbolInfo(a.Expression, cancellationToken).Symbol is not IParameterSymbol ps || !SymbolEqualityComparer.Default.Equals(ps.ContainingSymbol, method))
+            if (OwnParameter(a.Expression) is not { } ps)
             {
                 return null;
             }
@@ -75,13 +75,21 @@ public static class WrapperDetector
         }
 
         string match;
+        List<WrappedParameter> map = [];
         if (wrapped.IsStatic && !wrapped.IsExtensionMethod)
         {
             string type = wrapped.ContainingType.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
             match = $"{type}.{wrapped.Name}({string.Join(", ", args.Select(a => Placeholder(a, typed: true)))})";
+            MapArguments(call.ArgumentList, args, wrapped, offset: 0, map);
         }
-        else if (call.Expression is MemberAccessExpressionSyntax ma && model.GetSymbolInfo(ma.Expression, cancellationToken).Symbol is IParameterSymbol recv)
+        else if (call.Expression is MemberAccessExpressionSyntax ma && OwnParameter(ma.Expression) is { } recv)
         {
+            MapArguments(call.ArgumentList, args, wrapped, offset: wrapped.IsExtensionMethod ? 1 : 0, map);
+            if (wrapped.IsExtensionMethod && wrapped.Parameters.Length > 0)
+            {
+                map.Insert(0, new WrappedParameter(recv, wrapped.Parameters[0]));
+            }
+
             args.Insert(0, recv);
             match = $"{Placeholder(recv, typed: true)}.{wrapped.Name}({string.Join(", ", args.Skip(1).Select(a => Placeholder(a, typed: false)))})";
         }
@@ -103,14 +111,27 @@ public static class WrapperDetector
         IParameterSymbol first = method.Parameters[0];
         string replace = $"{Placeholder(first, typed: false)}.{method.Name}({string.Join(", ", method.Parameters.Skip(1).Select(x => Placeholder(x, typed: false)))})";
 
-        return new Wrapper(method, wrapped, negated, match, replace);
+        return new Wrapper(method, wrapped, negated, match, replace, map);
+
+        IParameterSymbol? OwnParameter(ExpressionSyntax expression) =>
+            model.GetSymbolInfo(expression, cancellationToken).Symbol is IParameterSymbol ps && SymbolEqualityComparer.Default.Equals(ps.ContainingSymbol, method)
+                ? ps
+                : null;
     }
 
     /// <summary>Counts call sites that call the wrapped API directly (outside the wrapper itself).</summary>
-    public static int CountDirectCalls(Wrapper wrapper, Compilation compilation, CancellationToken cancellationToken)
+    public static int CountDirectCalls(Wrapper wrapper, Compilation compilation, CancellationToken cancellationToken) =>
+        FindDirectCalls(wrapper, compilation, cancellationToken).Count;
+
+    /// <summary>
+    /// Call sites in <paramref name="compilation"/> that call the wrapped API directly (outside the wrapper itself).
+    /// The compilation may be another project than the wrapper's: the API is compared by its documentation id.
+    /// </summary>
+    public static IReadOnlyList<InvocationExpressionSyntax> FindDirectCalls(Wrapper wrapper, Compilation compilation, CancellationToken cancellationToken)
     {
-        int count = 0;
+        List<InvocationExpressionSyntax> calls = [];
         SyntaxReference wrapperSpan = wrapper.WrapperMethod.DeclaringSyntaxReferences[0];
+        string? wrappedKey = SymbolKey(wrapper.Wrapped);
         foreach (SyntaxTree tree in compilation.SyntaxTrees)
         {
             SemanticModel? model = null;
@@ -128,19 +149,31 @@ public static class WrapperDetector
 
                 model ??= compilation.GetSemanticModel(tree);
                 if (model.GetSymbolInfo(inv, cancellationToken).Symbol is IMethodSymbol m
-                    && Matcher.SameSymbol(m, wrapper.Wrapped)
+                    && (Matcher.SameSymbol(m, wrapper.Wrapped) || (wrappedKey is not null && SymbolKey(m) == wrappedKey))
                     && wrapper.Negated == (inv.Parent is PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalNotExpression }))
                 {
-                    count++;
+                    calls.Add(inv);
                 }
             }
         }
 
-        return count;
+        return calls;
     }
 
     /// <summary>All wrappers in source that wrap the given API.</summary>
     public static IEnumerable<Wrapper> FindWrappersOf(IMethodSymbol wrapped, Compilation compilation, CancellationToken cancellationToken)
+    {
+        foreach (Wrapper w in FindWrappers(compilation, cancellationToken))
+        {
+            if (Matcher.SameSymbol(w.Wrapped, wrapped))
+            {
+                yield return w;
+            }
+        }
+    }
+
+    /// <summary>Every wrapper declared in <paramref name="compilation"/>'s source.</summary>
+    public static IEnumerable<Wrapper> FindWrappers(Compilation compilation, CancellationToken cancellationToken)
     {
         foreach (ISymbol symbol in compilation.GetSymbolsWithName(_ => true, SymbolFilter.Member, cancellationToken))
         {
@@ -150,9 +183,34 @@ public static class WrapperDetector
             }
 
             Wrapper? w = TryDetect(m, compilation, cancellationToken);
-            if (w is not null && Matcher.SameSymbol(w.Wrapped, wrapped))
+            if (w is not null)
             {
                 yield return w;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Identifies a symbol across compilations by its documentation id. Not by assembly: <c>string</c> lives in
+    /// System.Runtime, netstandard or System.Private.CoreLib depending on the project's references.
+    /// </summary>
+    internal static string? SymbolKey(ISymbol symbol)
+    {
+        ISymbol s = symbol is IMethodSymbol m ? (m.ReducedFrom ?? m).OriginalDefinition : symbol.OriginalDefinition;
+        return s.GetDocumentationCommentId();
+    }
+
+    private static void MapArguments(ArgumentListSyntax list, List<IParameterSymbol> args, IMethodSymbol wrapped, int offset, List<WrappedParameter> map)
+    {
+        for (int i = 0; i < args.Count; i++)
+        {
+            ArgumentSyntax argument = list.Arguments[i];
+            IParameterSymbol? target = argument.NameColon is { } nameColon
+                ? wrapped.Parameters.FirstOrDefault(p => p.Name == nameColon.Name.Identifier.ValueText)
+                : i + offset < wrapped.Parameters.Length && !wrapped.Parameters[i + offset].IsParams ? wrapped.Parameters[i + offset] : null;
+            if (target is not null)
+            {
+                map.Add(new WrappedParameter(args[i], target));
             }
         }
     }

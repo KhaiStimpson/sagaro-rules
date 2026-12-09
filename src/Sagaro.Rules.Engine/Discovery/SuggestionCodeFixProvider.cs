@@ -30,11 +30,16 @@ public sealed class SuggestionCodeFixProvider : CodeFixProvider
     private static void RegisterSuggestionFixes(CodeFixContext context, Diagnostic diagnostic)
     {
         ImmutableDictionary<string, string?> p = diagnostic.Properties;
+        if (!p.TryGetValue(DiscoveryAnalyzer.PropMatch, out string? match))
+        {
+            return; // a nullability-only suggestion: NullabilityAttributeCodeFixProvider handles it
+        }
+
         RuleDraft draft = new()
         {
             Title = p[DiscoveryAnalyzer.PropTitle] ?? "Sagaro rule",
             Message = p[DiscoveryAnalyzer.PropMessage],
-            Match = p[DiscoveryAnalyzer.PropMatch] ?? "",
+            Match = match ?? "",
             Replace = p[DiscoveryAnalyzer.PropReplace],
             CreatedFrom = "discovery (unused wrapper)",
         };
