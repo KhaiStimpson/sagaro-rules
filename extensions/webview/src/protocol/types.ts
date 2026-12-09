@@ -172,6 +172,8 @@ export type PreviewMatchesParams = {
   replace?: string;
   maxResults?: number;
   projects?: string[];
+  /** Preview as a project rule of this .csproj (scope globs are then relative to its folder). */
+  projectPath?: string;
 };
 
 export type PreviewMatch = {
@@ -185,6 +187,8 @@ export type PreviewMatch = {
   lineText: string;
   /** The matched code after the replacement, when a replacement was given and applies. */
   replacement?: string;
+  /** Placeholder name (without dollars) → the code it bound to. */
+  bindings?: Record<string, string>;
 };
 
 export type PreviewMatchesResult = {
@@ -236,6 +240,8 @@ export type InferRuleResult = {
   placeholders: InferredPlaceholder[];
   ambiguities: Ambiguity[];
   errors: ProtocolError[];
+  /** Plain-English notes about choices the inference made. */
+  notes?: string[];
 };
 
 // discover / dismissSuggestion
@@ -300,14 +306,74 @@ export type RuleSummary = {
   path: string;
   layer: RuleLayer;
   enabled: boolean;
+  kind?: "match" | "require" | "forbid";
+  /** Assembly names of the projects where this file is the effective rule. */
+  projects?: string[];
+  /** Rule files that win over this one (same id, more specific layer). */
+  overriddenBy?: string[];
 };
 
 export type RuleFileError = {
   path: string;
   message: string;
+  /** 1-based line in the rule file. */
+  line?: number;
+  severity?: "error" | "warning";
 };
 
 export type ListRulesResult = {
   rules: RuleSummary[];
   errors: RuleFileError[];
+};
+
+// generalizeSelection ("Create Rule from Selection")
+
+export type GeneralizeSelectionParams = {
+  path: string;
+  range: Range;
+};
+
+export type DraftOption = {
+  label: string;
+  draft: RuleDraft;
+};
+
+export type GeneralizeSelectionResult = {
+  /** The first alternative (the ban rule); null when the selection isn't code a rule can match. */
+  draft: RuleDraft | null;
+  /** How the selected API reads, e.g. "string.IsNullOrWhiteSpace(...)". */
+  display: string;
+  /** "Warn on every ..." and, when a wrapper exists, "Replace with ... everywhere". */
+  alternatives: DraftOption[];
+  errors: ProtocolError[];
+};
+
+// runExamples / validateRule
+
+export type RunExamplesParams = {
+  rule: RuleDraft;
+  /** Compile against this project (default: the first one the rule applies to). */
+  projectPath?: string;
+};
+
+export type RunExamplesResult = {
+  status: "passed" | "failed" | "skipped";
+  /** Plain-English reasons, one per failed check (or why nothing ran). */
+  reasons: string[];
+  /** The project the examples compiled against. */
+  project: string;
+  errors: ProtocolError[];
+};
+
+export type ValidateRuleParams = {
+  rule: RuleDraft;
+};
+
+export type ValidateRuleResult = {
+  /** No errors (warnings are allowed). */
+  valid: boolean;
+  errors: ProtocolError[];
+  warnings: ProtocolError[];
+  /** The rule file the draft becomes. */
+  content: string;
 };

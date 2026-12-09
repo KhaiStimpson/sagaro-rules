@@ -8,6 +8,8 @@ import type {
   DiscoverParams,
   DiscoverResult,
   DismissSuggestionParams,
+  GeneralizeSelectionParams,
+  GeneralizeSelectionResult,
   InferRuleParams,
   InferRuleResult,
   ListRulesResult,
@@ -15,7 +17,11 @@ import type {
   PreviewMatchesResult,
   ProgressParams,
   RulesChangedParams,
+  RunExamplesParams,
+  RunExamplesResult,
   SolutionChangedParams,
+  ValidateRuleParams,
+  ValidateRuleResult,
   WorkspaceLoadedParams,
 } from "./types";
 
@@ -30,6 +36,9 @@ export type ServerMethods = {
   dismissSuggestion: { params: DismissSuggestionParams; result: null };
   createRule: { params: CreateRuleParams; result: CreateRuleResult };
   listRules: { params: Record<string, never>; result: ListRulesResult };
+  generalizeSelection: { params: GeneralizeSelectionParams; result: GeneralizeSelectionResult };
+  runExamples: { params: RunExamplesParams; result: RunExamplesResult };
+  validateRule: { params: ValidateRuleParams; result: ValidateRuleResult };
 };
 
 export const SERVER_METHODS: readonly (keyof ServerMethods)[] = [
@@ -39,6 +48,9 @@ export const SERVER_METHODS: readonly (keyof ServerMethods)[] = [
   "dismissSuggestion",
   "createRule",
   "listRules",
+  "generalizeSelection",
+  "runExamples",
+  "validateRule",
 ];
 
 /** Notifications the server sends; hosts forward them to the UI unchanged. */
