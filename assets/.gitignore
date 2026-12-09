@@ -1,2 +1,0 @@
-# The root .gitignore's macOS "Icon" rule matches this folder on case-insensitive file systems.
-!/icon/

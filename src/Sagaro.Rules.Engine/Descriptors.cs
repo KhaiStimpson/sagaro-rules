@@ -19,6 +19,7 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Info,
         isEnabledByDefault: true,
+        helpLinkUri: RuleIds.DefaultHelpUrl(RuleIds.SuggestionId),
         description: "Sagaro Rules found a rule your codebase already implies. Use the lightbulb to create it.");
 
     public static readonly DiagnosticDescriptor ConfigError = new(
@@ -28,6 +29,7 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
+        helpLinkUri: RuleIds.DefaultHelpUrl(RuleIds.InvalidRuleId),
         customTags: WellKnownDiagnosticTags.CompilationEnd);
 
     public static readonly ImmutableArray<DiagnosticDescriptor> Pool = CreatePool();

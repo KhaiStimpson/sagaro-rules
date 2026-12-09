@@ -32,6 +32,30 @@ public sealed class DiagnosticPresentationTests
     }
 
     [Fact]
+    public async Task Given_an_invalid_rule_file_When_it_is_reported_Then_the_diagnostic_links_to_the_SR9999_page()
+    {
+        TestHost host = new TestHost()
+            .WithRuleFile(@"C:\repo\.sagaro\rules\SR0004-bad.yaml", "id: SR0004\nseverity: loud\nmatch: System.DateTime.Now")
+            .WithSource("Code.cs", "public class C { }");
+
+        Diagnostic diagnostic = (await host.DiagnosticsAsync(new SagaroRulesAnalyzer())).ShouldHaveSingleItem();
+
+        diagnostic.Descriptor.HelpLinkUri.ShouldBe("https://github.com/KhaiStimpson/sagaro-rules/blob/main/docs/diagnostics/SR9999.md");
+    }
+
+    [Fact]
+    public async Task Given_a_discovery_suggestion_When_it_is_reported_Then_the_diagnostic_links_to_the_SR9000_page()
+    {
+        TestHost host = new TestHost()
+            .WithSource("Ext.cs", Snippets.IsBlankExtension)
+            .WithSource("Code.cs", "public class C { public bool M(string a) => string.IsNullOrWhiteSpace(a); }");
+
+        Diagnostic diagnostic = (await host.DiagnosticsAsync(new Discovery.DiscoveryAnalyzer())).First(d => d.Id == "SR9000");
+
+        diagnostic.Descriptor.HelpLinkUri.ShouldBe("https://github.com/KhaiStimpson/sagaro-rules/blob/main/docs/diagnostics/SR9000.md");
+    }
+
+    [Fact]
     public async Task Given_a_rule_with_a_title_When_it_is_reported_Then_the_diagnostic_title_is_the_rule_title()
     {
         TestHost host = new TestHost()
