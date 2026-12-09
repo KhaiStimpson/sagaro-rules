@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Replays recorded-style webhooks into the PR bot in-process (TestServer + fake GitHub) and prints what it did.
+       Never talks to GitHub. Usage: see docs/pr-bot.md (Replay payloads). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\tests\Sagaro.Rules.PrBot.Testing\Sagaro.Rules.PrBot.Testing.csproj" />
+  </ItemGroup>
+
+</Project>
