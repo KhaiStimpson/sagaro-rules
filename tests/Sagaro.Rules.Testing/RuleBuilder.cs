@@ -226,6 +226,8 @@ public sealed class RuleBuilder
         if (_require is { } require)
         {
             yaml.Append("require:\n  on: ").Append(require.On).Append('\n');
+            AppendIfSet(yaml, "  derivesFrom", _derivesFrom);
+            AppendIfSet(yaml, "  withAttribute", _withAttribute);
             AppendFlowList(yaml, "  anyAttribute", require.AnyAttribute);
         }
 

@@ -18,6 +18,7 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
     internal const string PropRuleId = "SagaroRules.RuleId";
     internal const string PropReplacement = "SagaroRules.Replacement";
     internal const string PropUsings = "SagaroRules.Usings";
+    internal const string PropAddAttributes = "SagaroRules.AddAttributes";
 
     /// <summary>Per-rule descriptors (title, severity, help link), made once per compiled rule set.</summary>
     private static readonly ConditionalWeakTable<CompiledRuleSet, Dictionary<Rule, DiagnosticDescriptor>> DescriptorsByRuleSet = new();
@@ -78,7 +79,7 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
         foreach (CompiledRule compiled in rules.Rules)
         {
             Rule rule = compiled.Rule;
-            if (compiled.Pattern is null || !Descriptors.TryGetPoolDescriptor(rule.Id, out DiagnosticDescriptor? pool))
+            if (!Descriptors.TryGetPoolDescriptor(rule.Id, out DiagnosticDescriptor? pool))
             {
                 continue;
             }
@@ -104,6 +105,11 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
         {
             props[PropReplacement] = finding.Replacement;
             props[PropUsings] = string.Join(";", finding.Usings);
+        }
+
+        if (!finding.AttributesToAdd.IsEmpty)
+        {
+            props[PropAddAttributes] = string.Join(";", finding.AttributesToAdd);
         }
 
         return Diagnostic.Create(descriptor, finding.Location, props.ToImmutable(), finding.DisplayMessage);

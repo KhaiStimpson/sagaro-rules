@@ -23,6 +23,11 @@ public sealed class CompiledRuleSet
             .Where(r => r.Pattern is not null)
             .GroupBy(r => (r.Pattern!.Kind, r.Pattern.KeyName))
             .ToDictionary(g => g.Key, g => g.ToImmutableArray());
+        RequireRules = rules.Where(r => r.Rule.Kind == RuleKind.Require).ToImmutableArray();
+        ForbidRules = rules.Where(r => r.Rule.Kind == RuleKind.Forbid).ToImmutableArray();
+        HasObjectCreationPatterns = Index.Keys.Any(k => k.Kind == PatternRootKind.ObjectCreation);
+        HasStatementPatterns = Index.Keys.Any(k => k.Kind == PatternRootKind.Statement);
+        HasAttributePatterns = Index.Keys.Any(k => k.Kind == PatternRootKind.Attribute);
     }
 
     public static CompiledRuleSet Empty { get; } = new(ImmutableArray<CompiledRule>.Empty, ImmutableArray<RuleLoadError>.Empty);
@@ -33,6 +38,16 @@ public sealed class CompiledRuleSet
     public ImmutableArray<RuleLoadError> Errors { get; }
 
     internal IReadOnlyDictionary<(PatternRootKind Kind, string KeyName), ImmutableArray<CompiledRule>> Index { get; }
+
+    internal ImmutableArray<CompiledRule> RequireRules { get; }
+
+    internal ImmutableArray<CompiledRule> ForbidRules { get; }
+
+    internal bool HasObjectCreationPatterns { get; }
+
+    internal bool HasStatementPatterns { get; }
+
+    internal bool HasAttributePatterns { get; }
 
     public static CompiledRuleSet Create(IEnumerable<RuleFile> files) => Create(RuleLoader.Load(files));
 
@@ -59,7 +74,7 @@ public sealed class CompiledRuleSet
     {
         if (rule.Kind != RuleKind.Match)
         {
-            // require / forbid: parsed and modelled; their checks run in a later version.
+            // require / forbid: checked by RequireCheck / ForbidCheck, no pattern.
             return new CompiledRule(rule, null, CompiledScope.Create(rule));
         }
 
@@ -74,16 +89,13 @@ public sealed class CompiledRuleSet
         if (rule.Replace is { } replace)
         {
             CheckPlaceholders(rule, "replace", replace, bound, errors);
-            PlaceholderCode code = PlaceholderCode.Create(replace);
-            ExpressionSyntax parsed = SyntaxFactory.ParseExpression(code.Code);
             if (string.IsNullOrWhiteSpace(replace))
             {
                 errors.Add(Error(rule, "replace", "'replace' is empty. Write the code that replaces each match, e.g. $value$.IsBlank(), or remove 'replace' for a rule that only reports."));
             }
-            else if (parsed.ContainsDiagnostics)
+            else if (ReplaceProblem(replace, compiled.Pattern?.Kind) is { } problem)
             {
-                errors.Add(Error(rule, "replace", $"'replace' isn't valid C#: {CompiledPattern.DescribeFirstError(parsed, code)}. "
-                    + "Write the code that replaces each match, using the placeholders from 'match', e.g. $value$.IsBlank()."));
+                errors.Add(Error(rule, "replace", problem));
             }
         }
 
@@ -93,6 +105,37 @@ public sealed class CompiledRuleSet
         }
 
         return errors.Count == before && compiled.Pattern is { } pattern ? new CompiledRule(rule, pattern, CompiledScope.Create(rule)) : null;
+    }
+
+    /// <summary>Why <paramref name="replace"/> can't replace a match of this kind (an expression, one statement, one attribute), or null.</summary>
+    private static string? ReplaceProblem(string replace, PatternRootKind? kind)
+    {
+        PlaceholderCode code = PlaceholderCode.Create(replace);
+        ExpressionSyntax expression = SyntaxFactory.ParseExpression(code.Code);
+        switch (kind)
+        {
+            case PatternRootKind.Statement:
+                StatementSyntax statement = SyntaxFactory.ParseStatement(code.Code);
+                if (!statement.ContainsDiagnostics)
+                {
+                    return null;
+                }
+
+                return expression.ContainsDiagnostics
+                    ? $"'replace' isn't valid C#: {CompiledPattern.DescribeFirstError(statement, code)}. Write one statement, e.g. System.ArgumentNullException.ThrowIfNull($x$);"
+                    : "'replace' must be one statement, like 'match' (end it with ';'), e.g. System.ArgumentNullException.ThrowIfNull($x$);";
+
+            case PatternRootKind.Attribute:
+                return CompiledPattern.ParseAttribute(code.Code) is null
+                    ? "'replace' must be one attribute in brackets, like 'match', e.g. [System.Obsolete(\"Use X instead\")]."
+                    : null;
+
+            default:
+                return expression.ContainsDiagnostics
+                    ? $"'replace' isn't valid C#: {CompiledPattern.DescribeFirstError(expression, code)}. "
+                        + "Write the code that replaces each match, using the placeholders from 'match', e.g. $value$.IsBlank()."
+                    : null;
+        }
     }
 
     private static void CheckPlaceholders(Rule rule, string key, string template, HashSet<string> bound, ICollection<RuleLoadError> errors)

@@ -33,11 +33,6 @@ public static class RuleExampleRunner
             return new RuleExampleResult(rule, ImmutableArray<RuleExampleFailure>.Empty, $"{rule.Id} has no examples.");
         }
 
-        if (rule.Kind != RuleKind.Match)
-        {
-            return new RuleExampleResult(rule, ImmutableArray<RuleExampleFailure>.Empty, $"{rule.Id} is a {(rule.Kind == RuleKind.Require ? "require" : "forbid")} rule; its examples run in a later version.");
-        }
-
         List<RuleLoadError> problems = [];
         if (CompiledRuleSet.Compile(rule, problems) is not { } compiled)
         {
@@ -278,7 +273,7 @@ public static class RuleExampleRunner
             }
 
             Dictionary<string, string> types = new(StringComparer.Ordinal);
-            foreach (ExpressionSyntax node in wrapped.Tree.GetRoot(_cancellationToken).DescendantNodes().OfType<ExpressionSyntax>())
+            foreach (SyntaxNode node in wrapped.Tree.GetRoot(_cancellationToken).DescendantNodes())
             {
                 if (Matcher.TryMatchStructure(pattern, node) is not { } bindings)
                 {

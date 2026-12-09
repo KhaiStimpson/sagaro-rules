@@ -31,91 +31,129 @@ public static class RuleEvaluator
         CancellationToken cancellationToken)
     {
         string? path = filePath ?? tree.FilePath;
-        HashSet<CompiledRule> active = [.. rules.Rules.Where(r => r.Pattern is not null && r.Scope.AppliesTo(path, projectAssemblyName))];
-        return Analyze(rules, active, tree, model, cancellationToken);
+        HashSet<CompiledRule> active = [.. rules.Rules.Where(r => r.Scope.AppliesTo(path, projectAssemblyName))];
+        return Analyze(rules, active, tree, model, projectAssemblyName, cancellationToken);
     }
 
     /// <summary>Like <see cref="Analyze(CompiledRuleSet, SyntaxTree, SemanticModel, string?, string?, CancellationToken)"/> but ignores scope (e.g. for rule examples).</summary>
     internal static ImmutableArray<RuleFinding> AnalyzeIgnoringScope(CompiledRuleSet rules, SyntaxTree tree, SemanticModel model, CancellationToken cancellationToken) =>
-        Analyze(rules, [.. rules.Rules.Where(r => r.Pattern is not null)], tree, model, cancellationToken);
+        Analyze(rules, [.. rules.Rules], tree, model, model.Compilation.AssemblyName, cancellationToken);
 
-    private static ImmutableArray<RuleFinding> Analyze(CompiledRuleSet rules, HashSet<CompiledRule> active, SyntaxTree tree, SemanticModel model, CancellationToken cancellationToken)
+    private static ImmutableArray<RuleFinding> Analyze(
+        CompiledRuleSet rules,
+        HashSet<CompiledRule> active,
+        SyntaxTree tree,
+        SemanticModel model,
+        string? projectAssemblyName,
+        CancellationToken cancellationToken)
     {
         if (active.Count == 0)
         {
             return ImmutableArray<RuleFinding>.Empty;
         }
 
-        ImmutableArray<RuleFinding>.Builder findings = ImmutableArray.CreateBuilder<RuleFinding>();
+        List<CompiledRule> require = [.. rules.RequireRules.Where(active.Contains)];
+        List<CompiledRule> forbid = [.. rules.ForbidRules.Where(active.Contains)];
+        ForbidCheck? forbidCheck = forbid.Count > 0 ? new ForbidCheck(forbid, model, projectAssemblyName) : null;
+        bool patterns = rules.Index.Count > 0;
+
+        List<RuleFinding> findings = [];
         foreach (SyntaxNode node in tree.GetRoot(cancellationToken).DescendantNodes())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (node is not ExpressionSyntax expression)
+            if (patterns)
             {
-                continue;
-            }
-
-            foreach ((PatternRootKind kind, string name) in CandidateKeys(expression))
-            {
-                if (!rules.Index.TryGetValue((kind, name), out ImmutableArray<CompiledRule> candidates))
+                foreach ((PatternRootKind kind, string name) in CandidateKeys(rules, node, model, cancellationToken))
                 {
-                    continue;
-                }
-
-                foreach (CompiledRule rule in candidates)
-                {
-                    if (!active.Contains(rule))
+                    if (!rules.Index.TryGetValue((kind, name), out ImmutableArray<CompiledRule> candidates))
                     {
                         continue;
                     }
 
-                    MatchResult? match = Matcher.TryMatch(rule.Pattern!, expression, model, cancellationToken);
-                    if (match is not null && ToFinding(rule, expression, match, model, cancellationToken) is { } finding)
+                    foreach (CompiledRule rule in candidates)
+                    {
+                        if (active.Contains(rule) && Matcher.TryMatch(rule.Pattern!, node, model, cancellationToken) is { } match
+                            && ToFinding(rule, node, match, model, cancellationToken) is { } finding)
+                        {
+                            findings.Add(finding);
+                        }
+                    }
+                }
+            }
+
+            if (require.Count > 0 && node is ClassDeclarationSyntax or MethodDeclarationSyntax)
+            {
+                foreach (CompiledRule rule in require)
+                {
+                    if (RequireCheck.Check(rule, (MemberDeclarationSyntax)node, model, cancellationToken) is { } finding)
                     {
                         findings.Add(finding);
                     }
                 }
             }
+
+            if (forbidCheck is not null && node is SimpleNameSyntax simpleName)
+            {
+                forbidCheck.Visit(simpleName, cancellationToken);
+            }
         }
 
-        return findings.ToImmutable();
+        if (forbidCheck is not null)
+        {
+            findings.AddRange(forbidCheck.Findings());
+        }
+
+        return findings.OrderBy(f => f.Span.Start).ToImmutableArray();
     }
 
     /// <summary>Cheap pre-filter: which (kind, name) index keys could this node match?</summary>
-    private static IEnumerable<(PatternRootKind, string)> CandidateKeys(ExpressionSyntax node)
+    private static IEnumerable<(PatternRootKind, string)> CandidateKeys(CompiledRuleSet rules, SyntaxNode node, SemanticModel model, CancellationToken cancellationToken)
     {
         switch (node)
         {
-            case InvocationExpressionSyntax inv when CompiledPattern.RightmostName(inv.Expression) is { } n:
-                yield return (PatternRootKind.Invocation, n);
-                break;
-            case ObjectCreationExpressionSyntax oc when CompiledPattern.RightmostTypeName(oc.Type) is { } t:
-                yield return (PatternRootKind.ObjectCreation, t);
-                break;
-            case MemberAccessExpressionSyntax ma when ma.IsKind(SyntaxKind.SimpleMemberAccessExpression) && !IsInvoked(ma):
-                yield return (PatternRootKind.MemberAccess, ma.Name.Identifier.ValueText);
-                break;
-            case IdentifierNameSyntax id when !IsInvoked(id) && !IsNameOfMemberAccess(id) && id.Parent is not QualifiedNameSyntax:
-                yield return (PatternRootKind.MemberAccess, id.Identifier.ValueText); // e.g. Now under `using static System.DateTime`
-                yield return (PatternRootKind.Identifier, id.Identifier.ValueText);
-                break;
+            case ImplicitObjectCreationExpressionSyntax when rules.HasObjectCreationPatterns:
+                // new() has no type name to look at; these are rare, so ask the model.
+                return model.GetTypeInfo(node, cancellationToken).Type is { } type ? [(PatternRootKind.ObjectCreation, type.Name)] : Array.Empty<(PatternRootKind, string)>();
+            case ExpressionSyntax expression:
+                return PatternKeys.ForExpression(expression).Distinct();
+            case StatementSyntax statement when rules.HasStatementPatterns:
+                return PatternKeys.ForStatement(statement);
+            case AttributeSyntax attribute when rules.HasAttributePatterns:
+                return AttributeKeys(rules, attribute, model, cancellationToken);
+            default:
+                return [];
         }
     }
 
-    private static bool IsInvoked(ExpressionSyntax e) => e.Parent is InvocationExpressionSyntax inv && inv.Expression == e;
+    /// <summary>The attribute's name; when no pattern is filed under it (e.g. an alias), the bound attribute type's name.</summary>
+    private static IEnumerable<(PatternRootKind, string)> AttributeKeys(CompiledRuleSet rules, AttributeSyntax attribute, SemanticModel model, CancellationToken cancellationToken)
+    {
+        string? key = PatternKeys.AttributeKey(attribute);
+        if (key is not null && rules.Index.ContainsKey((PatternRootKind.Attribute, key)))
+        {
+            return [(PatternRootKind.Attribute, key)];
+        }
 
-    private static bool IsNameOfMemberAccess(IdentifierNameSyntax id) => id.Parent is MemberAccessExpressionSyntax ma && ma.Name == id;
+        return model.GetSymbolInfo(attribute, cancellationToken).Symbol?.ContainingType is { } type && PatternKeys.AttributeKey(type.Name) != key
+            ? [(PatternRootKind.Attribute, PatternKeys.AttributeKey(type.Name))]
+            : [];
+    }
 
-    private static RuleFinding? ToFinding(CompiledRule compiled, ExpressionSyntax node, MatchResult match, SemanticModel model, CancellationToken cancellationToken)
+    private static RuleFinding? ToFinding(CompiledRule compiled, SyntaxNode node, MatchResult match, SemanticModel model, CancellationToken cancellationToken)
     {
         Rule rule = compiled.Rule;
-        string? replacement = null;
-        if (rule.IsReplaceRule)
-        {
-            replacement = Matcher.Fill(rule.Replace!, match);
+        string? replacement = rule.IsReplaceRule ? Matcher.Fill(rule.Replace!, match) : null;
 
-            // Self-reference guard: don't tell IsBlank() to call IsBlank().
-            ExpressionSyntax replacementExpr = SyntaxFactory.ParseExpression(replacement);
+        // Where C# needs a constant, a literal can't become anything but another literal.
+        if (node is ExpressionSyntax && ConstantContexts.RequiresConstant(node)
+            && (compiled.Pattern!.Kind == PatternRootKind.Literal || (replacement is not null && SyntaxFactory.ParseExpression(replacement) is not LiteralExpressionSyntax)))
+        {
+            return null;
+        }
+
+        // Self-reference guard: don't tell IsBlank() to call IsBlank().
+        if (replacement is not null && ReplacementExpression(node, replacement) is { } replacementExpr)
+        {
             ISymbol? target = model.GetSpeculativeSymbolInfo(node.SpanStart, replacementExpr, SpeculativeBindingOption.BindAsExpression).Symbol;
             ISymbol? enclosing = model.GetEnclosingSymbol(node.SpanStart, cancellationToken);
             if (target is not null && Matcher.SameSymbol(target, enclosing))
@@ -127,4 +165,12 @@ public static class RuleEvaluator
         string message = rule.Message is { Length: > 0 } m ? Matcher.Fill(m, match) : rule.Title;
         return new RuleFinding(rule, node, message, replacement, replacement is null ? ImmutableArray<string>.Empty : rule.Usings.ToImmutableArray());
     }
+
+    /// <summary>The expression a replacement evaluates (for a statement, the expression statement's expression).</summary>
+    private static ExpressionSyntax? ReplacementExpression(SyntaxNode node, string replacement) => node switch
+    {
+        StatementSyntax => SyntaxFactory.ParseStatement(replacement) is ExpressionStatementSyntax es ? es.Expression : null,
+        AttributeSyntax => null,
+        _ => SyntaxFactory.ParseExpression(replacement),
+    };
 }

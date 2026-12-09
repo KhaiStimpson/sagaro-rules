@@ -5,24 +5,24 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Sagaro.Rules.Core.Matching;
 
 /// <summary>
-/// Matches a pattern against a candidate node in three steps:
-/// structural walk (placeholders bind), type constraints, then a semantic check that
-/// speculatively binds the pattern at the candidate's position and compares symbols.
-/// The semantic check is what makes <c>string.</c>, <c>String.</c>, <c>System.String.</c>
-/// and <c>using static</c> forms all match the same rule.
+/// Matches a pattern against a candidate node in three steps: a structural walk (placeholders bind), type
+/// constraints, then a semantic check. The structural walk records each call, member access, <c>new</c> and attribute
+/// it pairs up; the semantic check binds each of those speculatively at the candidate's position, with the bound code
+/// plugged in, and compares symbols with the candidate's. That is what makes <c>string.</c>, <c>String.</c>,
+/// <c>System.String.</c> and <c>using static</c> forms all match the same rule, and lookalikes not match.
 /// </summary>
 public static class Matcher
 {
-    public static MatchResult? TryMatch(CompiledPattern pattern, ExpressionSyntax candidate, SemanticModel model, CancellationToken cancellationToken)
+    public static MatchResult? TryMatch(CompiledPattern pattern, SyntaxNode candidate, SemanticModel model, CancellationToken cancellationToken)
     {
-        Dictionary<string, ExpressionSyntax> bindings = [];
-        if (!MatchRoot(pattern, candidate, bindings))
+        MatchState state = new(pattern, model);
+        if (!MatchRoot(state, candidate))
         {
             return null;
         }
 
         // Type constraints ($x:string$).
-        foreach (KeyValuePair<string, ExpressionSyntax> pair in bindings)
+        foreach (KeyValuePair<string, ExpressionSyntax> pair in state.Bindings)
         {
             Placeholder placeholder = pattern.Placeholders[pair.Key];
             if (placeholder.Type is null)
@@ -38,30 +38,24 @@ public static class Matcher
             }
         }
 
-        // Semantic check: does the pattern, with the bound code plugged in, mean the same symbol here?
-        ISymbol? candidateSymbol = model.GetSymbolInfo(candidate, cancellationToken).Symbol;
-        if (candidateSymbol is null)
+        foreach ((SyntaxNode patternNode, SyntaxNode candidateNode) in state.Pairs)
         {
-            return null;
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!SameMeaning(state, patternNode, candidateNode, candidate.SpanStart, cancellationToken))
+            {
+                return null;
+            }
         }
 
-        ExpressionSyntax substituted = Substitute(pattern, bindings);
-        SymbolInfo spec = model.GetSpeculativeSymbolInfo(candidate.SpanStart, substituted, SpeculativeBindingOption.BindAsExpression);
-        ISymbol? patternSymbol = spec.Symbol ?? (spec.CandidateSymbols.Length == 1 ? spec.CandidateSymbols[0] : null);
-        if (!SameSymbol(candidateSymbol, patternSymbol))
-        {
-            return null;
-        }
-
-        return new MatchResult(bindings.ToDictionary(p => pattern.Placeholders[p.Key].Name, p => p.Value));
+        return new MatchResult(state.Bindings.ToDictionary(p => pattern.Placeholders[p.Key].Name, p => p.Value));
     }
 
     /// <summary>The structural step alone (no semantics): placeholder name → bound code, or null when the shapes differ.</summary>
-    internal static IReadOnlyDictionary<string, ExpressionSyntax>? TryMatchStructure(CompiledPattern pattern, ExpressionSyntax candidate)
+    internal static IReadOnlyDictionary<string, ExpressionSyntax>? TryMatchStructure(CompiledPattern pattern, SyntaxNode candidate)
     {
-        Dictionary<string, ExpressionSyntax> bindings = [];
-        return MatchRoot(pattern, candidate, bindings)
-            ? bindings.ToDictionary(p => pattern.Placeholders[p.Key].Name, p => p.Value)
+        MatchState state = new(pattern, model: null);
+        return MatchRoot(state, candidate)
+            ? state.Bindings.ToDictionary(p => pattern.Placeholders[p.Key].Name, p => p.Value)
             : null;
     }
 
@@ -85,39 +79,86 @@ public static class Matcher
         return e is IdentifierNameSyntax or GenericNameSyntax or MemberAccessExpressionSyntax or InvocationExpressionSyntax
             or LiteralExpressionSyntax or ElementAccessExpressionSyntax or ThisExpressionSyntax or BaseExpressionSyntax
             or ParenthesizedExpressionSyntax or PredefinedTypeSyntax or ObjectCreationExpressionSyntax
+            or QualifiedNameSyntax or AliasQualifiedNameSyntax or ArrayTypeSyntax or NullableTypeSyntax or TupleTypeSyntax or PointerTypeSyntax
             ? e
             : SyntaxFactory.ParenthesizedExpression(e);
     }
 
-    /// <summary>Fills a template (<c>replace</c> or <c>message</c>) with bound code.</summary>
+    /// <summary>
+    /// Fills a template (<c>replace</c> or <c>message</c>) with bound code. A placeholder that stands alone, or as a
+    /// whole argument (<c>F($x$)</c>), is filled as is; anywhere else complex code is parenthesised (<c>(a ?? b).IsBlank()</c>).
+    /// </summary>
     public static string Fill(string template, MatchResult match) =>
         CompiledPattern.PlaceholderRegex.Replace(template, m =>
-            match.Bindings.TryGetValue(m.Groups[1].Value, out ExpressionSyntax? bound) ? Parenthesize(bound).ToString() : m.Value);
-
-    private static bool MatchRoot(CompiledPattern p, ExpressionSyntax candidate, Dictionary<string, ExpressionSyntax> bindings) => p.Kind switch
-    {
-        PatternRootKind.MemberAccess => MatchCallee(p, p.Root, candidate, bindings),
-        PatternRootKind.Identifier => candidate is SimpleNameSyntax s && s.Identifier.ValueText == p.KeyName,
-        _ => Match(p, p.Root, candidate, bindings),
-    };
-
-    private static bool Match(CompiledPattern p, SyntaxNode pat, SyntaxNode cand, Dictionary<string, ExpressionSyntax> bindings)
-    {
-        if (pat is IdentifierNameSyntax pid && p.IsPlaceholder(pid))
         {
-            if (cand is not ExpressionSyntax ce)
+            if (!match.Bindings.TryGetValue(m.Groups[1].Value, out ExpressionSyntax? bound))
             {
-                return false;
+                return m.Value;
             }
 
-            string key = pid.Identifier.ValueText;
-            if (bindings.TryGetValue(key, out ExpressionSyntax? existing))
+            return StandsAlone(template, m.Index, m.Index + m.Length) ? bound.WithoutTrivia().ToString() : Parenthesize(bound).ToString();
+        });
+
+    private static bool StandsAlone(string template, int start, int end)
+    {
+        int before = start - 1;
+        while (before >= 0 && char.IsWhiteSpace(template[before]))
+        {
+            before--;
+        }
+
+        int after = end;
+        while (after < template.Length && char.IsWhiteSpace(template[after]))
+        {
+            after++;
+        }
+
+        bool openLeft = before < 0 || template[before] is '(' or ',' or '[';
+        bool openRight = after >= template.Length || template[after] is ')' or ',' or ']' or ';';
+        return openLeft && openRight;
+    }
+
+    private static bool MatchRoot(MatchState state, SyntaxNode candidate)
+    {
+        CompiledPattern p = state.Pattern;
+        switch (p.Kind)
+        {
+            case PatternRootKind.MemberAccess when candidate is ExpressionSyntax e:
+                return MatchCallee(state, (ExpressionSyntax)p.Root, e) && state.Pair(p.Root, candidate);
+            case PatternRootKind.Identifier:
+                return candidate is SimpleNameSyntax s && s.Identifier.ValueText == p.KeyName && state.Pair(p.Root, candidate);
+            case PatternRootKind.Attribute:
+                return candidate is AttributeSyntax attribute && MatchAttribute(state, (AttributeSyntax)p.Root, attribute);
+            default:
+                return Match(state, p.Root, candidate);
+        }
+    }
+
+    private static bool Match(MatchState state, SyntaxNode pat, SyntaxNode cand)
+    {
+        CompiledPattern p = state.Pattern;
+        if (pat is IdentifierNameSyntax pid)
+        {
+            if (p.IsPlaceholder(pid))
             {
-                return SyntaxFactory.AreEquivalent(existing, ce);
+                return Bind(state, pid.Identifier.ValueText, cand);
             }
 
-            bindings[key] = ce;
-            return true;
+            if (state.Renames.TryGetValue(pid.Identifier.ValueText, out string? renamed))
+            {
+                return cand is IdentifierNameSyntax cid && cid.Identifier.ValueText == renamed;
+            }
+        }
+
+        // { s; } and s are the same body.
+        if (pat is BlockSyntax { Statements.Count: 1 } pb && cand is StatementSyntax and not BlockSyntax)
+        {
+            return Match(state, pb.Statements[0], cand);
+        }
+
+        if (cand is BlockSyntax { Statements.Count: 1 } cb && pat is StatementSyntax and not BlockSyntax)
+        {
+            return Match(state, pat, cb.Statements[0]);
         }
 
         while (cand is ParenthesizedExpressionSyntax cp && pat is not ParenthesizedExpressionSyntax)
@@ -125,20 +166,41 @@ public static class Matcher
             cand = cp.Expression;
         }
 
+        while (pat is ParenthesizedExpressionSyntax pp && cand is not ParenthesizedExpressionSyntax)
+        {
+            pat = pp.Expression;
+        }
+
         switch (pat)
         {
             case InvocationExpressionSyntax pi:
                 return cand is InvocationExpressionSyntax ci
-                    && MatchCallee(p, pi.Expression, ci.Expression, bindings)
-                    && MatchArguments(p, pi.ArgumentList.Arguments, ci.ArgumentList.Arguments, bindings);
+                    && MatchCallee(state, pi.Expression, ci.Expression)
+                    && MatchArguments(state, pi.ArgumentList.Arguments, ci.ArgumentList.Arguments, ci)
+                    && (IsNameOf(pi) || state.Pair(pi, ci));
 
-            case ObjectCreationExpressionSyntax po:
-                return cand is ObjectCreationExpressionSyntax co
-                    && CompiledPattern.RightmostTypeName(po.Type) == CompiledPattern.RightmostTypeName(co.Type)
-                    && MatchArguments(p, po.ArgumentList?.Arguments ?? default, co.ArgumentList?.Arguments ?? default, bindings);
+            case ObjectCreationExpressionSyntax po when cand is ObjectCreationExpressionSyntax co:
+                return MatchType(state, po.Type, co.Type)
+                    && MatchArguments(state, po.ArgumentList?.Arguments ?? default, co.ArgumentList?.Arguments ?? default, co)
+                    && MatchOptional(state, po.Initializer, co.Initializer)
+                    && state.Pair(po, co);
+
+            case ObjectCreationExpressionSyntax po when cand is ImplicitObjectCreationExpressionSyntax ic:
+                // new() takes its type from the context, so only the semantic check can say which type it is.
+                return state.Model is not null
+                    && !po.Type.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Any(p.IsPlaceholder)
+                    && MatchArguments(state, po.ArgumentList?.Arguments ?? default, ic.ArgumentList.Arguments, ic)
+                    && MatchOptional(state, po.Initializer, ic.Initializer)
+                    && state.Pair(po, ic);
+
+            case ObjectCreationExpressionSyntax:
+                return false;
 
             case MemberAccessExpressionSyntax pm:
-                return cand is ExpressionSyntax ce2 && MatchCallee(p, pm, ce2, bindings);
+                return cand is ExpressionSyntax ce && MatchCallee(state, pm, ce) && state.Pair(pm, cand);
+
+            case BinaryExpressionSyntax binaryPattern when cand is BinaryExpressionSyntax binaryCandidate:
+                return MatchBinary(state, binaryPattern, binaryCandidate);
         }
 
         if (pat.RawKind != cand.RawKind)
@@ -162,12 +224,12 @@ public static class Matcher
 
             if (pc[i].IsNode)
             {
-                if (!Match(p, pc[i].AsNode()!, cc[i].AsNode()!, bindings))
+                if (!Match(state, pc[i].AsNode()!, cc[i].AsNode()!))
                 {
                     return false;
                 }
             }
-            else if (pc[i].AsToken().ValueText != cc[i].AsToken().ValueText)
+            else if (!MatchToken(state, pc[i].AsToken(), cc[i].AsToken()))
             {
                 return false;
             }
@@ -177,57 +239,113 @@ public static class Matcher
     }
 
     /// <summary>
-    /// Matches the "callee" part (e.g. <c>string.IsNullOrWhiteSpace</c>) by name only. Receivers
-    /// that are not placeholders are left to the semantic check, so <c>String.X</c>,
-    /// <c>System.String.X</c> and a bare <c>X</c> under <c>using static</c> all pass here.
+    /// Tokens compare by text, except a name the pattern declares (a lambda parameter, a local): any name matches it,
+    /// and later uses of the pattern's name must use the candidate's (alpha-equivalence).
     /// </summary>
-    private static bool MatchCallee(CompiledPattern p, ExpressionSyntax pat, ExpressionSyntax cand, Dictionary<string, ExpressionSyntax> bindings)
+    private static bool MatchToken(MatchState state, SyntaxToken pat, SyntaxToken cand)
     {
-        switch (pat)
+        if (pat.IsKind(SyntaxKind.IdentifierToken) && cand.IsKind(SyntaxKind.IdentifierToken) && pat.Parent is not SimpleNameSyntax)
         {
-            case MemberAccessExpressionSyntax pm:
-                bool receiverIsPlaceholder = pm.Expression is IdentifierNameSyntax rid && p.IsPlaceholder(rid);
-                if (cand is MemberAccessExpressionSyntax cm)
-                {
-                    if (cm.Name.Identifier.ValueText != pm.Name.Identifier.ValueText)
-                    {
-                        return false;
-                    }
-
-                    return !receiverIsPlaceholder || Match(p, pm.Expression, cm.Expression, bindings);
-                }
-
-                if (cand is SimpleNameSyntax cs)
-                {
-                    // using static / implicit receiver: only valid when the pattern's receiver is a type.
-                    return !receiverIsPlaceholder && cs.Identifier.ValueText == pm.Name.Identifier.ValueText;
-                }
-
-                return false;
-
-            case SimpleNameSyntax ps when !(ps is IdentifierNameSyntax pid && p.IsPlaceholder(pid)):
-                return CompiledPattern.RightmostName(cand) == ps.Identifier.ValueText;
-
-            default:
-                return Match(p, pat, cand, bindings);
+            state.Renames[pat.ValueText] = cand.ValueText;
+            return true;
         }
+
+        return pat.RawKind == cand.RawKind && pat.ValueText == cand.ValueText;
     }
 
-    private static bool MatchArguments(CompiledPattern p, SeparatedSyntaxList<ArgumentSyntax> pat, SeparatedSyntaxList<ArgumentSyntax> cand, Dictionary<string, ExpressionSyntax> bindings)
+    private static bool Bind(MatchState state, string key, SyntaxNode cand)
     {
-        if (pat.Count != cand.Count)
+        if (cand is not ExpressionSyntax ce)
         {
             return false;
         }
 
-        for (int i = 0; i < pat.Count; i++)
+        if (state.Bindings.TryGetValue(key, out ExpressionSyntax? existing))
         {
-            if (!cand[i].RefKindKeyword.IsKind(pat[i].RefKindKeyword.Kind()))
-            {
-                return false;
-            }
+            return SyntaxFactory.AreEquivalent(existing, ce);
+        }
 
-            if (!Match(p, pat[i].Expression, cand[i].Expression, bindings))
+        state.Bindings[key] = ce;
+        return true;
+    }
+
+    private static bool MatchOptional(MatchState state, SyntaxNode? pat, SyntaxNode? cand) =>
+        pat is null ? cand is null : cand is not null && Match(state, pat, cand);
+
+    /// <summary><c>a == b</c> also matches <c>b == a</c>, and <c>a &gt; b</c> matches <c>b &lt; a</c>.</summary>
+    private static bool MatchBinary(MatchState state, BinaryExpressionSyntax pat, BinaryExpressionSyntax cand)
+    {
+        SyntaxKind patKind = pat.Kind();
+        SyntaxKind candKind = cand.Kind();
+        MatchState.Snapshot snapshot = state.Save();
+        if (patKind == candKind && Match(state, pat.Left, cand.Left) && Match(state, pat.Right, cand.Right))
+        {
+            return true;
+        }
+
+        state.Restore(snapshot);
+        return PatternKeys.Mirror(patKind) == candKind && Match(state, pat.Left, cand.Right) && Match(state, pat.Right, cand.Left);
+    }
+
+    /// <summary>
+    /// Matches the "callee" part (e.g. <c>string.IsNullOrWhiteSpace</c>) by name. Receivers that are type or namespace
+    /// names are left to the semantic check, so <c>String.X</c>, <c>System.String.X</c> and a bare <c>X</c> under
+    /// <c>using static</c> all pass here; any other receiver (a placeholder, a call) is matched structurally.
+    /// </summary>
+    private static bool MatchCallee(MatchState state, ExpressionSyntax pat, ExpressionSyntax cand)
+    {
+        CompiledPattern p = state.Pattern;
+        switch (pat)
+        {
+            case MemberAccessExpressionSyntax pm:
+                bool receiverIsStatic = IsStaticQualifier(state, pm.Expression);
+                switch (cand)
+                {
+                    case MemberAccessExpressionSyntax cm when cm.RawKind == pm.RawKind:
+                        return MatchName(state, pm.Name, cm.Name) && (receiverIsStatic || Match(state, pm.Expression, cm.Expression));
+
+                    case SimpleNameSyntax cs:
+                        // using static / implicit receiver: only valid when the pattern's receiver is a type.
+                        return receiverIsStatic && MatchName(state, pm.Name, cs);
+
+                    case MemberBindingExpressionSyntax mb when !p.Rule.IsReplaceRule:
+                        // a?.M() still calls M, so a ban rule written with '.' reports it; a replace rule needs '?.' in its pattern.
+                        return MatchName(state, pm.Name, mb.Name)
+                            && (receiverIsStatic || (ConditionalReceiver(mb) is { } receiver && Match(state, pm.Expression, receiver)));
+
+                    default:
+                        return false;
+                }
+
+            case SimpleNameSyntax ps when !(ps is IdentifierNameSyntax pid && (p.IsPlaceholder(pid) || state.Renames.ContainsKey(pid.Identifier.ValueText))):
+                return RightmostSimpleName(cand) is { } name && MatchName(state, ps, name);
+
+            default:
+                return Match(state, pat, cand);
+        }
+    }
+
+    /// <summary>Same identifier; a pattern with type arguments needs the same number, each matched (placeholders bind types).</summary>
+    private static bool MatchName(MatchState state, SimpleNameSyntax pat, SimpleNameSyntax cand)
+    {
+        if (pat.Identifier.ValueText != cand.Identifier.ValueText)
+        {
+            return false;
+        }
+
+        if (pat is not GenericNameSyntax pg)
+        {
+            return true;
+        }
+
+        if (cand is not GenericNameSyntax cg || cg.TypeArgumentList.Arguments.Count != pg.TypeArgumentList.Arguments.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < pg.TypeArgumentList.Arguments.Count; i++)
+        {
+            if (!Match(state, pg.TypeArgumentList.Arguments[i], cg.TypeArgumentList.Arguments[i]))
             {
                 return false;
             }
@@ -236,13 +354,289 @@ public static class Matcher
         return true;
     }
 
-    /// <summary>The pattern with each placeholder replaced by the code it bound to.</summary>
-    private static ExpressionSyntax Substitute(CompiledPattern p, Dictionary<string, ExpressionSyntax> bindings)
+    /// <summary>Created types: same simple name (spelling is left to the semantic check) and matching type arguments.</summary>
+    private static bool MatchType(MatchState state, TypeSyntax pat, TypeSyntax cand) =>
+        RightmostSimpleTypeName(pat) is { } pn && RightmostSimpleTypeName(cand) is { } cn && MatchName(state, pn, cn);
+
+    private static SimpleNameSyntax? RightmostSimpleTypeName(TypeSyntax type) => type switch
     {
-        List<IdentifierNameSyntax> targets = p.Root.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Where(p.IsPlaceholder).ToList();
-        return p.Root.ReplaceNodes(targets, (original, _) =>
-            bindings.TryGetValue(original.Identifier.ValueText, out ExpressionSyntax? bound)
-                ? Parenthesize(bound).WithTriviaFrom(original)
+        QualifiedNameSyntax q => q.Right,
+        AliasQualifiedNameSyntax a => a.Name,
+        SimpleNameSyntax s => s,
+        _ => null,
+    };
+
+    private static SimpleNameSyntax? RightmostSimpleName(ExpressionSyntax expression) => expression switch
+    {
+        MemberAccessExpressionSyntax ma => ma.Name,
+        MemberBindingExpressionSyntax mb => mb.Name,
+        SimpleNameSyntax sn => sn,
+        _ => null,
+    };
+
+    /// <summary>A type or namespace name (<c>string</c>, <c>System.String</c>, <c>Str</c>), with no placeholders: left to the semantic check.</summary>
+    private static bool IsStaticQualifier(MatchState state, ExpressionSyntax expression) => expression switch
+    {
+        IdentifierNameSyntax id => !state.Pattern.IsPlaceholder(id) && !state.Pattern.DeclaredNames.Contains(id.Identifier.ValueText),
+        PredefinedTypeSyntax or AliasQualifiedNameSyntax => true,
+        GenericNameSyntax g => !g.DescendantNodes().OfType<IdentifierNameSyntax>().Any(state.Pattern.IsPlaceholder),
+        MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } ma => IsStaticQualifier(state, ma.Expression) && IsStaticQualifier(state, ma.Name),
+        _ => false,
+    };
+
+    /// <summary>
+    /// Arguments match by parameter, not position: <c>Round(digits: 2, value: x)</c> matches <c>Round($value$, $digits$)</c>.
+    /// An optional parameter the pattern leaves out matches a call that leaves it out or passes its default value.
+    /// Without a semantic model (or when the call doesn't bind) arguments match by position.
+    /// </summary>
+    private static bool MatchArguments(MatchState state, SeparatedSyntaxList<ArgumentSyntax> pat, SeparatedSyntaxList<ArgumentSyntax> cand, ExpressionSyntax candidateCall)
+    {
+        bool named = pat.Any(a => a.NameColon is not null) || cand.Any(a => a.NameColon is not null);
+        if (!named && pat.Count == cand.Count)
+        {
+            for (int i = 0; i < pat.Count; i++)
+            {
+                if (!MatchArgument(state, pat[i], cand[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        if (state.Model?.GetSymbolInfo(candidateCall).Symbol is not IMethodSymbol method
+            || ByParameter(method, pat) is not { } patByParameter
+            || ByParameter(method, cand) is not { } candByParameter)
+        {
+            return false;
+        }
+
+        foreach (IParameterSymbol parameter in method.Parameters)
+        {
+            patByParameter.TryGetValue(parameter.Ordinal, out ArgumentSyntax? pa);
+            candByParameter.TryGetValue(parameter.Ordinal, out ArgumentSyntax? ca);
+            if (pa is not null && ca is not null)
+            {
+                if (!MatchArgument(state, pa, ca))
+                {
+                    return false;
+                }
+            }
+            else if (pa is not null)
+            {
+                return false;
+            }
+            else if (ca is not null && !PassesDefault(state.Model, parameter, ca))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool MatchArgument(MatchState state, ArgumentSyntax pat, ArgumentSyntax cand) =>
+        cand.RefKindKeyword.IsKind(pat.RefKindKeyword.Kind()) && Match(state, pat.Expression, cand.Expression);
+
+    /// <summary>Parameter ordinal → argument, or null when an argument has no single parameter (e.g. expanded <c>params</c>).</summary>
+    private static Dictionary<int, ArgumentSyntax>? ByParameter(IMethodSymbol method, SeparatedSyntaxList<ArgumentSyntax> arguments)
+    {
+        Dictionary<int, ArgumentSyntax> map = [];
+        for (int i = 0; i < arguments.Count; i++)
+        {
+            ArgumentSyntax argument = arguments[i];
+            IParameterSymbol? parameter = argument.NameColon is { } nameColon
+                ? method.Parameters.FirstOrDefault(p => p.Name == nameColon.Name.Identifier.ValueText)
+                : i < method.Parameters.Length ? method.Parameters[i] : null;
+            if (parameter is null || map.ContainsKey(parameter.Ordinal))
+            {
+                return null;
+            }
+
+            map[parameter.Ordinal] = argument;
+        }
+
+        return map;
+    }
+
+    private static bool PassesDefault(SemanticModel model, IParameterSymbol parameter, ArgumentSyntax argument)
+    {
+        if (!parameter.HasExplicitDefaultValue)
+        {
+            return false;
+        }
+
+        Optional<object?> value = model.GetConstantValue(argument.Expression);
+        return value.HasValue && Equals(value.Value, parameter.ExplicitDefaultValue);
+    }
+
+    /// <summary>
+    /// <c>[System.Obsolete]</c> (no argument list) matches the attribute with any arguments; with an argument list
+    /// (even <c>()</c>) the arguments must match too: positional ones in order, named ones (<c>Prop = x</c>) by name.
+    /// </summary>
+    private static bool MatchAttribute(MatchState state, AttributeSyntax pat, AttributeSyntax cand)
+    {
+        if (pat.ArgumentList is { } patArguments)
+        {
+            SeparatedSyntaxList<AttributeArgumentSyntax> candArguments = cand.ArgumentList?.Arguments ?? default;
+            List<AttributeArgumentSyntax> patPositional = [.. patArguments.Arguments.Where(a => a.NameEquals is null)];
+            List<AttributeArgumentSyntax> candPositional = [.. candArguments.Where(a => a.NameEquals is null)];
+            List<AttributeArgumentSyntax> patNamed = [.. patArguments.Arguments.Where(a => a.NameEquals is not null)];
+            List<AttributeArgumentSyntax> candNamed = [.. candArguments.Where(a => a.NameEquals is not null)];
+            if (patPositional.Count != candPositional.Count || patNamed.Count != candNamed.Count)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < patPositional.Count; i++)
+            {
+                if (!Match(state, patPositional[i], candPositional[i]))
+                {
+                    return false;
+                }
+            }
+
+            foreach (AttributeArgumentSyntax named in patNamed)
+            {
+                string name = named.NameEquals!.Name.Identifier.ValueText;
+                if (candNamed.FirstOrDefault(c => c.NameEquals!.Name.Identifier.ValueText == name) is not { } match
+                    || !Match(state, named.Expression, match.Expression))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return state.Pair(pat, cand);
+    }
+
+    private static bool IsNameOf(InvocationExpressionSyntax invocation) =>
+        invocation.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" };
+
+    /// <summary>The <c>a</c> of <c>a?.M()</c> for the member binding <c>.M</c>.</summary>
+    internal static ExpressionSyntax? ConditionalReceiver(SyntaxNode binding)
+    {
+        for (SyntaxNode current = binding; current.Parent is { } parent; current = parent)
+        {
+            if (parent is ConditionalAccessExpressionSyntax ca)
+            {
+                return ca.WhenNotNull == current ? ca.Expression : null;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Does the pattern node, with bound code plugged in, mean the same symbol as the candidate node here?</summary>
+    private static bool SameMeaning(MatchState state, SyntaxNode pat, SyntaxNode cand, int position, CancellationToken cancellationToken)
+    {
+        CompiledPattern p = state.Pattern;
+        if (ReferencesOuterDeclaredName(p, pat))
+        {
+            return true; // e.g. x.Name inside a pattern lambda: checked structurally only.
+        }
+
+        SemanticModel model = state.Model!;
+        ISymbol? candidateSymbol = model.GetSymbolInfo(cand, cancellationToken).Symbol;
+        if (candidateSymbol is null)
+        {
+            return false;
+        }
+
+        if (pat is AttributeSyntax attribute)
+        {
+            ISymbol? ctor = model.GetSpeculativeSymbolInfo(position, Substitute(state, attribute)).Symbol;
+            return attribute.ArgumentList is null
+                ? SameSymbol(candidateSymbol.ContainingType, ctor?.ContainingType)
+                : SameSymbol(candidateSymbol, ctor);
+        }
+
+        ExpressionSyntax standalone = Substitute(state, Standalone((ExpressionSyntax)pat));
+        SymbolInfo spec = model.GetSpeculativeSymbolInfo(position, standalone, SpeculativeBindingOption.BindAsExpression);
+        ISymbol? patternSymbol = spec.Symbol ?? (spec.CandidateSymbols.Length == 1 ? spec.CandidateSymbols[0] : null);
+        return SameSymbol(candidateSymbol, patternSymbol);
+    }
+
+    private static bool ReferencesOuterDeclaredName(CompiledPattern p, SyntaxNode node)
+    {
+        if (p.DeclaredNames.Count == 0)
+        {
+            return false;
+        }
+
+        HashSet<string> declaredInside = new(
+            node.DescendantTokens().Where(t => t.IsKind(SyntaxKind.IdentifierToken) && t.Parent is not SimpleNameSyntax).Select(t => t.ValueText),
+            StringComparer.Ordinal);
+        return node.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>()
+            .Any(id => p.DeclaredNames.Contains(id.Identifier.ValueText) && !declaredInside.Contains(id.Identifier.ValueText));
+    }
+
+    /// <summary>A pattern node that can be bound on its own: <c>.M()</c> inside <c>$x$?.M()</c> becomes <c>$x$.M()</c>.</summary>
+    private static ExpressionSyntax Standalone(ExpressionSyntax node)
+    {
+        MemberBindingExpressionSyntax? binding = node.DescendantNodesAndSelf().OfType<MemberBindingExpressionSyntax>().FirstOrDefault();
+        if (binding is null || ConditionalReceiver(binding) is not { } receiver || !node.Span.Contains(binding.Span) || binding.SpanStart != node.SpanStart)
+        {
+            return node;
+        }
+
+        MemberAccessExpressionSyntax access = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, Standalone(receiver), binding.Name);
+        return node == binding ? access : node.ReplaceNode(binding, access);
+    }
+
+    /// <summary>The node with each placeholder replaced by the code it bound to.</summary>
+    private static T Substitute<T>(MatchState state, T node)
+        where T : SyntaxNode
+    {
+        List<IdentifierNameSyntax> targets = node.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Where(state.Pattern.IsPlaceholder).ToList();
+        return node.ReplaceNodes(targets, (original, _) =>
+            state.Bindings.TryGetValue(original.Identifier.ValueText, out ExpressionSyntax? bound)
+                ? (original.Parent is TypeArgumentListSyntax ? bound.WithoutTrivia() : Parenthesize(bound)).WithTriviaFrom(original)
                 : original);
+    }
+
+    private sealed class MatchState(CompiledPattern pattern, SemanticModel? model)
+    {
+        public CompiledPattern Pattern { get; } = pattern;
+
+        public SemanticModel? Model { get; } = model;
+
+        public Dictionary<string, ExpressionSyntax> Bindings { get; private set; } = [];
+
+        /// <summary>Pattern-declared name → the candidate's name for it.</summary>
+        public Dictionary<string, string> Renames { get; private set; } = new(StringComparer.Ordinal);
+
+        /// <summary>Pattern node → candidate node, for the semantic check.</summary>
+        public List<(SyntaxNode Pattern, SyntaxNode Candidate)> Pairs { get; } = [];
+
+        /// <summary>Records a pair for the semantic check (only when there is a model to check with); always true.</summary>
+        public bool Pair(SyntaxNode pat, SyntaxNode cand)
+        {
+            if (Model is not null)
+            {
+                Pairs.Add((pat, cand));
+            }
+
+            return true;
+        }
+
+        public Snapshot Save() => new(new Dictionary<string, ExpressionSyntax>(Bindings), new Dictionary<string, string>(Renames, StringComparer.Ordinal), Pairs.Count);
+
+        public void Restore(Snapshot snapshot)
+        {
+            Bindings = new Dictionary<string, ExpressionSyntax>(snapshot.Bindings);
+            Renames = new Dictionary<string, string>(snapshot.Renames, StringComparer.Ordinal);
+            Pairs.RemoveRange(snapshot.PairCount, Pairs.Count - snapshot.PairCount);
+        }
+
+        public sealed class Snapshot(Dictionary<string, ExpressionSyntax> bindings, Dictionary<string, string> renames, int pairCount)
+        {
+            public Dictionary<string, ExpressionSyntax> Bindings { get; } = bindings;
+
+            public Dictionary<string, string> Renames { get; } = renames;
+
+            public int PairCount { get; } = pairCount;
+        }
     }
 }

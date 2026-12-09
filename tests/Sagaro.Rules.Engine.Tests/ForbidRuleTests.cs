@@ -71,6 +71,7 @@ public sealed class ForbidRuleTests
             .WithRule(NoEfInDomain())
             .WithSource("Code.cs", """
                 using System.Linq;
+                using Microsoft.EntityFrameworkCore;
                 public class Orders
                 {
                     public IQueryable<int> All(IQueryable<int> q) => Microsoft.EntityFrameworkCore.QueryableExtensions.AsNoTracking(q).Where(x => x > 0);
@@ -79,7 +80,7 @@ public sealed class ForbidRuleTests
                 """)
             .DiagnosticsAsync(new SagaroRulesAnalyzer());
 
-        Texts(diagnostics).ShouldBe(["Microsoft.EntityFrameworkCore.QueryableExtensions.AsNoTracking", "AsNoTracking"]);
+        Texts(diagnostics).ShouldBe(["Microsoft.EntityFrameworkCore", "Microsoft.EntityFrameworkCore.QueryableExtensions.AsNoTracking", "AsNoTracking"]);
     }
 
     [Fact]

@@ -140,7 +140,7 @@ internal static class InconsistencyDiscovery
         switch (node)
         {
             case LiteralExpressionSyntax { RawKind: (int)SyntaxKind.StringLiteralExpression } literal when literal.Token.ValueText.Length == 0:
-                return IsInterchangeableContext(literal) ? EmptyLiteral : null;
+                return ConstantContexts.RequiresConstant(literal) ? null : EmptyLiteral;
             case MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Empty" } ma:
                 return model().GetSymbolInfo(ma, cancellationToken).Symbol is IFieldSymbol { ContainingType.SpecialType: SpecialType.System_String } ? EmptyField : null;
             case MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Now" or "UtcNow" } ma:
@@ -207,32 +207,4 @@ internal static class InconsistencyDiscovery
     /// <summary>An extension call (<c>x.Any()</c>) to <c>System.Linq.Enumerable</c>.</summary>
     private static bool IsEnumerable(ISymbol? symbol, string name) =>
         symbol is IMethodSymbol { ReducedFrom: { } reduced } && reduced.Name == name && reduced.ContainingType.ToDisplayString() == "System.Linq.Enumerable";
-
-    /// <summary>
-    /// False where <c>string.Empty</c> can't replace <c>""</c>: attribute arguments, const initializers, case labels and
-    /// patterns, and default parameter values.
-    /// </summary>
-    private static bool IsInterchangeableContext(LiteralExpressionSyntax literal)
-    {
-        for (SyntaxNode? n = literal.Parent; n is not null; n = n.Parent)
-        {
-            switch (n)
-            {
-                case AttributeArgumentSyntax:
-                case CaseSwitchLabelSyntax:
-                case ConstantPatternSyntax:
-                case ParameterSyntax:
-                    return false;
-                case FieldDeclarationSyntax field:
-                    return !field.Modifiers.Any(SyntaxKind.ConstKeyword);
-                case LocalDeclarationStatementSyntax local:
-                    return !local.IsConst;
-                case StatementSyntax:
-                case MemberDeclarationSyntax:
-                    return true;
-            }
-        }
-
-        return true;
-    }
 }
