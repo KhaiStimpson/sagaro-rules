@@ -34,19 +34,29 @@ public sealed class CompiledRuleSetTests
     }
 
     [Fact]
-    public void Given_a_statement_match_When_compiled_Then_it_says_statement_patterns_are_not_supported_yet()
+    public void Given_a_statement_match_When_compiled_Then_it_compiles_as_a_statement_pattern()
     {
         CompiledRuleSet set = SetOf(A.Rule().Matching("if ($x$ == null) throw new System.ArgumentNullException();"));
 
-        set.Errors.ShouldHaveSingleItem().Message.ShouldStartWith("'match' is a statement pattern, which this version of Sagaro Rules can't run yet.");
+        set.Errors.ShouldBeEmpty();
+        set.Rules.ShouldHaveSingleItem().Pattern!.Kind.ShouldBe(PatternRootKind.Statement);
     }
 
     [Fact]
-    public void Given_an_attribute_match_When_compiled_Then_it_says_attribute_patterns_are_not_supported_yet()
+    public void Given_an_attribute_match_When_compiled_Then_it_compiles_as_an_attribute_pattern()
     {
         CompiledRuleSet set = SetOf(A.Rule().Matching("[System.Obsolete]"));
 
-        set.Errors.ShouldHaveSingleItem().Message.ShouldStartWith("'match' is an attribute pattern");
+        set.Errors.ShouldBeEmpty();
+        set.Rules.ShouldHaveSingleItem().Pattern!.Kind.ShouldBe(PatternRootKind.Attribute);
+    }
+
+    [Fact]
+    public void Given_a_statement_match_with_an_expression_replace_When_compiled_Then_it_says_the_replace_must_be_a_statement()
+    {
+        CompiledRuleSet set = SetOf(A.Rule().Matching("$t$.Wait();").ReplacingWith("$t$.GetAwaiter().GetResult()"));
+
+        set.Errors.ShouldHaveSingleItem().Message.ShouldStartWith("'replace' must be one statement, like 'match'");
     }
 
     [Fact]
@@ -55,7 +65,7 @@ public sealed class CompiledRuleSetTests
         CompiledRuleSet set = SetOf(A.Rule().Matching("$a$ + $b$"));
 
         set.Errors.ShouldHaveSingleItem().Message.ShouldBe(
-            "'match' is a AddExpression ($a$ + $b$), which Sagaro Rules can't match yet. Start the pattern with a method call, member access, 'new' expression or name, e.g. System.DateTime.Now.");
+            "'match' ($a$ + $b$) is only placeholders and an operator, so it would match every AddExpression. Give it a fixed part: a method call, member access, 'new' expression, name or literal, e.g. $source$.Count() > 0.");
     }
 
     [Fact]

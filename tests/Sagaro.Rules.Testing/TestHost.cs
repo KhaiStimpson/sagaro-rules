@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.CodeRefactorings;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Sagaro.Rules.Engine;
@@ -37,6 +38,20 @@ public sealed class TestHost
     public TestHost WithSource(string name, string code)
     {
         Project = Project.AddDocument(name, code, filePath: TestPaths.ProjectDirectory + name).Project;
+        return this;
+    }
+
+    /// <summary>Adds a metadata reference, e.g. a <see cref="TestAssemblies"/> stand-in for a package.</summary>
+    public TestHost WithReference(MetadataReference reference)
+    {
+        Project = Project.AddMetadataReference(reference);
+        return this;
+    }
+
+    /// <summary>Sets the project's assembly name (for <c>scope.projects</c> and forbid messages).</summary>
+    public TestHost WithAssemblyName(string assemblyName)
+    {
+        Project = Project.Solution.WithProjectAssemblyName(Project.Id, assemblyName).GetProject(Project.Id)!;
         return this;
     }
 
@@ -105,6 +120,43 @@ public sealed class TestHost
         }
 
         return await TextOfAsync(documentName).ConfigureAwait(false);
+    }
+
+    /// <summary>The titles of the code fixes offered for the first Sagaro rule diagnostic in <paramref name="documentName"/>.</summary>
+    public async Task<IReadOnlyList<string>> FixTitlesAsync(string documentName) =>
+        [.. (await FixesForFirstDiagnosticAsync(documentName).ConfigureAwait(false)).Select(a => a.Title)];
+
+    /// <summary>Applies the code fix titled <paramref name="title"/> for the first Sagaro rule diagnostic in <paramref name="documentName"/>.</summary>
+    public async Task<string> ApplyFixAsync(string documentName, string title)
+    {
+        CodeAction action = (await FixesForFirstDiagnosticAsync(documentName).ConfigureAwait(false)).Single(a => a.Title == title);
+        ImmutableArray<CodeActionOperation> operations = await action.GetOperationsAsync(CancellationToken.None).ConfigureAwait(false);
+        Project = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution.GetProject(Project.Id)!;
+        return await TextOfAsync(documentName).ConfigureAwait(false);
+    }
+
+    /// <summary>The titles of the "create rule" refactorings offered for the first occurrence of <paramref name="selection"/>.</summary>
+    public async Task<IReadOnlyList<string>> RefactoringTitlesAsync(string documentName, string selection)
+    {
+        Document document = Project.Documents.Single(d => d.Name == documentName);
+        string text = (await document.GetTextAsync().ConfigureAwait(false)).ToString();
+        int start = text.IndexOf(selection, StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, "selection not found");
+        List<CodeAction> actions = [];
+        CodeRefactoringContext context = new(document, new Microsoft.CodeAnalysis.Text.TextSpan(start, selection.Length), actions.Add, CancellationToken.None);
+        await new Sagaro.Rules.Engine.Authoring.CreateRuleRefactoringProvider().ComputeRefactoringsAsync(context).ConfigureAwait(false);
+        return [.. actions.Select(a => a.Title)];
+    }
+
+    private async Task<List<CodeAction>> FixesForFirstDiagnosticAsync(string documentName)
+    {
+        Diagnostic diagnostic = (await DiagnosticsAsync(new SagaroRulesAnalyzer()).ConfigureAwait(false))
+            .First(d => d.Location.SourceTree!.FilePath.EndsWith(documentName, StringComparison.Ordinal));
+        Document document = Project.Documents.Single(d => d.Name == documentName);
+        List<CodeAction> actions = [];
+        CodeFixContext context = new(document, diagnostic, (a, _) => actions.Add(a), CancellationToken.None);
+        await new SagaroRulesCodeFixProvider().RegisterCodeFixesAsync(context).ConfigureAwait(false);
+        return actions;
     }
 
     private async Task<string> TextOfAsync(string documentName) =>

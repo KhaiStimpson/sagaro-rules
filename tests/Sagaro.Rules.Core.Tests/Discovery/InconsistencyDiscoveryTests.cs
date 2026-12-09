@@ -202,4 +202,37 @@ public sealed class InconsistencyDiscoveryTests
 
         suggestions.ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task Given_an_empty_literal_suggestion_When_its_draft_runs_Then_it_fires_on_the_literal_only()
+    {
+        TestSolution solution = OneProject(Method(Repeat("s = string.Empty;", 6) + "s = \"\";"));
+        RuleDraft draft = (await solution.DiscoverAsync()).ShouldHaveSingleItem().Draft.ShouldNotBeNull();
+
+        IReadOnlyList<Evaluation.RuleFinding> findings = await draft.FindingsInAsync(solution.Build());
+
+        findings.ShouldHaveSingleItem().Replacement.ShouldBe("string.Empty");
+    }
+
+    [Fact]
+    public async Task Given_a_count_comparison_suggestion_When_its_draft_runs_Then_it_fires_on_the_comparison()
+    {
+        TestSolution solution = OneProject(Method(Repeat("b = items.Any();", 5) + "b = items.Count() > 0;"));
+        RuleDraft draft = (await solution.DiscoverAsync()).ShouldHaveSingleItem().Draft.ShouldNotBeNull();
+
+        IReadOnlyList<Evaluation.RuleFinding> findings = await draft.FindingsInAsync(solution.Build());
+
+        findings.ShouldHaveSingleItem().Replacement.ShouldBe("items.Any()");
+    }
+
+    [Fact]
+    public async Task Given_a_count_with_predicate_suggestion_When_its_draft_runs_Then_it_fires_on_the_comparison()
+    {
+        TestSolution solution = OneProject(Method(Repeat("b = names.Any();", 5) + "b = names.Count(n => n.Length > 1) != 0;"));
+        RuleDraft draft = (await solution.DiscoverAsync()).ShouldHaveSingleItem().Draft.ShouldNotBeNull();
+
+        IReadOnlyList<Evaluation.RuleFinding> findings = await draft.FindingsInAsync(solution.Build());
+
+        findings.ShouldHaveSingleItem().Replacement.ShouldBe("names.Any(n => n.Length > 1)");
+    }
 }

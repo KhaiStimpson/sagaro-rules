@@ -27,6 +27,8 @@ public sealed class RuleBuilder
     private bool? _enabled;
     private bool _forbid;
     private (string On, string[] AnyAttribute)? _require;
+    private string? _derivesFrom;
+    private string? _withAttribute;
     private string _folder = TestPaths.RepoRules;
     private string? _fileName;
 
@@ -121,6 +123,20 @@ public sealed class RuleBuilder
     {
         _require = (on, anyAttribute);
         _match = null;
+        return this;
+    }
+
+    /// <summary>Adds <c>require.derivesFrom</c>.</summary>
+    public RuleBuilder DerivingFrom(string baseType)
+    {
+        _derivesFrom = baseType;
+        return this;
+    }
+
+    /// <summary>Adds <c>require.withAttribute</c>.</summary>
+    public RuleBuilder WithAttributeFilter(string attribute)
+    {
+        _withAttribute = attribute;
         return this;
     }
 

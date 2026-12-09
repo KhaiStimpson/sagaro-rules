@@ -56,13 +56,32 @@ public static class TestAssemblies
         }
         """);
 
-    /// <summary>A stand-in for ASP.NET Core MVC: <c>ControllerBase</c> and <c>[ApiController]</c>.</summary>
+    /// <summary>
+    /// A stand-in for ASP.NET Core MVC: <c>ControllerBase</c>, <c>Controller</c>, <c>[ApiController]</c>, <c>[HttpGet]</c>,
+    /// and <c>[Authorize]</c> / <c>[AllowAnonymous]</c> (inherited, like the real ones).
+    /// </summary>
     public static MetadataReference AspNetCore => Compile("Microsoft.AspNetCore.Mvc.Core", """
         namespace Microsoft.AspNetCore.Mvc
         {
             public abstract class ControllerBase { }
+            public abstract class Controller : ControllerBase { }
             [System.AttributeUsage(System.AttributeTargets.Class)]
             public sealed class ApiControllerAttribute : System.Attribute { }
+            [System.AttributeUsage(System.AttributeTargets.Method)]
+            public sealed class HttpGetAttribute : System.Attribute { }
+        }
+        namespace Microsoft.AspNetCore.Authorization
+        {
+            [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method, AllowMultiple = true, Inherited = true)]
+            public class AuthorizeAttribute : System.Attribute
+            {
+                public AuthorizeAttribute() { }
+                public AuthorizeAttribute(string policy) { Policy = policy; }
+                public string? Policy { get; set; }
+                public string? Roles { get; set; }
+            }
+            [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
+            public sealed class AllowAnonymousAttribute : System.Attribute { }
         }
         """);
 

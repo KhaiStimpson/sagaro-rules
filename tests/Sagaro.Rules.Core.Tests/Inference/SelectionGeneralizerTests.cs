@@ -66,4 +66,34 @@ public sealed class SelectionGeneralizerTests
 
         pattern.ShouldBeNull();
     }
+
+    [Fact]
+    public void Given_a_null_check_statement_When_generalized_Then_values_become_placeholders_and_types_are_qualified()
+    {
+        ContextCode code = ContextCode.Create("if (x == null) throw new ArgumentNullException(nameof(x));");
+
+        GeneralizedPattern pattern = SelectionGeneralizer.Generalize(code.Find<IfStatementSyntax>("if (x == null) throw new ArgumentNullException(nameof(x));"), code.Model, TestContext.Current.CancellationToken).ShouldNotBeNull();
+
+        pattern.Match.ShouldBe("if ($x$ == null) throw new System.ArgumentNullException(nameof($x$));");
+    }
+
+    [Fact]
+    public void Given_a_statement_using_a_member_chain_When_generalized_Then_the_chain_is_one_placeholder()
+    {
+        ContextCode code = ContextCode.Create("if (customer.Name == null) return;");
+
+        GeneralizedPattern pattern = SelectionGeneralizer.Generalize(code.Find<IfStatementSyntax>("if (customer.Name == null) return;"), code.Model, TestContext.Current.CancellationToken).ShouldNotBeNull();
+
+        pattern.Match.ShouldBe("if ($name$ == null) return;");
+    }
+
+    [Fact]
+    public void Given_an_attribute_with_arguments_When_generalized_Then_the_pattern_is_the_qualified_attribute_without_arguments()
+    {
+        ContextCode code = ContextCode.Create("[Obsolete(\"old\")] void Local() { }");
+
+        GeneralizedPattern pattern = SelectionGeneralizer.Generalize(code.Find<AttributeSyntax>("Obsolete(\"old\")"), code.Model, TestContext.Current.CancellationToken).ShouldNotBeNull();
+
+        (pattern.Match, pattern.Display).ShouldBe(("[System.Obsolete]", "[Obsolete]"));
+    }
 }

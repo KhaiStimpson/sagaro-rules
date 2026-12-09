@@ -144,4 +144,86 @@ public sealed class RuleExampleRunnerTests
 
         result.Failures.ShouldHaveSingleItem().Reason.ShouldStartWith("The rule itself can't run: 'match' isn't valid C#");
     }
+
+    private static RuleExampleResult RunWith(RuleBuilder builder, params Microsoft.CodeAnalysis.MetadataReference[] references)
+    {
+        RuleFile file = builder.ToRuleFile();
+        Rule rule = RuleParser.Parse(file.Path, file.Text).Rule!;
+        return RuleExampleRunner.Run(rule, [.. TestReferences.Framework, .. references], [], TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public void Given_a_statement_rule_with_examples_When_run_Then_they_pass()
+    {
+        RuleBuilder rule = A.Rule().WithId("SR0004")
+            .Matching("if ($x$ == null) throw new System.ArgumentNullException(nameof($x$));")
+            .ReplacingWith("System.ArgumentNullException.ThrowIfNull($x$);")
+            .WithExamples(
+                bad: "object? order = null;\nif (order == null) throw new ArgumentNullException(nameof(order));",
+                good: "object? order = null;\nSystem.ArgumentNullException.ThrowIfNull(order);");
+
+        RuleExampleResult result = Run(rule);
+
+        result.Failures.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Given_an_attribute_rule_with_examples_When_run_Then_they_pass()
+    {
+        RuleBuilder rule = A.Rule().WithId("SR0005")
+            .Matching("[System.Obsolete()]")
+            .ReplacingWith("[System.Obsolete(\"Use the v2 API\")]")
+            .WithExamples(
+                bad: "[Obsolete]\npublic void Send() { }",
+                good: "[System.Obsolete(\"Use the v2 API\")]\npublic void Send() { }");
+
+        RuleExampleResult result = Run(rule);
+
+        result.Failures.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Given_a_require_rule_with_examples_When_run_Then_they_pass()
+    {
+        RuleBuilder rule = A.Rule().WithId("SR0010")
+            .Requiring("class", "Microsoft.AspNetCore.Authorization.AuthorizeAttribute", "Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute")
+            .DerivingFrom("Microsoft.AspNetCore.Mvc.ControllerBase")
+            .WithExamples(
+                bad: "public class OrdersController : Microsoft.AspNetCore.Mvc.ControllerBase { }",
+                good: "[Microsoft.AspNetCore.Authorization.Authorize]\npublic class OrdersController : Microsoft.AspNetCore.Mvc.ControllerBase { }");
+
+        RuleExampleResult result = RunWith(rule, TestAssemblies.AspNetCore);
+
+        result.Skipped.ShouldBeFalse();
+        result.Failures.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Given_a_require_rule_whose_good_example_misses_the_attribute_When_run_Then_the_good_example_fails()
+    {
+        RuleBuilder rule = A.Rule().WithId("SR0010")
+            .Requiring("class", "Microsoft.AspNetCore.Authorization.AuthorizeAttribute")
+            .DerivingFrom("Microsoft.AspNetCore.Mvc.ControllerBase")
+            .WithExamples(bad: null, good: "public class OrdersController : Microsoft.AspNetCore.Mvc.ControllerBase { }");
+
+        RuleExampleResult result = RunWith(rule, TestAssemblies.AspNetCore);
+
+        result.Failures.ShouldHaveSingleItem().Example.ShouldBe(RuleExampleKind.Good);
+    }
+
+    [Fact]
+    public void Given_a_forbid_rule_with_examples_When_run_Then_they_pass()
+    {
+        RuleBuilder rule = A.Rule().WithId("SR0011")
+            .Forbidding("Microsoft.EntityFrameworkCore")
+            .InProjects("Contoso.Domain")
+            .WithExamples(
+                bad: "public class OrdersDb : Microsoft.EntityFrameworkCore.DbContext { }",
+                good: "public class OrdersDb { }");
+
+        RuleExampleResult result = RunWith(rule, TestAssemblies.EntityFrameworkCore);
+
+        result.Skipped.ShouldBeFalse();
+        result.Failures.ShouldBeEmpty();
+    }
 }

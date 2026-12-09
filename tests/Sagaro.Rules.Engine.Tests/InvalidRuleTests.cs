@@ -6,10 +6,10 @@ namespace Sagaro.Rules.Engine.Tests;
 public sealed class InvalidRuleTests
 {
     [Fact]
-    public async Task Given_a_rule_whose_match_is_a_statement_When_the_analyzer_runs_Then_it_reports_an_invalid_rule()
+    public async Task Given_a_rule_whose_match_is_several_statements_When_the_analyzer_runs_Then_it_reports_an_invalid_rule()
     {
         TestHost host = new TestHost()
-            .WithRule(A.Rule().WithId("SR0004").Matching("if (x) { }"))
+            .WithRule(A.Rule().WithId("SR0004").Matching("System.Console.WriteLine(1); System.Console.WriteLine(2);"))
             .WithSource("Code.cs", "public class C { }");
 
         Diagnostic diagnostic = (await host.DiagnosticsAsync(new SagaroRulesAnalyzer())).ShouldHaveSingleItem();
