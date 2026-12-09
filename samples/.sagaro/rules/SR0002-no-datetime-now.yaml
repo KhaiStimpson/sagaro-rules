@@ -1,0 +1,6 @@
+# Repo-wide rule: applies to every project under samples/
+id: SR0002
+title: "Don't use DateTime.Now"
+severity: warning
+message: "Use IClock.Now instead of DateTime.Now so time can be faked in tests"
+match: "System.DateTime.Now"

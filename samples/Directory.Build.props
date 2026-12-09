@@ -1,0 +1,15 @@
+<Project>
+  <!--
+    What the SagaroRules NuGet package's buildTransitive .props will do for you (prototype: wired by hand).
+    Layers: repo rules (samples/.sagaro/rules) + project rules (<project>/.sagaro/rules). Same id in both: the project wins.
+  -->
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory).sagaro\rules\**\*.yaml" />
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)\.sagaro\rules\**\*.yaml" />
+    <None Remove="$(MSBuildProjectDirectory)\.sagaro\rules\**\*.yaml" />
+
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\Sagaro.Rules.Engine\Sagaro.Rules.Engine.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
