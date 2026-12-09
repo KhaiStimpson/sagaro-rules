@@ -57,6 +57,9 @@ public sealed class TestHost
 
     public TestHost WithRule(RuleBuilder rule) => WithRuleFile(rule.Path, rule.ToYaml());
 
+    /// <summary>Adds a baseline file at the repo root, as the package wires <c>.sagaro/baseline/*.json</c>.</summary>
+    public TestHost WithBaseline(BaselineBuilder baseline) => WithRuleFile(baseline.Path, baseline.ToJson());
+
     /// <summary>Adds an AdditionalFiles entry with exactly this text, e.g. a hand-written or broken rule file.</summary>
     public TestHost WithRuleFile(string path, string yaml)
     {

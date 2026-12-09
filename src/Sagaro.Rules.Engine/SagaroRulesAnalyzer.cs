@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Sagaro.Rules.Core.Baselines;
 using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Rules;
 
@@ -19,6 +20,7 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
     internal const string PropReplacement = "SagaroRules.Replacement";
     internal const string PropUsings = "SagaroRules.Usings";
     internal const string PropAddAttributes = "SagaroRules.AddAttributes";
+    internal const string PropBaselined = "SagaroRules.Baselined";
 
     /// <summary>Per-rule descriptors (title, severity, help link), made once per compiled rule set.</summary>
     private static readonly ConditionalWeakTable<CompiledRuleSet, Dictionary<Rule, DiagnosticDescriptor>> DescriptorsByRuleSet = new();
@@ -44,14 +46,17 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
         CompiledRuleSet rules = CompiledRuleSetCache.GetOrCreate(files);
         Dictionary<Rule, DiagnosticDescriptor> descriptors = DescriptorsByRuleSet.GetValue(rules, CreateDescriptors);
         string? assemblyName = start.Compilation.AssemblyName;
+        BaselineSet baselines = BaselineSet.FromAdditionalFiles(start.Options.AdditionalFiles, start.CancellationToken);
 
         if (descriptors.Count > 0)
         {
             start.RegisterSemanticModelAction(ctx =>
             {
-                foreach (RuleFinding finding in RuleEvaluator.Analyze(rules, ctx.SemanticModel.SyntaxTree, ctx.SemanticModel, assemblyName, filePath: null, ctx.CancellationToken))
+                ImmutableArray<RuleFinding> findings = RuleEvaluator.Analyze(rules, ctx.SemanticModel.SyntaxTree, ctx.SemanticModel, assemblyName, filePath: null, ctx.CancellationToken);
+                ImmutableHashSet<RuleFinding> baselined = baselines.Baselined(findings, ctx.SemanticModel.SyntaxTree.FilePath);
+                foreach (RuleFinding finding in findings)
                 {
-                    ctx.ReportDiagnostic(ToDiagnostic(finding, descriptors[finding.Rule]));
+                    ctx.ReportDiagnostic(ToDiagnostic(finding, descriptors[finding.Rule], baselined.Contains(finding)));
                 }
             });
         }
@@ -98,7 +103,8 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
         return descriptors;
     }
 
-    private static Diagnostic ToDiagnostic(RuleFinding finding, DiagnosticDescriptor descriptor)
+    /// <summary>A baselined finding (<c>.sagaro/baseline/</c>) is reported as hidden; new ones keep the rule's severity.</summary>
+    private static Diagnostic ToDiagnostic(RuleFinding finding, DiagnosticDescriptor descriptor, bool baselined)
     {
         ImmutableDictionary<string, string?>.Builder props = ImmutableDictionary.CreateBuilder<string, string?>();
         props[PropRuleId] = finding.Rule.Id;
@@ -113,6 +119,12 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
             props[PropAddAttributes] = string.Join(";", finding.AttributesToAdd);
         }
 
-        return Diagnostic.Create(descriptor, finding.Location, props.ToImmutable(), finding.DisplayMessage);
+        if (baselined)
+        {
+            props[PropBaselined] = "true";
+        }
+
+        DiagnosticSeverity severity = baselined ? DiagnosticSeverity.Hidden : descriptor.DefaultSeverity;
+        return Diagnostic.Create(descriptor, finding.Location, severity, additionalLocations: null, props.ToImmutable(), finding.DisplayMessage);
     }
 }

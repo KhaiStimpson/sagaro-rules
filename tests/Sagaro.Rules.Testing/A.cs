@@ -4,4 +4,6 @@ namespace Sagaro.Rules.Testing;
 public static class A
 {
     public static RuleBuilder Rule() => new();
+
+    public static BaselineBuilder Baseline() => new();
 }
