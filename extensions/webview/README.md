@@ -1,0 +1,137 @@
+# Sagaro Rules webview
+
+The UI shared by both IDE extensions: the **rule editor** (with live preview and inference from a before/after example), the **discovery panel**, and a **server status strip**. The VS Code extension hosts it in a webview panel; the VS 2026 extension hosts it in WebView2 inside a tool window. Either way the UI talks only to its host, and the host talks to the `sagaro-rules serve` JSON-RPC process (protocol v1, see [`docs/spikes/cli-serve.md`](../../docs/spikes/cli-serve.md)).
+
+Built with Preact and esbuild, styled with [Gauge](https://github.com/KhaiStimpson/gauge-design-kit) (vendored in `src/styles/gauge/`, source commit in each file's header).
+
+```sh
+npm install
+npm run lint && npm run typecheck && npm test && npm run build
+npm run screenshots   # optional: renders dev/index.html in headless Chromium, runs axe (with contrast) on every state
+```
+
+`npm run build` writes what the extensions ship: `dist/webview.js` (one IIFE, ~50 KB) and `dist/webview.css` (+ source maps). It also builds the dev harness into `dev/dist/` (never shipped).
+
+## Hosting it
+
+### HTML
+
+The host generates the page. No inline script or style is needed; the only script is the bundle.
+
+```html
+<!doctype html>
+<html lang="en" data-theme="dark">          <!-- "dark" | "light": set it here so the first paint is right -->
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none';
+    style-src {cspSource}; script-src 'nonce-{nonce}'; img-src {cspSource} data:; font-src {cspSource};">
+  <link rel="stylesheet" href="{uri of dist/webview.css}">
+</head>
+<body class="g-root">
+  <div id="app"></div>
+  <script nonce="{nonce}" src="{uri of dist/webview.js}"></script>
+</body>
+</html>
+```
+
+- **CSP**: `script-src 'nonce-…'` (or the webview's own source) and `style-src` limited to the extension's files. No `'unsafe-inline'`, no `'unsafe-eval'`, no network access: the UI never fetches anything. (The one dynamic style, a progress value, is set through the CSSOM, which CSP allows.)
+- VS Code: `{cspSource}` is `webview.cspSource`; turn on `enableScripts` and set `localResourceRoots` to the `dist/` folder.
+- WebView2: serve `dist/` through `SetVirtualHostNameToFolderMapping` (e.g. `https://sagaro-rules.local/`) and use that origin in the CSP. Set `DefaultBackgroundColor` to Gauge `bg-0` (`#181818` dark, `#FFFFFF` light) so nothing flashes before the page paints. The user-data folder is `%LOCALAPPDATA%\SagaroRules\WebView2` (spike decision).
+
+### Theme
+
+The UI uses Gauge's dark or light theme, never a restyle of it. The host chooses which one:
+
+| Host | How |
+| --- | --- |
+| VS Code | Put `data-theme` on `<html>` from `window.activeColorTheme.kind`. The UI also follows VS Code's `vscode-light` / `vscode-dark` / `vscode-high-contrast[-light]` body class live, so theme switches need nothing else. High contrast maps to the nearest Gauge theme. |
+| Visual Studio | Put `data-theme` on `<html>`, return `theme` in `getInitialState`, and send `host/themeChanged` when the VS theme changes (`VSColorTheme.ThemeChanged`; dark if the tool-window background is dark). |
+
+### Boot sequence
+
+1. The bundle finds its host: `acquireVsCodeApi()` (VS Code) or `window.chrome.webview` (WebView2). Neither: it shows "No host found".
+2. It sends the request `getInitialState` and waits. Answer it even while the server is still starting.
+3. It renders, subscribes, then sends the notification `ready`. **Send notifications only after `ready`**; anything earlier should be folded into the `InitialState.server` snapshot instead.
+
+## The bridge
+
+All messages are plain JSON objects. Types: [`src/bridge/messages.ts`](src/bridge/messages.ts) (bridge) and [`src/protocol/`](src/protocol) (server DTOs).
+
+### UI → host
+
+| Message | Meaning | Host does |
+| --- | --- | --- |
+| `{ type: "request", id, method, params }` | A request. `id` is a number unique per page. | Server methods: forward as a JSON-RPC request with the same `method`/`params`, reply with its result or error. Host methods: answer itself. Always reply. |
+| `{ type: "cancel", id }` | The UI no longer needs request `id` (a newer preview replaced it). | Send `$/cancelRequest { id: <the JSON-RPC id you used> }` to the server. A late reply is harmless; the UI drops it. |
+| `{ type: "notification", method, params }` | Fire and forget. | See below. |
+
+Requests forwarded to the server unchanged (protocol v1): `previewMatches`, `inferRule`, `discover`, `dismissSuggestion`, `createRule`, `listRules`. The UI never sends `initialize`, `shutdown` or `exit`; those are the host's.
+
+Requests the host answers itself:
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `getInitialState` | `null` | `InitialState`: `{ view, theme?, workspaceRoot?, projects?, server?, persisted? }` |
+| `restartServer` | `null` | `null` once the restart has begun. Used by Retry / Reload workspace. Then report progress as usual (`host/serverStatus`, `sagaro/progress`, `sagaro/workspaceLoaded`). |
+
+UI notifications:
+
+| Method | Params | Host does |
+| --- | --- | --- |
+| `ready` | `null` | Start forwarding notifications. |
+| `openLocation` | `{ path, range? }` (zero-based LSP range) | Open the file in the editor and select the range. Also used for a newly created rule file (no range). |
+| `showInfo` | `{ message, kind?: "info" \| "warning" \| "error" }` | Show a native notification. (Not used by the current views; reserved.) |
+| `setState` | `{ state }` | WebView2 only: keep `state` and return it as `InitialState.persisted` next time the tool window loads. VS Code needs nothing: the UI uses VS Code's own `getState`/`setState`. |
+
+### Host → UI
+
+| Message | Meaning |
+| --- | --- |
+| `{ type: "response", id, result }` | Success for request `id`. |
+| `{ type: "response", id, error: { code, message, data? } }` | Failure. Pass the server's JSON-RPC error through. `message` is shown to the user, so keep it plain. For `createRule`, `data.errors: ProtocolError[]` with `field` set puts the messages on the matching form fields. |
+| `{ type: "notification", method, params }` | Server notifications, forwarded unchanged: `sagaro/progress`, `sagaro/workspaceLoaded`, `sagaro/solutionChanged`, `sagaro/rulesChanged`. Host notifications: `host/serverStatus { status, message? }`, `host/themeChanged { theme }`, `host/navigate <ViewState>`. |
+
+`ServerStatus` is `starting` (process launched) → `loading` (initialized, workspace loading) → `ready` (workspace loaded) / `failed` (process died, or `workspaceLoaded.error`) / `stopped`. The UI also derives `loading`/`ready`/`failed` from `sagaro/progress` and `sagaro/workspaceLoaded` itself, so the host must send `host/serverStatus` only for process-level changes (starting, crashed, stopped).
+
+### Views
+
+The host picks the view with `InitialState.view` (and can switch with `host/navigate`):
+
+```ts
+{ view: "ruleEditor", mode: "create" | "edit", draft?: RuleDraft, layer?: "repo" | "project",
+  projectPath?: string | null, rulePath?: string }
+{ view: "discovery" }
+```
+
+- *Create rule from selection*: `{ view: "ruleEditor", mode: "create", draft: <from the refactoring's inferred pattern> }`.
+- *Edit rule*: `mode: "edit"`, `draft` = the parsed rule file (id becomes read-only), `rulePath` = its file.
+- Discovery's **Create rule…** opens the editor inside the same page (with a way back); no host round trip.
+
+### After `createRule`
+
+The UI shows "Created SR0004 in SR0004-….yaml" and keeps the form open as an edit of that rule. The **host** must make the IDE pick the new rule up: in VS Code, touch each `projectsToReload` `.csproj` (`fs.utimes`, content unchanged), as the spike found; in VS, touching is harmless and may be needed for repo-layer rules.
+
+## Protocol shapes this UI assumes
+
+The spike fixes method names and top-level fields; the nested shapes below are this UI's proposal (all camelCase, in [`src/protocol/types.ts`](src/protocol/types.ts)). The server DTOs should match them, or this file changes with them.
+
+- `PreviewMatch { path, project, range, text, lineText, replacement? }`: `lineText` is the whole first line of the match; `replacement` is the matched code after the replacement (only when `replace` was sent).
+- `ProtocolError { message, field?, span?: { start, length } }` for `previewMatches.errors`, `inferRule.errors` and `createRule` error data. `span` indexes into the text the client sent.
+- `InferredPlaceholder { name, type?, text, before: TextSpan[], after: TextSpan[] }`; `Ambiguity { message, options: { label, draft, placeholders }[] }`; the result's own `draft` is the first option's.
+- `Suggestion { id, kind: "unusedWrapper" | "inconsistency" | "layerLeak" | "knownFootgun", title, explanation, count, evidence: (Location & { text? })[], draft, dismissed? }`.
+- `RuleDraft` mirrors the YAML (rule format v1), including `require` and `forbid`, which the editor passes through untouched.
+- `WorkspaceLoadedParams.projectsNotLoaded` is a list of project names; `diagnostics` items are `{ kind, message, path? }`.
+- `previewMatches` is sent as `{ pattern, replace?, maxResults: 200, projects? }` (`projects` = assembly names when the rule is for one project).
+- **Saving an existing rule** also uses `createRule` (protocol v1 has no update): the draft carries the existing `id`, and the server should overwrite that rule's file rather than allocate a new id.
+
+## Development
+
+`dev/index.html` runs the real UI against `src/dev/mockHost.ts`, which speaks the bridge with fixtures modelled on `samples/` (IsBlank / DateTime.Now / HttpClient). Build, then open the file directly in a browser (no server needed):
+
+```
+dev/index.html?view=create|edit|discovery&theme=dark|light&server=ready|partial|loading|starting|failed
+               &latency=150&slow=discover&fail=discover,previewMatches&empty=1
+```
+
+Tests are Vitest + Testing Library + axe-core (jsdom; contrast is checked by `npm run screenshots` in Chromium). Screenshots go to `dev/screenshots/`.

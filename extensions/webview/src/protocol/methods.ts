@@ -1,0 +1,50 @@
+/*
+ * Method and notification tables for protocol v1 (see types.ts for the DTOs). Mirrors the
+ * server's `[JsonRpcMethod]` names in `src/Sagaro.Rules.Cli/Serve/Protocol`.
+ */
+import type {
+  CreateRuleParams,
+  CreateRuleResult,
+  DiscoverParams,
+  DiscoverResult,
+  DismissSuggestionParams,
+  InferRuleParams,
+  InferRuleResult,
+  ListRulesResult,
+  PreviewMatchesParams,
+  PreviewMatchesResult,
+  ProgressParams,
+  RulesChangedParams,
+  SolutionChangedParams,
+  WorkspaceLoadedParams,
+} from "./types";
+
+/**
+ * Requests the UI may send to the server through its host. `initialize`, `shutdown` and
+ * `exit` belong to the host alone and are deliberately absent.
+ */
+export type ServerMethods = {
+  previewMatches: { params: PreviewMatchesParams; result: PreviewMatchesResult };
+  inferRule: { params: InferRuleParams; result: InferRuleResult };
+  discover: { params: DiscoverParams; result: DiscoverResult };
+  dismissSuggestion: { params: DismissSuggestionParams; result: null };
+  createRule: { params: CreateRuleParams; result: CreateRuleResult };
+  listRules: { params: Record<string, never>; result: ListRulesResult };
+};
+
+export const SERVER_METHODS: readonly (keyof ServerMethods)[] = [
+  "previewMatches",
+  "inferRule",
+  "discover",
+  "dismissSuggestion",
+  "createRule",
+  "listRules",
+];
+
+/** Notifications the server sends; hosts forward them to the UI unchanged. */
+export type ServerNotifications = {
+  "sagaro/progress": ProgressParams;
+  "sagaro/workspaceLoaded": WorkspaceLoadedParams;
+  "sagaro/solutionChanged": SolutionChangedParams;
+  "sagaro/rulesChanged": RulesChangedParams;
+};
