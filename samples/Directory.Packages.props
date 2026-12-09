@@ -1,0 +1,6 @@
+<Project>
+  <!-- samples/ is a stand-in for a customer repo: it does not use the root central package management. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>

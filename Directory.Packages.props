@@ -1,0 +1,16 @@
+<Project>
+  <!-- Central package management: every package version lives here and nowhere else.
+       A PR that adds a package says why in one line. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup Label="Roslyn">
+    <!-- The analyzer must load in the oldest IDE we support (VS 2026, C# Dev Kit, dotnet build): do not raise without checking. -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.8.0" />
+  </ItemGroup>
+  <ItemGroup Label="Testing">
+    <PackageVersion Include="Shouldly" Version="4.3.0" />
+    <PackageVersion Include="xunit.v3" Version="4.0.2" />
+  </ItemGroup>
+</Project>

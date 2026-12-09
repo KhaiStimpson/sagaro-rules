@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Shared test kit: builders (A.Rule()), the in-memory TestHost, and code snippets. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <PackageReference Include="Shouldly" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Sagaro.Rules.Core\Sagaro.Rules.Core.csproj" />
+    <ProjectReference Include="..\..\src\Sagaro.Rules.Engine\Sagaro.Rules.Engine.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,29 +1,19 @@
-using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Globalization;
 using Microsoft.CodeAnalysis;
+using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Engine;
 
 /// <summary>
-/// Roslyn needs every diagnostic id declared before rule files are read, so the engine
-/// declares a fixed pool (SR0001..SR0999) that rules claim ids from. Per-rule ids keep
-/// .editorconfig overrides, #pragma and NoWarn working as developers expect.
+/// The Roslyn side of the id pool in <see cref="RuleIds"/>: one descriptor per pool id, declared up
+/// front because Roslyn needs every diagnostic id before rule files are read.
 /// </summary>
 internal static class Descriptors
 {
     public const string Category = "SagaroRules";
-    public const int PoolSize = 999;
-    public const string PoolFirstId = "SR0001";
-    public const string PoolLastId = "SR0999";
-
-    public const string SuggestionId = "SR9000";
-    public const string ConfigErrorId = "SR9999";
-
-    private static readonly Dictionary<string, DiagnosticDescriptor> PoolById = new();
 
     public static readonly DiagnosticDescriptor Suggestion = new(
-        SuggestionId,
+        RuleIds.SuggestionId,
         "Sagaro rule suggestion",
         "{0}",
         Category,
@@ -32,7 +22,7 @@ internal static class Descriptors
         description: "Sagaro Rules found a rule your codebase already implies. Use the lightbulb to create it.");
 
     public static readonly DiagnosticDescriptor ConfigError = new(
-        ConfigErrorId,
+        RuleIds.InvalidRuleId,
         "Invalid Sagaro rule",
         "{0}: {1}",
         Category,
@@ -40,21 +30,22 @@ internal static class Descriptors
         isEnabledByDefault: true,
         customTags: WellKnownDiagnosticTags.CompilationEnd);
 
-    public static readonly ImmutableArray<DiagnosticDescriptor> Pool;
+    public static readonly ImmutableArray<DiagnosticDescriptor> Pool = CreatePool();
 
-    static Descriptors()
+    private static readonly Dictionary<string, DiagnosticDescriptor> PoolById = Pool.ToDictionary(d => d.Id, StringComparer.Ordinal);
+
+    public static bool TryGetPoolDescriptor(string id, out DiagnosticDescriptor descriptor) =>
+        PoolById.TryGetValue(RuleIds.Normalize(id), out descriptor!);
+
+    private static ImmutableArray<DiagnosticDescriptor> CreatePool()
     {
-        var builder = ImmutableArray.CreateBuilder<DiagnosticDescriptor>(PoolSize);
-        for (var i = 1; i <= PoolSize; i++)
+        ImmutableArray<DiagnosticDescriptor>.Builder builder = ImmutableArray.CreateBuilder<DiagnosticDescriptor>(RuleIds.PoolLast - RuleIds.PoolFirst + 1);
+        for (int i = RuleIds.PoolFirst; i <= RuleIds.PoolLast; i++)
         {
-            var id = "SR" + i.ToString("0000", CultureInfo.InvariantCulture);
-            var d = new DiagnosticDescriptor(id, "Sagaro rule " + id, "{0}", Category, DiagnosticSeverity.Warning, isEnabledByDefault: true);
-            builder.Add(d);
-            PoolById[id] = d;
+            string id = RuleIds.Format(i);
+            builder.Add(new DiagnosticDescriptor(id, "Sagaro rule " + id, "{0}", Category, DiagnosticSeverity.Warning, isEnabledByDefault: true));
         }
-        Pool = builder.MoveToImmutable();
-    }
 
-    public static bool TryGetPoolDescriptor(string id, out DiagnosticDescriptor descriptor)
-        => PoolById.TryGetValue(id.Trim().ToUpperInvariant(), out descriptor!);
+        return builder.MoveToImmutable();
+    }
 }

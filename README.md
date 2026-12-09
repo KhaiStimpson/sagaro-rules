@@ -38,7 +38,7 @@ These screenshots were taken before the rename, so they show the working name "H
 ## Try it
 
 ```powershell
-dotnet test tests/Sagaro.Rules.Engine.Tests        # 7 tests
+dotnet test                                      # Core + Engine tests (xunit.v3 on Microsoft.Testing.Platform)
 dotnet build samples/Contoso.Orders              # fails: SR0003 is an error (that's the point)
 ```
 
@@ -48,9 +48,18 @@ In VS Code, a newly created rule file shows up after a project reload (a known g
 ## Layout
 
 ```
-src/Sagaro.Rules.Engine/      analyzer (rules from .sagaro/rules/*.yaml), code fix, create-rule refactoring, discovery (SR9000)
+src/Sagaro.Rules.Core/        rules (parse, load, layer), pattern compiler + matcher, wrapper discovery, rule file writer; no host glue
+src/Sagaro.Rules.Engine/      analyzer, code fix, create-rule refactoring, discovery (SR9000); Roslyn host glue over Core
+tests/Sagaro.Rules.Testing/   shared test kit: A.Rule() builder, in-memory TestHost, snippets
+tests/Sagaro.Rules.Core.Tests/    parser, loader/layering, id pool, pattern compiler, rule file writer
+tests/Sagaro.Rules.Engine.Tests/  analyzer, code fixes, layering, discovery, invalid rules (in-memory workspace)
 samples/.sagaro/rules/             repo-level rules (every project under samples/)
 samples/Contoso.Orders/.sagaro/rules/   project-level rules (same id overrides the repo rule)
-samples/Directory.Build.props    wires rules + engine in (the NuGet package's .props will do this)
-tests/                      in-memory analyzer + code fix tests
+samples/Directory.Build.props    wires rules + Engine + Core in as analyzers (the NuGet package's .props will do this)
 ```
+
+Core and Engine target `netstandard2.0` on Roslyn 4.8.0 so they load in VS 2026, C# Dev Kit and `dotnet build`; both ship in the package under `analyzers/dotnet/cs`. Rule ids come from the pool `SR0001`–`SR4999`; `SR9000` is a discovery suggestion and `SR9999` an invalid rule file.
+
+## Coding standards
+
+Adapted from the Avidesk .NET and testing standards, and enforced by the build: [`.editorconfig`](.editorconfig) (explicit types, braces, file-scoped namespaces, naming) and [`Directory.Build.props`](Directory.Build.props) (nullable, warnings as errors, `latest-recommended` analyzers, code style in build). Package versions live only in [`Directory.Packages.props`](Directory.Packages.props). Tests use xunit.v3 + Shouldly, are named `Given_<context>_When_<action>_Then_<outcome>`, and build their data with `A.Rule()` and `TestHost`. `samples/` is deliberately outside all of this (its own `.editorconfig` and props), because it stands in for a customer repo.

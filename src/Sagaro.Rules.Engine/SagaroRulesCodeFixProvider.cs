@@ -1,11 +1,5 @@
-using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Composition;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using Sagaro.Rules.Engine.Authoring;
-using Sagaro.Rules.Engine.Discovery;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
@@ -15,10 +9,7 @@ using Microsoft.CodeAnalysis.Formatting;
 
 namespace Sagaro.Rules.Engine;
 
-/// <summary>
-/// Applies a rule's <c>replace</c> template (supports Fix All), and turns SR9000 suggestions
-/// into rule files.
-/// </summary>
+/// <summary>Applies a rule's <c>replace</c> template (supports Fix All).</summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(SagaroRulesCodeFixProvider)), Shared]
 public sealed class SagaroRulesCodeFixProvider : CodeFixProvider
 {
@@ -34,10 +25,14 @@ public sealed class SagaroRulesCodeFixProvider : CodeFixProvider
 
     public override Task RegisterCodeFixesAsync(CodeFixContext context)
     {
-        foreach (var diagnostic in context.Diagnostics)
+        foreach (Diagnostic diagnostic in context.Diagnostics)
         {
-            if (!diagnostic.Properties.TryGetValue(SagaroRulesAnalyzer.PropReplacement, out var replacement) || replacement is null) continue;
-            diagnostic.Properties.TryGetValue(SagaroRulesAnalyzer.PropRuleId, out var ruleId);
+            if (!diagnostic.Properties.TryGetValue(SagaroRulesAnalyzer.PropReplacement, out string? replacement) || replacement is null)
+            {
+                continue;
+            }
+
+            diagnostic.Properties.TryGetValue(SagaroRulesAnalyzer.PropRuleId, out string? ruleId);
 
             context.RegisterCodeFix(
                 CodeAction.Create(
@@ -46,83 +41,62 @@ public sealed class SagaroRulesCodeFixProvider : CodeFixProvider
                     equivalenceKey: "SagaroRules.Replace." + ruleId),
                 diagnostic);
         }
+
         return Task.CompletedTask;
     }
 
-    private static async Task<Document> ApplyReplacementsAsync(Document document, ImmutableArray<Diagnostic> diagnostics, CancellationToken ct)
+    private static async Task<Document> ApplyReplacementsAsync(Document document, ImmutableArray<Diagnostic> diagnostics, CancellationToken cancellationToken)
     {
-        var root = await document.GetSyntaxRootAsync(ct).ConfigureAwait(false);
-        var model = await document.GetSemanticModelAsync(ct).ConfigureAwait(false);
-        if (root is null || model is null) return document;
-
-        var edits = new Dictionary<SyntaxNode, ExpressionSyntax>();
-        var neededUsings = new List<string>();
-        foreach (var diagnostic in diagnostics)
+        SyntaxNode? root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        SemanticModel? model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+        if (root is null || model is null)
         {
-            if (!diagnostic.Properties.TryGetValue(SagaroRulesAnalyzer.PropReplacement, out var replacement) || replacement is null) continue;
-            var node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
-            node = node.AncestorsAndSelf().OfType<ExpressionSyntax>().FirstOrDefault(n => n.Span == diagnostic.Location.SourceSpan) ?? node;
-            if (edits.Keys.Any(k => k.Span.Contains(node.Span) || node.Span.Contains(k.Span))) continue; // nested match: next pass
+            return document;
+        }
 
-            var parsed = SyntaxFactory.ParseExpression(replacement);
+        Dictionary<SyntaxNode, ExpressionSyntax> edits = [];
+        List<string> neededUsings = [];
+        foreach (Diagnostic diagnostic in diagnostics)
+        {
+            if (!diagnostic.Properties.TryGetValue(SagaroRulesAnalyzer.PropReplacement, out string? replacement) || replacement is null)
+            {
+                continue;
+            }
+
+            SyntaxNode node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
+            node = node.AncestorsAndSelf().OfType<ExpressionSyntax>().FirstOrDefault(n => n.Span == diagnostic.Location.SourceSpan) ?? node;
+            if (edits.Keys.Any(k => k.Span.Contains(node.Span) || node.Span.Contains(k.Span)))
+            {
+                continue; // nested match: next pass
+            }
+
+            ExpressionSyntax parsed = SyntaxFactory.ParseExpression(replacement);
             edits[node] = parsed.WithTriviaFrom(node).WithAdditionalAnnotations(Formatter.Annotation);
 
             // Only add usings when the replacement doesn't already bind here (respects global usings).
-            var binds = model.GetSpeculativeSymbolInfo(node.SpanStart, parsed, SpeculativeBindingOption.BindAsExpression).Symbol is not null;
-            if (!binds && diagnostic.Properties.TryGetValue(SagaroRulesAnalyzer.PropUsings, out var usings) && !string.IsNullOrWhiteSpace(usings))
+            bool binds = model.GetSpeculativeSymbolInfo(node.SpanStart, parsed, SpeculativeBindingOption.BindAsExpression).Symbol is not null;
+            if (!binds && diagnostic.Properties.TryGetValue(SagaroRulesAnalyzer.PropUsings, out string? usings) && !string.IsNullOrWhiteSpace(usings))
+            {
                 neededUsings.AddRange(usings!.Split(';').Where(s => !string.IsNullOrWhiteSpace(s)));
+            }
         }
 
         SyntaxNode newRoot = root.ReplaceNodes(edits.Keys, (original, _) => edits[original]);
         if (newRoot is CompilationUnitSyntax unit)
         {
-            foreach (var ns in neededUsings.Distinct())
+            foreach (string ns in neededUsings.Distinct())
             {
-                if (unit.Usings.Any(x => x.Name?.ToString() == ns)) continue;
+                if (unit.Usings.Any(x => x.Name?.ToString() == ns))
+                {
+                    continue;
+                }
+
                 unit = unit.AddUsings(SyntaxFactory.UsingDirective(SyntaxFactory.ParseName(ns)).WithAdditionalAnnotations(Formatter.Annotation));
             }
+
             newRoot = unit;
         }
+
         return document.WithSyntaxRoot(newRoot);
     }
-}
-
-/// <summary>Turns SR9000 suggestions into rule files. No Fix All: creating a rule is a one-off.</summary>
-[ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(SuggestionCodeFixProvider)), Shared]
-public sealed class SuggestionCodeFixProvider : CodeFixProvider
-{
-    public override ImmutableArray<string> FixableDiagnosticIds { get; } = ImmutableArray.Create(Descriptors.SuggestionId);
-
-    public override FixAllProvider? GetFixAllProvider() => null;
-
-    public override Task RegisterCodeFixesAsync(CodeFixContext context)
-    {
-        foreach (var diagnostic in context.Diagnostics) RegisterSuggestionFixes(context, diagnostic);
-        return Task.CompletedTask;
-    }
-
-    private static void RegisterSuggestionFixes(CodeFixContext context, Diagnostic diagnostic)
-    {
-        var p = diagnostic.Properties;
-        var draft = new RuleDraft
-        {
-            Title = p[DiscoveryAnalyzer.PropTitle] ?? "Sagaro rule",
-            Message = p[DiscoveryAnalyzer.PropMessage],
-            Match = p[DiscoveryAnalyzer.PropMatch] ?? "",
-            Replace = p[DiscoveryAnalyzer.PropReplace],
-            CreatedFrom = "discovery (unused wrapper)",
-        };
-        if (p.TryGetValue(DiscoveryAnalyzer.PropUsings, out var u) && !string.IsNullOrEmpty(u)) draft.Usings.Add(u!);
-
-        foreach (var layer in new[] { RuleLayer.Repo, RuleLayer.Project })
-        {
-            context.RegisterCodeFix(
-                CodeAction.Create(
-                    $"Sagaro Rules: create {(layer == RuleLayer.Repo ? "repo" : "project")} rule \"{draft.Title}\"",
-                    _ => Task.FromResult(RuleFileWriter.AddRule(context.Document.Project, draft, layer)),
-                    equivalenceKey: "SagaroRules.Suggest." + layer),
-                diagnostic);
-        }
-    }
-
 }

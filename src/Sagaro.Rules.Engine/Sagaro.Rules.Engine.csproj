@@ -2,20 +2,22 @@
 
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
-    <LangVersion>latest</LangVersion>
-    <Nullable>enable</Nullable>
     <IsRoslynComponent>true</IsRoslynComponent>
-    <!-- The engine also hosts the code fix + refactoring, which need Workspaces. -->
-    <NoWarn>$(NoWarn);RS1036;RS1038;RS2008</NoWarn>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Keep this at or below the Roslyn version of the oldest IDE you support. -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.8.0" PrivateAssets="all" />
+    <!-- Keep this at or below the Roslyn version of the oldest IDE you support (pinned in Directory.Packages.props). -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sagaro.Rules.Core\Sagaro.Rules.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Sagaro.Rules.Engine.Tests" />
+    <InternalsVisibleTo Include="Sagaro.Rules.Testing" />
   </ItemGroup>
 
 </Project>

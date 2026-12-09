@@ -93,7 +93,7 @@ helpUrl: https://wiki/sagaro-rules/SR0001
 
 ### Diagnostic IDs: a deliberate constraint
 
-Roslyn requires an analyzer to declare **every diagnostic ID up front** (`SupportedDiagnostics`), before it has seen any rule files. The engine therefore declares a **fixed pool of IDs**, and each rule claims one ID from the pool (prototype: `SR0001`–`SR0999`).
+Roslyn requires an analyzer to declare **every diagnostic ID up front** (`SupportedDiagnostics`), before it has seen any rule files. The engine therefore declares a **fixed pool of IDs**, and each rule claims one ID from the pool (`SR0001`–`SR4999`; the prototype used `SR0001`–`SR0999`).
 
 - Why not a single shared ID? Per-rule IDs are what make `.editorconfig` overrides, `#pragma warning disable SR0042` and `<NoWarn>` work the way developers expect.
 - MVP plan: `SR0001`–`SR4999` for repo/project rules, and `SR5000`–`SR8999` for rule packs, where each pack reserves a block of 100 in a registry file so packs never collide with each other or with repo rules.
@@ -272,4 +272,5 @@ Tested in VS Code (C# Dev Kit) and Visual Studio 2026 against `samples/`.
 
 - `src/Sagaro.Rules.Engine`: analyzer, code fix, refactoring, discovery (`SR9000`), config errors (`SR9999`).
 - `samples/`: `Contoso.Orders` with a repo-level `.sagaro/rules/` (ban `DateTime.Now`), a project-level `.sagaro/rules/` (error on `new HttpClient()`), and an `IsBlank()` wrapper for discovery to find.
-- `tests/Sagaro.Rules.Engine.Tests`: matching (all call forms), replacement, layering and discovery.
+- `src/Sagaro.Rules.Core`: the host-independent part (rules, matcher, discovery heuristics, rule file writer) shared with the future CLI, PR bot and extensions.
+- `tests/Sagaro.Rules.Core.Tests` and `tests/Sagaro.Rules.Engine.Tests`: parsing, layering, matching (all call forms), replacement and discovery.

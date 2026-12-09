@@ -1,13 +1,11 @@
-using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Linq;
-using Sagaro.Rules.Engine.Matching;
-using Sagaro.Rules.Engine.Rules;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
+using Sagaro.Rules.Core.Matching;
+using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Engine;
 
@@ -34,19 +32,29 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
 
     private static void OnCompilationStart(CompilationStartAnalysisContext start)
     {
-        var loadErrors = new List<RuleLoadError>();
-        var rules = RuleLoader.Load(start.Options.AdditionalFiles, start.CancellationToken, loadErrors);
+        RuleLoadResult loaded = RuleLoader.Load(start.Options.AdditionalFiles, start.CancellationToken);
+        List<RuleLoadError> loadErrors = [.. loaded.Errors];
 
-        var index = new Dictionary<(PatternRootKind, string), List<CompiledPattern>>();
-        foreach (var rule in rules)
+        Dictionary<(PatternRootKind, string), List<CompiledPattern>> index = [];
+        foreach (Rule rule in loaded.Rules)
         {
-            var errors = new List<string>();
-            var pattern = CompiledPattern.Compile(rule, errors);
-            loadErrors.AddRange(errors.Select(e => new RuleLoadError(rule.Path, $"{rule.Id}: {e}")));
-            if (pattern is null) continue;
+            PatternCompileResult compiled = CompiledPattern.Compile(rule);
+            if (compiled.Error is not null)
+            {
+                loadErrors.Add(new RuleLoadError(rule.Path, $"{rule.Id}: {compiled.Error}"));
+            }
 
-            var key = (pattern.Kind, pattern.KeyName);
-            if (!index.TryGetValue(key, out var list)) index[key] = list = new List<CompiledPattern>();
+            if (compiled.Pattern is not { } pattern)
+            {
+                continue;
+            }
+
+            (PatternRootKind, string) key = (pattern.Kind, pattern.KeyName);
+            if (!index.TryGetValue(key, out List<CompiledPattern>? list))
+            {
+                index[key] = list = [];
+            }
+
             list.Add(pattern);
         }
 
@@ -64,10 +72,10 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
         {
             start.RegisterCompilationEndAction(end =>
             {
-                foreach (var e in loadErrors)
+                foreach (RuleLoadError e in loadErrors)
                 {
-                    var location = Location.Create(e.Path, new TextSpan(0, 0), new LinePositionSpan(LinePosition.Zero, LinePosition.Zero));
-                    end.ReportDiagnostic(Diagnostic.Create(Descriptors.ConfigError, location, System.IO.Path.GetFileName(e.Path), e.Message));
+                    Location location = Location.Create(e.Path, new TextSpan(0, 0), new LinePositionSpan(LinePosition.Zero, LinePosition.Zero));
+                    end.ReportDiagnostic(Diagnostic.Create(Descriptors.ConfigError, location, Path.GetFileName(e.Path), e.Message));
                 }
             });
         }
@@ -75,15 +83,21 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
 
     private static void AnalyzeNode(SyntaxNodeAnalysisContext ctx, Dictionary<(PatternRootKind, string), List<CompiledPattern>> index)
     {
-        var node = (ExpressionSyntax)ctx.Node;
-        foreach (var (kind, name) in CandidateKeys(node))
+        ExpressionSyntax node = (ExpressionSyntax)ctx.Node;
+        foreach ((PatternRootKind kind, string name) in CandidateKeys(node))
         {
-            if (!index.TryGetValue((kind, name), out var patterns)) continue;
-            foreach (var pattern in patterns)
+            if (!index.TryGetValue((kind, name), out List<CompiledPattern>? patterns))
             {
-                var match = Matcher.TryMatch(pattern, node, ctx.SemanticModel, ctx.CancellationToken);
-                if (match is null) continue;
-                Report(ctx, node, pattern.Rule, match);
+                continue;
+            }
+
+            foreach (CompiledPattern pattern in patterns)
+            {
+                MatchResult? match = Matcher.TryMatch(pattern, node, ctx.SemanticModel, ctx.CancellationToken);
+                if (match is not null)
+                {
+                    Report(ctx, node, pattern.Rule, match);
+                }
             }
         }
     }
@@ -115,27 +129,33 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
 
     private static void Report(SyntaxNodeAnalysisContext ctx, ExpressionSyntax node, Rule rule, MatchResult match)
     {
-        if (!Descriptors.TryGetPoolDescriptor(rule.Id, out var descriptor)) return;
+        if (!Descriptors.TryGetPoolDescriptor(rule.Id, out DiagnosticDescriptor? descriptor))
+        {
+            return;
+        }
 
-        var props = ImmutableDictionary.CreateBuilder<string, string?>();
+        ImmutableDictionary<string, string?>.Builder props = ImmutableDictionary.CreateBuilder<string, string?>();
         props[PropRuleId] = rule.Id;
 
         if (rule.IsReplaceRule)
         {
-            var replacement = Matcher.Fill(rule.Replace!, match);
+            string replacement = Matcher.Fill(rule.Replace!, match);
 
             // Self-reference guard: don't tell IsBlank() to call IsBlank().
-            var replacementExpr = SyntaxFactory.ParseExpression(replacement);
-            var target = ctx.SemanticModel.GetSpeculativeSymbolInfo(node.SpanStart, replacementExpr, SpeculativeBindingOption.BindAsExpression).Symbol;
-            var enclosing = ctx.SemanticModel.GetEnclosingSymbol(node.SpanStart, ctx.CancellationToken);
-            if (target is not null && Matcher.SameSymbol(target, enclosing)) return;
+            ExpressionSyntax replacementExpr = SyntaxFactory.ParseExpression(replacement);
+            ISymbol? target = ctx.SemanticModel.GetSpeculativeSymbolInfo(node.SpanStart, replacementExpr, SpeculativeBindingOption.BindAsExpression).Symbol;
+            ISymbol? enclosing = ctx.SemanticModel.GetEnclosingSymbol(node.SpanStart, ctx.CancellationToken);
+            if (target is not null && Matcher.SameSymbol(target, enclosing))
+            {
+                return;
+            }
 
             props[PropReplacement] = replacement;
             props[PropUsings] = string.Join(";", rule.Usings);
         }
 
-        var message = rule.Message is { Length: > 0 } m ? Matcher.Fill(m, match) : rule.Title;
-        message = $"{message} ({rule.Id}, {System.IO.Path.GetFileName(rule.Path)})";
+        string message = rule.Message is { Length: > 0 } m ? Matcher.Fill(m, match) : rule.Title;
+        message = $"{message} ({rule.Id}, {Path.GetFileName(rule.Path)})";
 
         ctx.ReportDiagnostic(Diagnostic.Create(
             descriptor,

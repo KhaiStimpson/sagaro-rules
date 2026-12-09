@@ -1,7 +1,8 @@
 using System.Collections.Immutable;
-using Sagaro.Rules.Engine.Rules;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Sagaro.Rules.Core.Discovery;
+using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Engine.Discovery;
 
@@ -27,32 +28,46 @@ public sealed class DiscoveryAnalyzer : DiagnosticAnalyzer
         context.RegisterCompilationStartAction(start =>
         {
             // Don't suggest a rule that already exists.
-            var existing = RuleLoader.Load(start.Options.AdditionalFiles, start.CancellationToken, new());
-            start.RegisterSymbolAction(ctx =>
-            {
-                var method = (IMethodSymbol)ctx.Symbol;
-                var wrapper = WrapperDetector.TryDetect(method, ctx.Compilation, ctx.CancellationToken);
-                if (wrapper is null) return;
-                foreach (var r in existing)
-                    if (r.Replace is { } rep && rep.Contains("." + method.Name + "(")) return;
-
-                var count = WrapperDetector.CountDirectCalls(wrapper, ctx.Compilation, ctx.CancellationToken);
-                if (count == 0) return;
-
-                var title = $"Use {method.Name}() instead of {wrapper.WrappedDisplay}";
-                var props = ImmutableDictionary.CreateBuilder<string, string?>();
-                props[PropMatch] = wrapper.Match;
-                props[PropReplace] = wrapper.Replace;
-                props[PropUsings] = wrapper.Usings;
-                props[PropTitle] = title;
-                props[PropMessage] = $"Use {wrapper.Replace} instead of {wrapper.WrappedDisplay}";
-
-                ctx.ReportDiagnostic(Diagnostic.Create(
-                    Descriptors.Suggestion,
-                    method.Locations[0],
-                    props.ToImmutable(),
-                    $"Sagaro Rules: {method.Name}() wraps {wrapper.WrappedDisplay}(), but {count} call site{(count == 1 ? "" : "s")} still call it directly. Create a rule?"));
-            }, SymbolKind.Method);
+            ImmutableArray<Rule> existing = RuleLoader.Load(start.Options.AdditionalFiles, start.CancellationToken).Rules;
+            start.RegisterSymbolAction(ctx => AnalyzeMethod(ctx, existing), SymbolKind.Method);
         });
+    }
+
+    private static void AnalyzeMethod(SymbolAnalysisContext ctx, ImmutableArray<Rule> existing)
+    {
+        IMethodSymbol method = (IMethodSymbol)ctx.Symbol;
+        Wrapper? wrapper = WrapperDetector.TryDetect(method, ctx.Compilation, ctx.CancellationToken);
+        if (wrapper is null)
+        {
+            return;
+        }
+
+        foreach (Rule r in existing)
+        {
+            if (r.Replace is { } rep && rep.Contains("." + method.Name + "("))
+            {
+                return;
+            }
+        }
+
+        int count = WrapperDetector.CountDirectCalls(wrapper, ctx.Compilation, ctx.CancellationToken);
+        if (count == 0)
+        {
+            return;
+        }
+
+        string title = $"Use {method.Name}() instead of {wrapper.WrappedDisplay}";
+        ImmutableDictionary<string, string?>.Builder props = ImmutableDictionary.CreateBuilder<string, string?>();
+        props[PropMatch] = wrapper.Match;
+        props[PropReplace] = wrapper.Replace;
+        props[PropUsings] = wrapper.Usings;
+        props[PropTitle] = title;
+        props[PropMessage] = $"Use {wrapper.Replace} instead of {wrapper.WrappedDisplay}";
+
+        ctx.ReportDiagnostic(Diagnostic.Create(
+            Descriptors.Suggestion,
+            method.Locations[0],
+            props.ToImmutable(),
+            $"Sagaro Rules: {method.Name}() wraps {wrapper.WrappedDisplay}(), but {count} call site{(count == 1 ? "" : "s")} still call it directly. Create a rule?"));
     }
 }
