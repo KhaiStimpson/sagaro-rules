@@ -137,7 +137,10 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
           </div>
         ) : null}
         {loaded && loaded.errors.length > 0 ? (
-          <ErrorCallout title={`${plural(loaded.errors.length, "rule file")} with problems.`}>
+          <ErrorCallout
+            title={`${plural(loaded.errors.length, "rule file")} with problems.`}
+            level={loaded.errors.every((e) => e.severity === "warning") ? "warning" : "error"}
+          >
             <ul class="rule-errors">
               {loaded.errors.map((e) => (
                 <li key={`${e.path}:${e.line ?? 0}:${e.message}`}>
