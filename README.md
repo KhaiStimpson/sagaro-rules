@@ -1,77 +1,157 @@
-# Sagaro Rules (prototype)
+<p align="center"><img src="assets/icon/sagaro-rules-128.png" alt="Sagaro Rules icon: a kelpie giving eye to a rust set square" width="96"></p>
 
-**Does this code follow our rules?** Sagaro Rules turns your team's unwritten coding rules into real Roslyn analyzers and code fixes, without writing analyzer code. Each finding says what to do and points at the rule file behind it.
-Highlight some code, press Ctrl+., and pick *Sagaro Rules: …*. The rule is a small YAML file in the repo, and it runs in Visual Studio 2026, VS Code and `dotnet build` / CI.
+# Sagaro Rules
+
+**Sagaro Rules turns your team's unwritten coding rules into Roslyn analyzers and code fixes, without writing analyzer code.** A rule is a small YAML file in the repo. It shows up as a squiggle with a fix in Visual Studio 2026 and VS Code, and it fails the build in CI. Each finding says what to do and names the rule file it came from.
 
 ```yaml
-# samples/.sagaro/rules/SR0001-use-isblank.yaml
-id: SR0001
-title: "Use IsBlank() instead of string.IsNullOrWhiteSpace"
+# .sagaro/rules/SR0010-use-isblank.yaml
+id: SR0010
+title: Use IsBlank() instead of string.IsNullOrWhiteSpace
 severity: warning
-message: "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace"
+message: "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace($value$)"
 match: "string.IsNullOrWhiteSpace($value:string$)"
 replace: "$value$.IsBlank()"
 usings:
-  - Contoso.Orders.Extensions
+  - Bookings.Domain.Common
+examples:
+  bad: |
+    if (string.IsNullOrWhiteSpace(name)) return;
+  good: |
+    if (name.IsBlank()) return;
 ```
 
-Matching is semantic: `string.`, `String.`, `System.String.`, `using static` and aliases all match, and a lookalike `Legacy.IsNullOrWhiteSpace` doesn't.
+Matching follows symbols, not text: `string.`, `String.`, `System.String.`, `using static` and aliases all match, and a lookalike `Legacy.IsNullOrWhiteSpace` doesn't. The `examples` are the rule's tests.
 
-Design: [docs/design.md](docs/design.md)
-
-## See it working
-
-These screenshots were taken before the rename, so they show the working name "House Rules", `HR` IDs and `.rules/` folders. Today these are "Sagaro Rules", `SR` IDs and `.sagaro/rules/`.
+## What it does
 
 | | |
 |---|---|
-| **Rules as squiggles** (VS Code): a repo rule (warning) and a project rule (error) | ![](docs/screenshots/01-vscode-squiggles-and-problems.png) |
-| **Discovery**: `IsBlank()` wraps `string.IsNullOrWhiteSpace`, but 5 call sites bypass it | ![](docs/screenshots/02a-vscode-discovery-hover.png) |
-| **…one click creates the rule** (repo or project level) | ![](docs/screenshots/02b-vscode-discovery-create-rule.png) |
-| **Highlight → create rule**: Ctrl+. on any call | ![](docs/screenshots/03-vscode-highlight-create-rule.png) |
-| **The new rule fires on every spelling** | ![](docs/screenshots/04-vscode-new-rule-live.png) |
-| **Code fix + Fix All** | ![](docs/screenshots/05-vscode-replace-fix.png) |
-| **Fix All result** (this run exposed two bugs that are now fixed; see design section 15) | ![](docs/screenshots/06-vscode-after-fix-all.png) |
-| **Visual Studio 2026**: same engine, no extension | ![](docs/screenshots/07-vs2026-squiggles.png) |
-| **VS 2026 lightbulb** with diff preview, Fix All scopes and create-rule actions | ![](docs/screenshots/08-vs2026-lightbulb-fix-and-create-rule.png) |
+| **Rule kinds** | `match` an expression, a statement or an attribute (or a list of them), optionally with `replace` for a code fix and Fix All. `require`: every controller has `[Authorize]` or `[AllowAnonymous]`. `forbid`: the Domain project doesn't use EF Core. ([rule format](docs/rule-format.md)) |
+| **Layers** | Rules in the repo root's `.sagaro/rules/` apply to every project; a project's own `.sagaro/rules/` adds to them and overrides the same id. No csproj edits. |
+| **Ordinary diagnostics** | Each rule has its own id from `SR0001`–`SR4999`, so `.editorconfig` severity, `#pragma` and `NoWarn` work as usual. Help links go to a page per diagnostic, or to the rule's own `helpUrl`. |
+| **Baselines** | `sagaro-rules baseline SR0001` records today's violations; they're reported as hidden, new ones at full severity, and the file only shrinks. |
+| **Discovery** | Rules your code already implies: a wrapper that call sites bypass (`SR9000` in the IDE), inconsistencies such as `""` vs `string.Empty`, and layer leaks. Accept one as a rule, or dismiss it to `.sagaro/dismissed.yaml`. |
+| **Before → after inference** | Paste the code before and after a change, and the rule is worked out from the difference. No LLM: the same input always gives the same rule. |
+| **IDE extensions** | VS Code and Visual Studio 2026 add a rule editor with a live "matches N places" preview, inference and a discovery panel. The analyzers, fixes and Ctrl+. *create rule* work without them. |
+| **CLI** | `sagaro-rules test` (CI), `discover`, `fix-all`, `baseline`, `pr-scan`, and `serve` for the extensions. ([cli](docs/cli.md)) |
+| **PR bot** | A GitHub App: `/rule warn "..."` on a review comment, or a suggestion block with `/rule replace`, opens a PR that adds the rule. Fixes reviewers keep suggesting become rule PRs too. ([pr-bot](docs/pr-bot.md)) |
 
-## Try it
+## See it working
+
+All taken from the real tools on [`samples/Bookings`](samples/Bookings) and `samples/Contoso.Orders`.
+
+| | |
+|---|---|
+| **Rules as diagnostics** (VS Code): a `require` rule as an error and a `forbid` rule naming what leaked | ![VS Code Problems panel with SR0021 and two SR0020 findings](docs/screenshots/vscode-require-forbid-problems.png) |
+| **A statement rule's fix**: the null check becomes `ArgumentNullException.ThrowIfNull`, with Fix All | ![VS Code quick fix menu for SR0014](docs/screenshots/vscode-statement-rule-fix.png) |
+| **Rule editor with live preview**: "Matches 3 places in 3 files in 3 projects", each with its rewrite, and the rule inferred from a before/after example | ![VS Code rule editor with live preview and inference](docs/screenshots/vscode-rule-editor-live-preview.png) |
+| **A new rule fires straight away**, no window reload | ![VS Code showing a just-created SR0002 in the Problems panel](docs/screenshots/vscode-new-rule-fires-without-reload.png) |
+| **Discovery panel**: a convention the code already follows, with the evidence | ![VS Code rule suggestions panel](docs/screenshots/vscode-discovery-panel.png) |
+| **Visual Studio 2026**: the `require` rule's lightbulb with the diff preview and Fix All scopes | ![VS 2026 lightbulb adding Authorize](docs/screenshots/vs-require-rule-lightbulb.png) |
+| **VS 2026 rule editor** in a tool window, same UI and server as VS Code | ![VS 2026 rule editor tool window with live preview](docs/screenshots/vs-rule-editor-live-preview.png) |
+| **VS 2026 picks up a new repo rule** within seconds: it's in the Error List | ![VS 2026 Error List with a newly created SR0002](docs/screenshots/vs-new-rule-fires-without-reload.png) |
+| **CLI**: every rule's examples pass, and the baseline burn-down | ![sagaro-rules test and baseline status](docs/screenshots/cli-test-and-baseline-status.png) |
+| **PR bot** (replayed webhook): `/rule warn` on a review comment opens a rule PR | ![PR bot replay output for a /rule command](docs/screenshots/prbot-replay-1-rule-command.png) |
+
+More in [`docs/screenshots/`](docs/screenshots). The first prototype's screenshots, taken under the working name "House Rules", are in [`docs/screenshots/prototype/`](docs/screenshots/prototype).
+
+## Get started
+
+Sagaro Rules 0.1.0 isn't on a feed yet, so everything installs from local builds.
+
+**The package** (analyzers, fixes, create-rule refactoring):
 
 ```powershell
-dotnet test                                      # Core + Engine tests (xunit.v3 on Microsoft.Testing.Platform)
-dotnet build samples/Contoso.Orders              # fails: SR0003 is an error (that's the point)
-./tools/pack-and-verify.ps1                      # packs artifacts/packages/Sagaro.Rules.<version>.nupkg and builds samples/PackageConsumer from it
+./tools/pack-and-verify.ps1        # packs artifacts/packages/Sagaro.Rules.0.1.0.nupkg and builds a clean consumer from it
 ```
 
-In your own repo, the package is all you need: `<PackageReference Include="Sagaro.Rules" Version="0.1.0" PrivateAssets="all" />`, then rules in `.sagaro/rules/` at the repo root and in any project folder. How the package finds them: [docs/packaging.md](docs/packaging.md). Releasing: [docs/releasing.md](docs/releasing.md), [CHANGELOG.md](CHANGELOG.md).
+Add `artifacts/packages` as a package source in your `nuget.config` (as [`samples/PackageConsumer/nuget.config`](samples/PackageConsumer/nuget.config) does), then:
 
-Open `SagaroRules.sln` in VS 2026 or VS Code, then open `samples/Contoso.Orders/Extensions/StringExtensions.cs` and press Ctrl+. on `IsBlank`.
-In VS Code, a newly created rule file shows up after a project reload (a known gap, see design section 15).
+```xml
+<PackageReference Include="Sagaro.Rules" Version="0.1.0" PrivateAssets="all" />
+```
+
+Put rules in `.sagaro/rules/` at the repo root and in any project folder. How the package finds them: [packaging](docs/packaging.md).
+
+**The CLI:**
+
+```powershell
+dotnet pack src/Sagaro.Rules.Cli -c Release                                  # artifacts/packages/Sagaro.Rules.Cli.0.1.0.nupkg
+dotnet tool install --tool-path .tools Sagaro.Rules.Cli --add-source artifacts/packages
+.tools/sagaro-rules test path/to/your.sln
+```
+
+**The extensions** (each bundles the `sagaro-rules serve` server; both need the .NET 10 SDK):
+
+- VS Code: `code --install-extension artifacts/sagaro-rules-0.1.0.vsix` ([build and settings](extensions/vscode/README.md)).
+- Visual Studio 2026: run `artifacts/Sagaro.Rules.VisualStudio.vsix` with `VSIXInstaller.exe` ([build and install](extensions/vs/README.md)).
+
+To try it on this repo: open `samples/Bookings/Bookings.slnx` and look at the Problems panel or Error List, or run `sagaro-rules test samples/Bookings/Bookings.slnx`.
+
+## Docs
+
+| Page | What's in it |
+|---|---|
+| [design.md](docs/design.md) | Why it exists, the decisions, architecture, milestones, risks |
+| [rule-format.md](docs/rule-format.md) | Rule format v1: every key, pattern kinds, how matching works, the YAML subset |
+| [diagnostics/](docs/diagnostics/README.md) | What each diagnostic means: [rules](docs/diagnostics/rule.md), [SR9000](docs/diagnostics/SR9000.md), [SR9999](docs/diagnostics/SR9999.md) |
+| [rules/](docs/rules/README.md) | A generated docs page for each of your rules |
+| [cli.md](docs/cli.md) | The `sagaro-rules` commands, exit codes, baselines and fingerprints |
+| [protocol.md](docs/protocol.md) | The `serve` JSON-RPC protocol v1 between the server and the extensions |
+| [pr-bot.md](docs/pr-bot.md) | The GitHub App: commands, replay, configuration, setup |
+| [packaging.md](docs/packaging.md) | What's in the package and how rule files reach the analyzer |
+| [releasing.md](docs/releasing.md) | Versioning and cutting a release |
+| [performance.md](docs/performance.md) | Measured cost: per document, on `dotnet build`, and in the server |
+| [spikes/cli-serve.md](docs/spikes/cli-serve.md) | The spike that chose stdio JSON-RPC and the bundled server |
+| [site/](docs/site/README.md) | Builds the diagnostics and rule pages into a static site |
+| [samples/](samples/README.md), [Bookings](samples/Bookings/README.md), [FINDINGS](samples/Bookings/FINDINGS.md) | The sample repos, and what dogfooding the format found |
+| Extensions: [VS Code](extensions/vscode/README.md), [VS 2026](extensions/vs/README.md), [webview](extensions/webview/README.md) | Building, installing, hosting and settings |
+| [icon](assets/icon/README.md) | The product icon and how to regenerate it |
+| [CHANGELOG.md](CHANGELOG.md) | What changed, per version |
 
 ## Layout
 
 ```
-src/Sagaro.Rules.Core/        rules (parse, load, layer), pattern compiler + matcher, wrapper discovery, rule file writer; no host glue
-src/Sagaro.Rules.Engine/      analyzer, code fix, create-rule refactoring, discovery (SR9000); Roslyn host glue over Core
+src/Sagaro.Rules.Core/        rules (parse, load, layer), pattern compiler + matcher, inference, discovery, baselines, rule file writer; no host glue
+src/Sagaro.Rules.Engine/      analyzer, code fixes, create-rule refactoring, discovery (SR9000); Roslyn host glue over Core
 src/Sagaro.Rules.Package/     packs the Sagaro.Rules NuGet package: Engine + Core as analyzers, buildTransitive rule wiring
-src/Sagaro.Rules.Cli/         the sagaro-rules tool: test, discover, fix-all, baseline, pr-scan, serve (docs/cli.md, docs/protocol.md)
-src/Sagaro.Rules.PrBot/       GitHub App: /rule comments, suggestion blocks and merged suggestions become rule PRs (docs/pr-bot.md)
-tests/Sagaro.Rules.Testing/   shared test kit: A.Rule() builder, in-memory TestHost, snippets
-tests/Sagaro.Rules.Core.Tests/    parser, loader/layering, id pool, pattern compiler, rule file writer
-tests/Sagaro.Rules.Engine.Tests/  analyzer, code fixes, layering, discovery, invalid rules (in-memory workspace)
-tests/Sagaro.Rules.Package.Tests/ package layout, Roslyn 4.8 compatibility, rule wiring, consumer build (slow: Category=Integration)
-tests/Sagaro.Rules.Cli.Tests/    CLI commands and serve end to end on restored temp copies of Fixtures/ (slow: Category=Integration)
-tests/Sagaro.Rules.PrBot.Tests/  PR bot: signatures, idempotency, the three flows end to end on replayed payloads, GitHub contract suite
-samples/.sagaro/rules/             repo-level rules (every project under samples/)
-samples/Contoso.Orders/.sagaro/rules/   project-level rules (same id overrides the repo rule)
-samples/Directory.Build.props    wires Engine + Core in as analyzers and imports the package's rule wiring from source
-samples/PackageConsumer/         a customer repo that uses only the packed Sagaro.Rules (incl. a Roslyn 4.8 compiler project)
-tools/pack-and-verify.ps1        pack + verify from a clean consumer; .github/workflows/ci.yml runs it in CI
-tools/prbot-replay/              replays recorded webhooks into the PR bot in-process (fake GitHub) and prints what it did
+src/Sagaro.Rules.Cli/         the sagaro-rules tool: test, discover, fix-all, baseline, pr-scan, serve
+src/Sagaro.Rules.PrBot/       the GitHub App (ASP.NET Core): /rule comments, suggestion blocks, mining merged suggestions
+extensions/webview/           the rule editor and discovery panel (Preact + Gauge), shared by both extensions
+extensions/vscode/            the VS Code extension: hosts the webview, runs the bundled server, reloads projects for new rules
+extensions/vs/                the Visual Studio 2026 VSIX: the same webview in WebView2, the same server
+extensions/marketplace/       Marketplace listing copy
+schema/                       sagaro-rule.schema.json, for editor completion and validation of rule files
+tests/                        Core, Engine, Package, Cli, PrBot and Samples tests, plus the shared Testing kit
+samples/                      a stand-in customer repo: Contoso.Orders(.Api), Bookings (the dogfood app), PackageConsumer
+tools/                        pack-and-verify.ps1, prbot-replay, bench, screenshots
+assets/icon/                  the product icon
 ```
 
-Core and Engine target `netstandard2.0` on Roslyn 4.8.0 so they load in VS 2026, C# Dev Kit and `dotnet build`; both ship in the package under `analyzers/dotnet/cs`. Rule ids come from the pool `SR0001`–`SR4999`; `SR9000` is a discovery suggestion and `SR9999` an invalid rule file.
+Core and Engine target `netstandard2.0` on Roslyn 4.8.0, so they load in VS 2026, C# Dev Kit and `dotnet build`. Rule ids come from the pool `SR0001`–`SR4999`; `SR5000`–`SR8999` are kept for rule packs; `SR9000` is a discovery suggestion and `SR9999` an invalid rule file.
+
+## Build and test
+
+```powershell
+dotnet test                                                     # everything (xunit.v3 on Microsoft.Testing.Platform)
+dotnet test -- --filter-not-trait "Category=Integration" --ignore-exit-code 8   # skip the slow package and CLI tests
+dotnet build samples/Contoso.Orders                             # fails on purpose: SR0003 is an error
+./tools/pack-and-verify.ps1                                     # pack and verify from a clean consumer
+dotnet publish src/Sagaro.Rules.Cli -c Release -p:PublishProfile=server   # artifacts/server/, bundled by both extensions
+```
+
+The extensions build with npm (`extensions/webview`, `extensions/vscode`) and MSBuild (`extensions/vs`); see their READMEs. CI (`.github/workflows/ci.yml`) runs format, build, tests, pack and consumer verification, `sagaro-rules test` on the samples, and both extensions.
 
 ## Coding standards
 
 Adapted from the Avidesk .NET and testing standards, and enforced by the build: [`.editorconfig`](.editorconfig) (explicit types, braces, file-scoped namespaces, naming) and [`Directory.Build.props`](Directory.Build.props) (nullable, warnings as errors, `latest-recommended` analyzers, code style in build). Package versions live only in [`Directory.Packages.props`](Directory.Packages.props). Tests use xunit.v3 + Shouldly, are named `Given_<context>_When_<action>_Then_<outcome>`, and build their data with `A.Rule()` and `TestHost`. `samples/` is deliberately outside all of this (its own `.editorconfig` and props), because it stands in for a customer repo.
+
+## Status
+
+**0.1.0, built and verified, not published.**
+
+- The package, CLI and both extensions are local builds: no NuGet feed or Marketplace publisher has been chosen.
+- Rule packs (NuGet packages of rule files, `SR5000`–`SR8999`) are deferred.
+- The PR bot is built and tested against replayed webhooks, but the GitHub App isn't registered or hosted anywhere.
+- Open findings from dogfooding are in [FINDINGS.md](samples/Bookings/FINDINGS.md); open questions are in [design section 13](docs/design.md#13-risks-and-open-questions).

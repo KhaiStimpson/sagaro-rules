@@ -4,29 +4,49 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
-### Added
-
-- `Sagaro.Rules` NuGet package (local `.nupkg`): Engine and Core as analyzers, and `buildTransitive` props/targets that add `.sagaro/rules/**/*.yaml` (repo root and project), `.sagaro/dismissed.yaml` and `.sagaro/baseline/*.json` as `AdditionalFiles` with no csproj edits.
-- Package verification: a consumer sample built from the package only, a Roslyn 4.8 compiler variant, and a reference check that keeps the analyzers loadable on Roslyn 4.8 hosts.
-- GitHub Actions CI: format, build, test, pack and consumer verification.
-- `sagaro-rules` .NET tool (`Sagaro.Rules.Cli`): `test`, `discover`, `fix-all`, `baseline`, `pr-scan` and `serve` (the JSON-RPC server the IDE extensions bundle). See `docs/cli.md` and `docs/protocol.md`.
-- Baselines: `.sagaro/baseline/<id>.json` records a rule's current violations by a line-shift-stable fingerprint; the analyzer reports them as hidden and new ones at full severity.
-
 ## [0.1.0] - Unreleased
 
-First MVP release. Details to be filled in before tagging.
+The first release: rules as YAML files, run by a Roslyn analyzer package, with a CLI, extensions for VS Code and Visual Studio 2026, and a GitHub PR bot. Built and verified; not yet published to a feed or a Marketplace.
 
 ### Added
 
-- Rule format v1 (`docs/rule-format.md`): `match` / `replace` / `usings`, `enabled`, `helpUrl`, `examples`, `scope`, `require` and `forbid` rules.
-- Engine analyzer for repo and project rule layers (the most specific layer wins), with a fixed diagnostic id pool `SR0001`–`SR4999`.
-- Replace code fix with a single-pass Fix All that adds each `using` once.
-- Create-rule refactoring (Ctrl+. on selected code) for repo or project rules.
-- Discovery: unused-wrapper suggestions (`SR9000`); invalid rule files are reported as `SR9999`.
+- **Rule format v1** ([docs/rule-format.md](docs/rule-format.md)): one rule per `.sagaro/rules/<id>-<slug>.yaml`, with `id`, `title`, `severity`, `message`, `enabled`, `helpUrl`, `examples` and `scope` (file globs and project names). A JSON schema (`schema/sagaro-rule.schema.json`) gives editors completion and validation.
+- **`match` rules** for expressions (calls, member access, `new` including target-typed `new()`, `?.`, `await`, binary and unary operators, literals), one statement, or one attribute; with `replace` and `usings` for a code fix. `match` can be a list of patterns that share one rule.
+- **Typed placeholders** (`$x:Type$`) that match by conversion, so `Task` covers `Task<T>`; open generics (`Task<>`, `IEnumerable<>`) match any construction.
+- **`require` rules** ("every controller has `[Authorize]` or `[AllowAnonymous]`") with an *Add [X]* fix, and **`forbid` rules** ("the Domain doesn't use EF Core"). Their messages can name what was found (`$target$`, `$attributes$`, `$symbol$`, `$namespace$`, `$project$`).
+- **Analyzer** with repo and project layers (the project's rule wins for the same id), a fixed id pool `SR0001`–`SR4999` so `.editorconfig`, `#pragma` and `NoWarn` work per rule, and help links for every diagnostic.
+- **Code fixes**: replace with a single-pass Fix All that adds each `using` once; create-rule refactoring (Ctrl+. on selected code, statement or attribute) for a repo or project rule.
+- **Discovery**: `SR9000` for wrappers that call sites bypass and wrappers that drop the wrapped API's nullability attributes (with a fix that copies them); whole-solution inconsistency and layer-leak suggestions in the CLI. Dismissed suggestions go in `.sagaro/dismissed.yaml`.
+- **`SR9999`** for rule files that can't be used, on the offending line, with a page listing every message and its fix.
+- **Baselines**: `.sagaro/baseline/<id>.json` records a rule's current violations by a line-shift-stable fingerprint; the analyzer reports them as hidden and new ones at full severity.
+- **Rule examples as tests**: `bad` gives exactly one finding, `good` none, and `fix(bad) == good`.
+- **Before → after inference** and selection generalization in Core: a rule worked out from two snippets or a PR suggestion, deterministically.
+- **`Sagaro.Rules` NuGet package** (local `.nupkg`): Engine and Core as analyzers, and `buildTransitive` props/targets that add `.sagaro/rules/**/*.yaml` (repo root and project), `.sagaro/dismissed.yaml` and `.sagaro/baseline/*.json` as `AdditionalFiles` with no csproj edits. Verified from a clean consumer and on the Roslyn 4.8 compiler.
+- **`sagaro-rules` .NET tool**: `test`, `discover` (with `--accept` and `--dismiss`), `fix-all` (with `--dry-run`), `baseline` (record, `--update`, `status`), `pr-scan` (mine repeated review suggestions, from a file or GitHub) and `serve`. See [docs/cli.md](docs/cli.md).
+- **`sagaro-rules serve`**: a JSON-RPC 2.0 server over stdio for the IDE extensions (protocol v1, [docs/protocol.md](docs/protocol.md)): live match previews, inference, discovery, rule creation, examples and validation.
+- **VS Code extension**: rule editor with a live "matches N places" preview and inference from a before/after example, discovery panel, commands, CodeLens on rule files, bundled server, and new rules picked up without a reload.
+- **Visual Studio 2026 extension**: the same rule editor and discovery panel in a WebView2 tool window, bundled server started for solutions that use Sagaro Rules, and new rules picked up within seconds. *Add YAML Schema Line to Rule Files* gives VS's YAML editor the rule schema.
+- **PR bot** (GitHub App, not yet registered): `/rule warn|error|info "message"` on a review comment, or a suggestion block with `/rule replace`, opens a PR that adds the rule; fixes suggested again and again in merged PRs become rule PRs. A replay tool runs recorded webhooks against it in-process.
+- **Docs**: a page per diagnostic, a generated docs page per rule (`RuleDocsRenderer`), a static docs site, design, packaging, releasing, performance and PR bot docs.
+- **Samples**: Contoso.Orders and Contoso.Orders.Api; the Bookings dogfood app with ten team rules, 38 pinned diagnostics, a baseline and a dismissed suggestion; a package-only consumer.
+- **Product icon**: the Sagaro kelpie giving eye to a set square, used by the package and both extensions.
+- **CI** (GitHub Actions): format, build, test, pack and consumer verification, `sagaro-rules test` on the samples, and both extensions.
 
-### Prototype (pre-0.1.0)
+### Changed
 
-- Semantic pattern matching for invocations, member access, object creation and identifiers, verified in Visual Studio 2026 and VS Code (C# Dev Kit).
+- Renamed from the working name House Rules: package `Sagaro.Rules`, ids `SR`, rules in `.sagaro/rules/`, CLI `sagaro-rules`.
+- The id pool grew from the prototype's `SR0001`–`SR0999` to `SR0001`–`SR4999`; `SR5000`–`SR8999` are kept for rule packs.
+- `RuleSet` is now `CompiledRuleSet`, to avoid the clash with `Microsoft.CodeAnalysis.RuleSet`.
+- Rule example checks compare `fix(bad)` and `good` by tokens, ignoring whitespace and comments.
+
+### Fixed
+
+- Fix All dropped one of several fixes when each added the same `using` (Roslyn's batch fixer); replaced by a one-pass fixer.
+- A "Fix All" entry appeared for the one-off *create rule* action.
+- Method-shaped rule examples failed `fix(bad) == good` even when the code was identical.
+- Discovery's layer-leak drafts now follow the v1 rule model and skip leaks an existing `forbid` rule covers.
+- The VS extension serves its webview page and assets itself, which fixes a "File not found" tool window, and starts the server when the solution has loaded.
+- The server publish profile and the VS Code extension's `src/server` folder were hidden by ignore patterns and are now committed.
 
 [Unreleased]: https://github.com/KhaiStimpson/sagaro-rules/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/KhaiStimpson/sagaro-rules/releases/tag/v0.1.0
