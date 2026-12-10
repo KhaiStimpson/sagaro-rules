@@ -1,7 +1,7 @@
 {
   "name": "sagaro-rules",
   "version": "0.1.0",
-  "description": "Sagaro Rules for Claude Code: your team's and your own coding rules (Roslyn analyzers from YAML) in every session. Rules at session start, a check before PRs, a guard against silencing rules, and skills that turn review comments and corrections into rules.",
+  "description": "Sagaro Rules for Claude Code: your team's and your own coding rules (Roslyn analyzers from YAML) in every session. A check after each edit and before PRs, a guard against silencing rules, and skills that turn review comments and corrections into rules.",
   "author": { "name": "Khai Stimpson", "url": "https://github.com/KhaiStimpson" },
   "homepage": "https://github.com/KhaiStimpson/sagaro-rules/blob/main/extensions/claude/README.md",
   "repository": "https://github.com/KhaiStimpson/sagaro-rules",
