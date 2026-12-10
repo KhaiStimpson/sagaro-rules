@@ -1,0 +1,41 @@
+{
+  "description": "Sagaro Rules: rules at session start, the pre-PR check, the silencing guard and the optional post-edit check. Each reads ~/.sagaro/config.yaml and does nothing when switched off.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          { "type": "command", "command": "dotnet \"${CLAUDE_PLUGIN_ROOT}/server/sagaro-rules.dll\" hook session-start", "timeout": 30 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          { "type": "command", "command": "dotnet \"${CLAUDE_PLUGIN_ROOT}/server/sagaro-rules.dll\" hook pre-pr", "timeout": 180 }
+        ]
+      },
+      {
+        "matcher": "mcp__.*(create_pull_request|pull_request_create|create_pr)",
+        "hooks": [
+          { "type": "command", "command": "dotnet \"${CLAUDE_PLUGIN_ROOT}/server/sagaro-rules.dll\" hook pre-pr", "timeout": 180, "statusMessage": "Sagaro Rules: checking the PR's changes" }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "dotnet \"${CLAUDE_PLUGIN_ROOT}/server/sagaro-rules.dll\" hook silencing", "timeout": 30 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "dotnet \"${CLAUDE_PLUGIN_ROOT}/server/sagaro-rules.dll\" hook post-edit", "timeout": 30 }
+        ]
+      }
+    ]
+  }
+}

@@ -324,7 +324,7 @@ don't report twice.
 `sagaro-rules export --format claude-md [path] [--output CLAUDE.md]` writes the active rules (every layer) as a compact
 Markdown summary, one line per rule with what it flags and the fix. With `--output` it replaces the block between the
 `<!-- sagaro-rules:begin -->` and `<!-- sagaro-rules:end -->` markers and keeps the rest of the file. Claude's
-SessionStart hook injects the same summary, so the export is optional.
+SessionStart hook can inject the same summary (`claude.rules: sessionStart`), so the export is optional.
 
 ## `config`
 
@@ -361,6 +361,18 @@ dotnet <extension folder>/server/sagaro-rules.dll serve
 with the workspace folder as the working directory. Resolution order: the `sagaro-rules.serverPath` setting, then the
 bundled server, then `sagaro-rules` on PATH (the tool). It needs the .NET 10 runtime (it rolls forward to newer majors) and
 an SDK for MSBuild; the workspace's `global.json` decides which SDK's MSBuild loads.
+
+## `mcp`
+
+`sagaro-rules mcp [--workspace <folder or solution>]` is the Model Context Protocol server the Claude Code plugin runs
+(stdio, newline-delimited JSON-RPC; logs on stderr). It loads the solution in the background, keeps it warm and answers
+the tools in [claude-code.md](claude-code.md#mcp-tools) with the same handlers as `serve`. It also listens on a named pipe
+per repo (current user only) so the hooks can check through the warm workspace. `claude.mcp: off` hides every tool.
+
+## `hook`
+
+`sagaro-rules hook session-start|pre-pr|silencing|post-edit` reads a Claude Code hook's JSON on stdin and prints the
+hook's answer (or nothing). What each does and its setting: [claude-code.md](claude-code.md#hooks-in-detail).
 
 ## `bench` (hidden)
 

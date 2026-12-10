@@ -23,6 +23,8 @@ internal static class CliApp
         root.Subcommands.Add(ExportCommand.Create(env));
         root.Subcommands.Add(ConfigCommand.Create(env));
         root.Subcommands.Add(ServeCommand.Create(env));
+        root.Subcommands.Add(McpCommand.Create(env));
+        root.Subcommands.Add(HookCommand.Create(env));
         root.Subcommands.Add(BenchCommand.Create(env));
         return root;
     }

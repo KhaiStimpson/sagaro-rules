@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # Every PR, including stacked PRs whose base is another feature branch.
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -177,4 +177,51 @@ jobs:
         with:
           name: sagaro-rules-vs
           path: extensions/vs/**/bin/Release/**/*.vsix
+          if-no-files-found: error
+
+  # The Claude Code plugin (extensions/claude): bundles the published CLI like the VSIX does, then validates the
+  # plugin and the repo's marketplace with the Claude Code CLI, and uploads the plugin zip.
+  claude-plugin:
+    name: Claude Code plugin
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET (version from global.json)
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build the plugin (bundles the CLI)
+        run: ./extensions/claude/build.ps1
+
+      - name: The bundled CLI answers a hook and the MCP handshake
+        run: |
+          $out = '{"cwd":"' + (Get-Location).Path.Replace('\','/') + '","source":"startup"}' | dotnet extensions/claude/server/sagaro-rules.dll hook session-start --no-store
+          Write-Host $out
+          $init = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}'
+          $reply = $init | dotnet extensions/claude/server/sagaro-rules.dll mcp --no-store
+          Write-Host $reply
+          if ($reply -notmatch '"serverInfo"') { throw "the MCP server didn't answer initialize" }
+
+      - name: Validate the plugin and the marketplace
+        run: |
+          npx --yes @anthropic-ai/claude-code plugin validate ./extensions/claude
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx --yes @anthropic-ai/claude-code plugin validate .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload the plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: sagaro-rules-claude-plugin
+          path: artifacts/sagaro-rules-claude-plugin.zip
           if-no-files-found: error

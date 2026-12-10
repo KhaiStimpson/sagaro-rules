@@ -13,10 +13,14 @@ internal static class SolutionFixer
 {
     private const int MaxPasses = 5;
 
-    public static async Task<IReadOnlyList<FileFix>> FixAsync(LoadedWorkspace workspace, string? ruleId, CancellationToken cancellationToken)
+    public static Task<IReadOnlyList<FileFix>> FixAsync(LoadedWorkspace workspace, string? ruleId, CancellationToken cancellationToken) =>
+        FixAsync(workspace, workspace.Solution, ruleId, cancellationToken);
+
+    /// <summary>As above, on <paramref name="solution"/> (a newer snapshot of the workspace, e.g. the MCP server's).</summary>
+    public static async Task<IReadOnlyList<FileFix>> FixAsync(LoadedWorkspace workspace, Solution solution, string? ruleId, CancellationToken cancellationToken)
     {
         List<FileFix> fixes = [];
-        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(workspace.Projects, workspace.Rules.For, cancellationToken).ConfigureAwait(false))
+        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(workspace.ProjectsIn(solution), workspace.Rules.For, cancellationToken).ConfigureAwait(false))
         {
             List<RuleFinding> fixable = [.. scanned.Findings.Where(f => IsWanted(f, ruleId))];
             if (fixable.Count == 0)
