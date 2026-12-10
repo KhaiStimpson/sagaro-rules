@@ -11,10 +11,10 @@
 
     Each file gets SagaroKind, SagaroLayer and SagaroBaseDirectory metadata (read by the analyzer through
     CompilerVisibleItemMetadata). The repo key comes from ~/.sagaro/msbuild/links/<repo root as a file name>.props,
-    which sagaro-rules writes for each clone that has store entries: MSBuild can't run git.
+    which sagaro-rules writes for each clone that has store entries (MSBuild can't run git); it is read as text.
 
-    Cost at evaluation: one unrolled walk to the folder holding .git (at most 16 Exists checks) and one Exists for the
-    link. Off: SagaroRulesUseStore=false, or the SAGARO_NO_STORE environment variable. CI has no store, so nothing.
+    Cost at evaluation: one unrolled walk to the folder holding .git (at most 16 Exists checks), one Exists for the
+    link and, in a linked clone, reading that small file. Off: SagaroRulesUseStore=false, or the SAGARO_NO_STORE environment variable. CI has no store, so nothing.
   -->
   <PropertyGroup>
     <_SagaroStoreTargetsImported>true</_SagaroStoreTargetsImported>
@@ -70,8 +70,14 @@
     <_SagaroStoreLink>$(SagaroStoreHome)/msbuild/links/$(SagaroStoreRepoRoot.Replace(':', '').Replace('\', '-').Replace('/', '-')).props</_SagaroStoreLink>
   </PropertyGroup>
 
-  <!-- Sets SagaroStoreRepoKey for a clone the store has entries for. -->
-  <Import Project="$(_SagaroStoreLink)" Condition="'$(_SagaroStoreLink)' != '' and Exists('$(_SagaroStoreLink)')" />
+  <!--
+    SagaroStoreRepoKey for a clone the store has entries for. The link is read as text, not imported, so a damaged one
+    (an older sagaro-rules wrote the clone's path into its comment, and two hyphens in a row there are invalid XML) can't break the build.
+  -->
+  <PropertyGroup Condition="'$(_SagaroStoreLink)' != '' and Exists('$(_SagaroStoreLink)')">
+    <_SagaroStoreLinkKey>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(_SagaroStoreLink)')), '&lt;SagaroStoreRepoKey&gt;\s*([\w.~/-]+)\s*&lt;/SagaroStoreRepoKey&gt;').Groups[1].Value)</_SagaroStoreLinkKey>
+    <SagaroStoreRepoKey Condition="'$(_SagaroStoreLinkKey)' != ''">$(_SagaroStoreLinkKey)</SagaroStoreRepoKey>
+  </PropertyGroup>
 
   <PropertyGroup Condition="'$(_SagaroStoreOn)' == 'true' and '$(SagaroStoreRepoKey)' != ''">
     <_SagaroStoreRepoDir>$(SagaroStoreHome)/repos/$(SagaroStoreRepoKey)/</_SagaroStoreRepoDir>

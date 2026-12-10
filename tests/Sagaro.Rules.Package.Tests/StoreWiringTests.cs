@@ -55,6 +55,35 @@ public sealed class StoreWiringTests
         evaluation.AdditionalFiles.ShouldBe(["home/global/rules/SR4001-global.yaml"]);
     }
 
+    [Fact]
+    public async Task Given_a_clone_whose_folder_has_two_hyphens_linked_by_sagaro_rules_When_evaluating_Then_its_store_rules_are_added()
+    {
+        using WiringRepo repo = new WiringRepo(repoFolder: "shop--feat-x")
+            .WithStore()
+            .WithStoreFile($"repos/{Key}/rules/SR4002-repo.yaml")
+            .WithProject("shop--feat-x/App.csproj");
+        await repo.LinkedBySagaroAsync("https://github.com/contoso/shop.git");
+
+        WiringEvaluation evaluation = await repo.EvaluateAsync("shop--feat-x/App.csproj");
+
+        System.Xml.Linq.XDocument.Load(repo.FullPath(repo.LinkFile)).Root!.Name.LocalName.ShouldBe("Project");
+        evaluation.Layers.ShouldBe(new Dictionary<string, string> { [$"home/repos/{Key}/rules/SR4002-repo.yaml"] = "userRepo" });
+    }
+
+    [Fact]
+    public async Task Given_a_link_file_that_isnt_valid_xml_When_evaluating_Then_the_project_still_evaluates_with_the_key_it_names()
+    {
+        using WiringRepo repo = new WiringRepo(repoFolder: "shop--feat-x")
+            .WithStore()
+            .WithStoreFile($"repos/{Key}/rules/SR4002-repo.yaml")
+            .LinkedAs(Key, comment: @"<!-- Written by an older sagaro-rules: C:\src\shop--feat-x is github.com/contoso/shop -->")
+            .WithProject("shop--feat-x/App.csproj");
+
+        WiringEvaluation evaluation = await repo.EvaluateAsync("shop--feat-x/App.csproj");
+
+        evaluation.Layers.ShouldBe(new Dictionary<string, string> { [$"home/repos/{Key}/rules/SR4002-repo.yaml"] = "userRepo" });
+    }
+
     [Theory]
     [InlineData("property")]
     [InlineData("environment")]

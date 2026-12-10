@@ -1,4 +1,5 @@
 using System.Text;
+using Sagaro.Rules.Cli.LocalBuild;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Rules;
 using Sagaro.Rules.Core.Store;
@@ -140,12 +141,16 @@ internal sealed class UserStore
         }
     }
 
-    /// <summary>The link file's text: which key this clone has (MSBuild can't run git, so this is how a build finds it).</summary>
+    /// <summary>
+    /// The link file's text: which key this clone has (MSBuild can't run git, so this is how a build finds it). Every
+    /// build of the clone reads it, so no path or key goes into its comment (a <c>--</c> there is invalid XML) and every
+    /// value is escaped. The build reads the key with a pattern (Sagaro.Rules.Store.targets), so keep it on one line.
+    /// </summary>
     public static string LinkProps(RepoIdentity repo) => new StringBuilder()
         .Append("<Project>\n")
-        .Append("  <!-- Written by sagaro-rules (docs/store.md): ").Append(System.Security.SecurityElement.Escape(repo.Root)).Append(" is ").Append(repo.Key).Append(" in the user store. -->\n")
+        .Append("  <!-- Written by sagaro-rules (docs/store.md): this clone's key in the user store. -->\n")
         .Append("  <PropertyGroup>\n")
-        .Append("    <SagaroStoreRepoKey>").Append(System.Security.SecurityElement.Escape(repo.Key)).Append("</SagaroStoreRepoKey>\n")
+        .Append("    <SagaroStoreRepoKey>").Append(MsBuildText.Escape(repo.Key)).Append("</SagaroStoreRepoKey>\n")
         .Append("  </PropertyGroup>\n")
         .Append("</Project>\n")
         .ToString();

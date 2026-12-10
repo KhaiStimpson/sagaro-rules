@@ -29,9 +29,11 @@ internal sealed class WiringRepo : IDisposable
 
     /// <param name="repoFolder">The folder that holds .git (and the Directory.Build files).</param>
     /// <param name="withPackage">false: a repo that doesn't use the package (for install-local scenarios).</param>
-    public WiringRepo(string repoFolder = "repo", bool withPackage = true)
+    /// <param name="storeFolder">The user store's folder in the scenario (a name with characters MSBuild treats specially, for escaping tests).</param>
+    public WiringRepo(string repoFolder = "repo", bool withPackage = true, string storeFolder = "home")
     {
         RepoFolder = repoFolder;
+        StoreFolder = storeFolder;
         _directory.CreateDirectory(Path.Combine(repoFolder, ".git"));
         if (withPackage)
         {
@@ -48,8 +50,10 @@ internal sealed class WiringRepo : IDisposable
         }
     }
 
-    /// <summary>The scenario's own user store (<c>SAGARO_HOME</c>), at <c>home/</c>.</summary>
-    public string StoreHome => Path.Combine(_directory.Path, "home");
+    /// <summary>The scenario's own user store (<c>SAGARO_HOME</c>), at <c>home/</c> unless the scenario names another folder.</summary>
+    public string StoreHome => Path.Combine(_directory.Path, StoreFolder);
+
+    public string StoreFolder { get; }
 
     /// <summary>Creates the store folder (an empty store still counts as one).</summary>
     public WiringRepo WithStore()
@@ -61,14 +65,39 @@ internal sealed class WiringRepo : IDisposable
 
     /// <summary>A file in the store, e.g. <c>global/rules/SR4001-x.yaml</c>.</summary>
     public WiringRepo WithStoreFile(string relativePath, string content = "id: SR4001\nmatch: \"System.DateTime.Now\"\n") =>
-        WithFile(Path.Combine("home", relativePath), content);
+        WithFile(Path.Combine(StoreFolder, relativePath), content);
 
     /// <summary>The link sagaro-rules writes for a clone with store entries: the repo root as a file name, holding its key.</summary>
-    public WiringRepo LinkedAs(string key)
+    public WiringRepo LinkedAs(string key, string comment = "")
     {
-        string root = Path.GetFullPath(Path.Combine(_directory.Path, RepoFolder)).TrimEnd('\\', '/');
-        string name = root.Replace(":", "", StringComparison.Ordinal).Replace('\\', '-').Replace('/', '-');
-        return WithFile(Path.Combine("home", "msbuild", "links", name + ".props"), $"<Project><PropertyGroup><SagaroStoreRepoKey>{key}</SagaroStoreRepoKey></PropertyGroup></Project>");
+        return WithFile(LinkFile, $"<Project>{comment}<PropertyGroup><SagaroStoreRepoKey>{key}</SagaroStoreRepoKey></PropertyGroup></Project>");
+    }
+
+    /// <summary>The link file for this scenario's clone, relative to the scenario folder.</summary>
+    public string LinkFile
+    {
+        get
+        {
+            string root = Path.GetFullPath(Path.Combine(_directory.Path, RepoFolder)).TrimEnd('\\', '/');
+            string name = root.Replace(":", "", StringComparison.Ordinal).Replace('\\', '-').Replace('/', '-');
+            return Path.Combine(StoreFolder, "msbuild", "links", name + ".props");
+        }
+    }
+
+    /// <summary>
+    /// Makes the clone a real git repo with <paramref name="originUrl"/> as its origin and runs the real
+    /// <c>sagaro-rules list</c> in it, so sagaro-rules itself writes the clone's link (the store needs entries for the key).
+    /// </summary>
+    public async Task<WiringRepo> LinkedBySagaroAsync(string originUrl)
+    {
+        string root = FullPath(RepoFolder);
+        Directory.Delete(Path.Combine(root, ".git"), recursive: true);
+        await GitAsync(root, "init", "--quiet");
+        await GitAsync(root, "remote", "add", "origin", originUrl);
+        ProcessResult listed = await DotNet.RunAsync(root, new Dictionary<string, string?> { ["SAGARO_HOME"] = StoreHome }, RepoPaths.Cli, "list");
+        listed.ExitCode.ShouldBe(0, listed.Output);
+        File.Exists(FullPath(LinkFile)).ShouldBeTrue(listed.Output);
+        return this;
     }
 
     /// <summary>An environment variable for the evaluation.</summary>
@@ -166,6 +195,20 @@ internal sealed class WiringRepo : IDisposable
     }
 
     public void Dispose() => _directory.Dispose();
+
+    private static async Task GitAsync(string directory, params string[] arguments)
+    {
+        System.Diagnostics.ProcessStartInfo start = new("git") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (string argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using System.Diagnostics.Process git = System.Diagnostics.Process.Start(start)!;
+        string output = await git.StandardOutput.ReadToEndAsync() + await git.StandardError.ReadToEndAsync();
+        await git.WaitForExitAsync();
+        git.ExitCode.ShouldBe(0, $"git {string.Join(' ', arguments)}: {output}");
+    }
 
     private static IEnumerable<(string Identity, string Value)> Metadata(JsonElement root, string type, string name) =>
         root.GetProperty("Items").TryGetProperty(type, out JsonElement items)
