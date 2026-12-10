@@ -85,6 +85,26 @@ export class PanelManager implements vscode.Disposable {
     return this.panels.size;
   }
 
+  /**
+   * Sends one request through the same bridge a panel uses, without a page: for the integration
+   * tests, so `createRule` takes the real path (router → ruleCreated → csproj touch).
+   */
+  bridgeRequest(method: string, params: unknown): Promise<unknown> {
+    return new Promise((resolve, reject) => {
+      const router = new WebviewRouter(
+        (message) => {
+          if (message.type !== "response") return;
+          router.dispose();
+          if ("error" in message) reject(Object.assign(new Error(message.error.message), message.error));
+          else resolve(message.result);
+        },
+        this.server,
+        { ...this.host, getInitialState: () => this.host.initialState({ view: "discovery" }) },
+      );
+      router.receive({ type: "request", id: 1, method, params });
+    });
+  }
+
   dispose(): void {
     for (const { panel } of [...this.panels.values()]) panel.dispose();
     this.panels.clear();

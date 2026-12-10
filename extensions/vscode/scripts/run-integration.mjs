@@ -2,7 +2,7 @@
 // Kit, whose test discovery triggers firewall prompts), an isolated user-data dir under
 // .vscode-test/, and samples/ as the workspace. Needs the published server
 // (artifacts/server, copied to server/ by scripts/assets.mjs) and opens a GUI window.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runTests } from "@vscode/test-electron";
@@ -47,6 +47,19 @@ writeFileSync(
   ),
 );
 
+// The suite writes rule files named *sagaro-integration-test* into samples/; never leave them behind.
+function removeTestRules() {
+  for (const dir of [
+    join(samples, ".sagaro", "rules"),
+    join(samples, "Contoso.Orders", ".sagaro", "rules"),
+  ]) {
+    for (const name of readdirSync(dir)) {
+      if (name.includes("sagaro-integration-test")) rmSync(join(dir, name), { force: true });
+    }
+  }
+}
+removeTestRules();
+
 try {
   await runTests({
     version: process.env.VSCODE_TEST_VERSION ?? "stable",
@@ -64,5 +77,7 @@ try {
   });
 } catch (error) {
   console.error("Integration tests failed:", error);
-  process.exit(1);
+  process.exitCode = 1;
+} finally {
+  removeTestRules();
 }

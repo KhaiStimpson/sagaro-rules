@@ -8,6 +8,8 @@ export type SagaroRulesApi = {
   /** Starts the server if needed; true once it answered `initialize`. */
   start(): Promise<boolean>;
   request(method: string, params: unknown): Promise<unknown>;
+  /** The same request sent through the webview bridge, with the host's side effects (e.g. reloading projects after createRule). */
+  bridgeRequest(method: string, params: unknown): Promise<unknown>;
   status(): string;
 };
 
@@ -18,6 +20,7 @@ export function activate(context: vscode.ExtensionContext): SagaroRulesApi {
   return {
     start: () => created.manager.start(),
     request: (method, params) => created.manager.request(method, params),
+    bridgeRequest: (method, params) => created.bridgeRequest(method, params),
     status: () => created.manager.snapshot().status,
   };
 }

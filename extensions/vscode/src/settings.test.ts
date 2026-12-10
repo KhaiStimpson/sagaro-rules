@@ -44,7 +44,7 @@ describe("settings", () => {
       200,
     );
     expect(parseSettings((key) => (key === "preview.maxResults" ? 99999 : undefined)).previewMaxResults).toBe(
-      5000,
+      500,
     );
   });
 

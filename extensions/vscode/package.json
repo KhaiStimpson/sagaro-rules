@@ -150,7 +150,7 @@
           "type": "integer",
           "default": 200,
           "minimum": 1,
-          "maximum": 5000,
+          "maximum": 500,
           "description": "Most matches the live preview lists (the total is always counted)."
         },
         "sagaroRules.reloadProjectsAfterCreate": {

@@ -30,7 +30,7 @@ export function parseSettings(get: (key: string) => unknown): Settings {
     trace: TRACE_LEVELS.find((t) => t === trace) ?? DEFAULT_SETTINGS.trace,
     previewMaxResults:
       typeof maxResults === "number" && Number.isInteger(maxResults) && maxResults >= 1
-        ? Math.min(maxResults, 5000)
+        ? Math.min(maxResults, 500)
         : DEFAULT_SETTINGS.previewMaxResults,
     reloadProjectsAfterCreate:
       typeof reload === "boolean" ? reload : DEFAULT_SETTINGS.reloadProjectsAfterCreate,

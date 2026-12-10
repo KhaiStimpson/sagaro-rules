@@ -9,6 +9,7 @@ import type {
   ListRulesResult,
   PreviewMatchesResult,
   ProjectInfo,
+  ReadRuleResult,
   RuleDraft,
   RuleEditorView,
   ViewState,
@@ -188,6 +189,11 @@ export class SagaroController implements vscode.Disposable {
     void vscode.workspace.findFiles(RULE_FILE_GLOB, EXCLUDE_GLOB, 1).then((found) => {
       if (found.length > 0) void this.manager.start();
     });
+  }
+
+  /** A request through the webview bridge, as a panel would send it (integration tests). */
+  bridgeRequest(method: string, params: unknown): Promise<unknown> {
+    return this.panels.bridgeRequest(method, params);
   }
 
   async dispose(): Promise<void> {
@@ -587,26 +593,44 @@ export class SagaroController implements vscode.Disposable {
     return item?.path;
   }
 
-  private async readRule(path: string): Promise<RuleDraft | undefined> {
-    const document = await vscode.workspace.openTextDocument(vscode.Uri.file(path));
+  /**
+   * A rule file as a draft plus where it lives. The server's `readRule` is the judge when the
+   * file is saved; an unsaved buffer (which the server can't see) is read here.
+   */
+  private async readRule(path: string): Promise<ReadRuleResult | undefined> {
+    const uri = vscode.Uri.file(path);
+    const open = vscode.workspace.textDocuments.find((d) => d.uri.fsPath === uri.fsPath);
+    if (!open?.isDirty && (await this.ensureStarted()) && this.manager.supports("readRule")) {
+      try {
+        return (await this.manager.request("readRule", { path })) as ReadRuleResult;
+      } catch (error) {
+        void vscode.window.showErrorMessage(
+          `${vscode.workspace.asRelativePath(path)}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        return undefined;
+      }
+    }
+    const document = open ?? (await vscode.workspace.openTextDocument(uri));
     const parsed = parseRuleFile(document.getText());
-    if (parsed.ok) return parsed.draft;
-    void vscode.window.showErrorMessage(`${vscode.workspace.asRelativePath(path)}: ${parsed.message}`);
-    return undefined;
+    if (!parsed.ok) {
+      void vscode.window.showErrorMessage(`${vscode.workspace.asRelativePath(path)}: ${parsed.message}`);
+      return undefined;
+    }
+    const location = ruleLocation(path, await this.projects(), this.platform);
+    return { draft: parsed.draft, layer: location.layer, projectPath: location.projectPath, errors: [] };
   }
 
   private async editRule(uri: vscode.Uri | undefined): Promise<void> {
     const path = await this.ruleFileFromUser(uri);
     if (!path) return;
-    const draft = await this.readRule(path);
-    if (!draft) return;
-    const location = ruleLocation(path, await this.projects(), this.platform);
+    const rule = await this.readRule(path);
+    if (!rule) return;
     await this.openEditor({
       view: "ruleEditor",
       mode: "edit",
-      draft,
-      layer: location.layer,
-      projectPath: location.projectPath,
+      draft: rule.draft,
+      layer: rule.layer,
+      projectPath: rule.projectPath,
       rulePath: path,
     });
   }
@@ -614,7 +638,7 @@ export class SagaroController implements vscode.Disposable {
   private async previewRule(uri: vscode.Uri | undefined): Promise<void> {
     const path = await this.ruleFileFromUser(uri);
     if (!path) return;
-    const draft = await this.readRule(path);
+    const draft = (await this.readRule(path))?.draft;
     if (!draft || !(await this.ensureStarted())) return;
     const maxResults = readSettings().previewMaxResults;
     let result: PreviewMatchesResult;
