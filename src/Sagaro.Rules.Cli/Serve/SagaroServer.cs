@@ -653,21 +653,8 @@ internal sealed class SagaroServer : IDisposable
         _host.SetLoaded(workspace);
         IReadOnlyList<Project> projects = workspace.Projects;
         _log.Info($"loaded {projects.Count} projects in {watch.ElapsedMilliseconds} ms");
-        Notify("sagaro/workspaceLoaded", new WorkspaceLoadedParams
-        {
-            Workspace = workspace.TargetPath,
-            ProjectCount = projects.Count,
-            DocumentCount = projects.Sum(p => p.DocumentIds.Count),
-            LoadMs = watch.ElapsedMilliseconds,
-            Diagnostics = [.. workspace.Diagnostics.Select(d => new WorkspaceDiagnosticDto
-            {
-                Kind = d.StartsWith("error: ", StringComparison.Ordinal) ? "failure" : "warning",
-                Message = d[(d.IndexOf(':', StringComparison.Ordinal) + 2)..],
-            })],
-            ProjectsNotLoaded = workspace.ProjectsNotLoaded.Count == 0 ? null : [.. workspace.ProjectsNotLoaded],
-            Store = SeesStore && workspace.Rules is { Store: { } store, Repo: { } repo } ? new StoreInfoDto { Home = store.Home, RepoKey = repo.Key, RepoRoot = repo.Root } : null,
-        });
 
+        // Watch before saying the workspace loaded, so a change the client makes right after that isn't missed.
         if (parameters.WatchFiles)
         {
             _watcher = new ServeFileWatcher(workspace.Root, OnFilesChanged, () => _ = ReloadAsync("refresh"));
@@ -682,6 +669,21 @@ internal sealed class SagaroServer : IDisposable
                 () => { },
                 IsStoreRuleFile);
         }
+
+        Notify("sagaro/workspaceLoaded", new WorkspaceLoadedParams
+        {
+            Workspace = workspace.TargetPath,
+            ProjectCount = projects.Count,
+            DocumentCount = projects.Sum(p => p.DocumentIds.Count),
+            LoadMs = watch.ElapsedMilliseconds,
+            Diagnostics = [.. workspace.Diagnostics.Select(d => new WorkspaceDiagnosticDto
+            {
+                Kind = d.StartsWith("error: ", StringComparison.Ordinal) ? "failure" : "warning",
+                Message = d[(d.IndexOf(':', StringComparison.Ordinal) + 2)..],
+            })],
+            ProjectsNotLoaded = workspace.ProjectsNotLoaded.Count == 0 ? null : [.. workspace.ProjectsNotLoaded],
+            Store = SeesStore && workspace.Rules is { Store: { } store, Repo: { } repo } ? new StoreInfoDto { Home = store.Home, RepoKey = repo.Key, RepoRoot = repo.Root } : null,
+        });
 
         if (parameters.WarmUp != false)
         {
