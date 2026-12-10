@@ -1,7 +1,7 @@
 # Sagaro Rules in Claude Code
 
-**The Claude Code plugin brings your team's rules, and your own, into every session.** Claude sees the active rules
-when a session starts, checks a PR's changes before opening it, asks you before silencing a rule, and can turn review
+**The Claude Code plugin brings your team's rules, and your own, into every session.** The engine checks Claude's
+edits as it makes them and a PR's changes before it is opened, instead of putting the rules in the prompt. It asks you before silencing a rule, and can turn review
 comments and your corrections into rules. Everything runs locally through the bundled `sagaro-rules` CLI (no LLM in the
 rules engine), and every feature can be switched off ([settings](store.md#settings)).
 
@@ -13,10 +13,10 @@ The plugin is in [`extensions/claude`](../extensions/claude); this repo is also 
 | Part | What it does | Setting (default) |
 |---|---|---|
 | MCP server `sagaro-rules` | `dotnet server/sagaro-rules.dll mcp`: the tools below, over the same handlers the IDE server uses, with the solution kept loaded | `claude.mcp` (`on`) |
-| SessionStart hook | Adds a compact summary of the active rules (every layer; the same text as `export --format claude-md`) to the session | `claude.rules` (`sessionStart`; `mcpOnly` leaves Claude to call `list_rules`) |
+| SessionStart hook | Optionally adds a compact summary of the active rules (every layer; the same text as `export --format claude-md`) to the session | `claude.rules` (`mcpOnly`: no summary, Claude calls `list_rules`/`explain_rule` when it needs a rule; `sessionStart`; `off`) |
 | Pre-PR hook | Before `gh pr create` (in Claude's Bash or PowerShell tool) or an MCP PR-creation tool: checks the changes since the base branch and reports them, or blocks | `claude.prePr` (`report`; `blockErrors`, `blockNew`, `off`) |
 | Silencing hook | Before an Edit/Write that adds `#pragma warning disable SR…`, `[SuppressMessage]` for an SR id, SR ids in `NoWarn`, `dotnet_diagnostic.SR….severity = none/silent`, or grows a baseline: asks you (a permission prompt) | `claude.silencing` (`ask`; `off`) |
-| Post-edit hook | After an edit to a `.cs` file: checks it through the running MCP server and tells Claude what it found | `claude.postEdit` (`off`) |
+| Post-edit hook | After an edit to a `.cs` file: checks it through the running MCP server and tells Claude what it found | `claude.postEdit` (`on`) |
 | `/sagaro-from-reviews` | PR review comments (via `gh`, or pasted) → grouped → rules, checked by the engine, into your store | `claude.fromReviews` (`on`) |
 | `/sagaro-rule` | A correction you give in the session → a rule; only when you invoke it | `claude.ruleFromCorrection` (`on`) |
 
@@ -89,7 +89,8 @@ and print nothing when they have nothing to add or are switched off. A hook's ow
   and try again) and `report` says the PR went unchecked.
 - **silencing** compares the file before and after the edit (Edit, MultiEdit and Write), so moving an existing
   `#pragma` doesn't trigger it, and adding one does. Bash commands that edit files aren't inspected.
-- **post-edit** only uses the warm MCP server: with no server it stays quiet rather than load the solution on every edit.
+- **post-edit** only uses the warm MCP server: with no server, or while the server is still loading the solution, it stays
+  quiet rather than hold up the edit.
   The server reads the edited file from disk before checking it, so the check sees the edit even before its file watcher
   has caught up.
 
@@ -98,3 +99,11 @@ and print nothing when they have nothing to add or are switched off. A hook's ow
 `sagaro-rules mcp` is a plain MCP stdio server, so other MCP clients can use it. `sagaro-rules hook <name>` takes Claude
 Code's hook JSON, and `sagaro-rules export --format claude-md --output CLAUDE.md` writes the summary into a file for
 tools without hooks.
+
+## Why the rules aren't in the prompt by default
+
+The analyzer applies every rule exactly; a model reading a list of rules only approximates it, and the list costs
+context in every session whether or not the task touches those rules. So by default (`claude.rules: mcpOnly`) the
+rules stay out of the prompt and findings reach Claude mechanically: from the post-edit check after each `.cs` edit,
+from any build Claude runs, and from the pre-PR check. Claude looks a rule up (`list_rules`, `explain_rule`) when a
+finding needs explaining. Set `claude.rules: sessionStart` if you'd rather Claude knows the rules up front.

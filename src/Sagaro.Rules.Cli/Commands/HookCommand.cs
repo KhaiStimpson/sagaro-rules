@@ -383,7 +383,7 @@ internal static partial class HookCommand
         }
 
         string path = Path.GetFullPath(file, directory);
-        JsonObject? warm = await HookPipe.CheckAsync(repo.Root, new JsonObject { ["files"] = new JsonArray(path) }, TimeSpan.FromSeconds(25), cancellationToken).ConfigureAwait(false);
+        JsonObject? warm = await HookPipe.CheckAsync(repo.Root, new JsonObject { ["files"] = new JsonArray(path), ["ifReady"] = true }, TimeSpan.FromSeconds(15), cancellationToken).ConfigureAwait(false);
         if (warm?["ok"]?.GetValue<bool>() != true || warm["report"].Deserialize<HookReport>(CliJson.Options) is not { } report || report.Findings.Count == 0)
         {
             return null; // no warm server (or nothing found): stay quiet and cheap

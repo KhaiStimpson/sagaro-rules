@@ -89,6 +89,9 @@ internal sealed class SagaroServer : IDisposable
     /// <summary>The loaded workspace (waits for the load; throws the load error as a <see cref="LocalRpcException"/>).</summary>
     internal Task<LoadedWorkspace> WorkspaceAsync(CancellationToken cancellationToken) => ReadyAsync(cancellationToken);
 
+    /// <summary>True once the workspace has loaded (a check would answer without waiting for the load).</summary>
+    internal bool IsLoaded => _initialize is not null && _host.Loaded.IsCompletedSuccessfully;
+
     /// <summary>The current snapshot (files changed since the load included).</summary>
     internal Solution CurrentSolution => _host.Current.Solution;
 

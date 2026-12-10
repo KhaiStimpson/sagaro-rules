@@ -105,6 +105,12 @@ internal static class HookPipe
                 try
                 {
                     JsonObject request = JsonNode.Parse(line ?? "{}") as JsonObject ?? [];
+                    if (request["ifReady"]?.GetValue<bool>() == true && !tools.Server.IsLoaded)
+                    {
+                        // A post-edit check shouldn't hold up an edit while the solution is still loading.
+                        throw new InvalidOperationException("The workspace is still loading.");
+                    }
+
                     string[]? files = request["files"] is JsonArray f ? [.. f.Select(x => x!.GetValue<string>())] : null;
                     CheckReport report = await tools.RunCheckAsync(files, request["changedSince"]?.GetValue<string>(), wholeFiles: false, cancellationToken).ConfigureAwait(false);
                     response = new JsonObject { ["ok"] = true, ["report"] = JsonSerializer.SerializeToNode(HookReport.From(report), CliJson.Options) };

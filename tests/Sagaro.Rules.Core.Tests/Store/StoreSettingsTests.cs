@@ -11,9 +11,9 @@ public sealed class StoreSettingsTests
         StoreSettings settings = StoreSettings.Parse(null);
 
         settings.StoreEnabled.ShouldBeTrue();
-        settings.ClaudeRules.ShouldBe("sessionStart");
+        settings.ClaudeRules.ShouldBe("mcpOnly");
         settings.PrePr.ShouldBe("report");
-        settings.PostEdit.ShouldBeFalse();
+        settings.PostEdit.ShouldBeTrue();
         settings.SilencingAsk.ShouldBeTrue();
         settings.Mcp.ShouldBeTrue();
         settings.FromReviews.ShouldBeTrue();
@@ -44,6 +44,7 @@ public sealed class StoreSettingsTests
         settings.StoreEnabled.ShouldBeFalse();
         settings.ClaudeRules.ShouldBe("off");
         settings.PrePr.ShouldBe("off");
+        settings.PostEdit.ShouldBeFalse();
         settings.SilencingAsk.ShouldBeFalse();
         settings.Mcp.ShouldBeFalse();
         settings.FromReviews.ShouldBeFalse();

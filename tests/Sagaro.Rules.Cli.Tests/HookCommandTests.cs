@@ -186,9 +186,27 @@ public sealed class HookCommandTests
 public sealed class HookRepoTests(SharedStoreShop shop) : IClassFixture<SharedStoreShop>
 {
     [Fact]
-    public async Task Given_rules_at_every_layer_When_a_session_starts_Then_their_summary_is_added_as_context()
+    public async Task Given_rules_at_every_layer_and_rules_set_to_session_start_When_a_session_starts_Then_their_summary_is_added_as_context()
     {
-        JsonObject? answer = await HookCommand.RunAsync(HookCommandTests.Env(shop.Repo.Root, shop.Store.Home), "session-start", new JsonObject { ["cwd"] = shop.Repo.Root, ["source"] = "startup" }, TestContext.Current.CancellationToken);
+        string config = Path.Combine(shop.Store.Home, "config.yaml");
+        string? before = File.Exists(config) ? File.ReadAllText(config) : null;
+        File.WriteAllText(config, "claude:\n  rules: sessionStart\n");
+        JsonObject? answer;
+        try
+        {
+            answer = await HookCommand.RunAsync(HookCommandTests.Env(shop.Repo.Root, shop.Store.Home), "session-start", new JsonObject { ["cwd"] = shop.Repo.Root, ["source"] = "startup" }, TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            if (before is null)
+            {
+                File.Delete(config);
+            }
+            else
+            {
+                File.WriteAllText(config, before);
+            }
+        }
 
         JsonNode specific = answer!["hookSpecificOutput"]!;
         specific["hookEventName"]!.GetValue<string>().ShouldBe("SessionStart");
@@ -200,10 +218,10 @@ public sealed class HookRepoTests(SharedStoreShop shop) : IClassFixture<SharedSt
     }
 
     [Fact]
-    public async Task Given_rules_set_to_mcp_only_When_a_session_starts_Then_nothing_is_added()
+    public async Task Given_the_default_settings_When_a_session_starts_Then_no_rules_are_put_in_the_prompt()
     {
         using StoreHome store = new();
-        store.Write("config.yaml", "claude:\n  rules: mcpOnly\n");
+        store.Write("global/rules/SR4001-x.yaml", "id: SR4001\ntitle: Store rule SR4001.\nmatch: System.DateTime.Now\nmessage: m\n");
 
         (await HookCommand.RunAsync(HookCommandTests.Env(shop.Repo.Root, store.Home), "session-start", new JsonObject { ["cwd"] = shop.Repo.Root }, TestContext.Current.CancellationToken)).ShouldBeNull();
     }
