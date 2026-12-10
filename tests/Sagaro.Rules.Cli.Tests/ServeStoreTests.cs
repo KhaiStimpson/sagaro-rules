@@ -70,13 +70,20 @@ public sealed class ServeStoreTests(SharedStoreShop shop) : IClassFixture<Shared
         await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop", restore: false);
         await repo.InitGitAsync();
         using StoreHome store = new();
+        Directory.CreateDirectory(Path.Combine(store.Home, "global", "rules"));
         await using ServeClient serve = ServeClient.StartWithStore(store.Home);
         await InitializeAsync(serve, repo.Root, protocolVersion: 2);
         serve.Next("sagaro/workspaceLoaded");
 
         string file = store.Rule("global/rules", "SR4001", "System.Console.WriteLine($x$)");
 
-        serve.Next("sagaro/rulesChanged")["paths"]!.Values<string>().ShouldContain(file);
+        List<string> paths = [];
+        while (!paths.Contains(file, StringComparer.OrdinalIgnoreCase))
+        {
+            paths.AddRange(serve.Next("sagaro/rulesChanged")["paths"]!.Values<string>().OfType<string>());
+        }
+
+        paths.ShouldContain(file);
     }
 
     [Theory]

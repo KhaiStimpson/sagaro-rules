@@ -541,12 +541,13 @@ internal sealed class SagaroServer : IDisposable
         return new ValidateRuleResult { Valid = draft.Errors.Count == 0, Errors = [.. draft.Errors], Warnings = [.. draft.Warnings], Content = draft.File.Text };
     }
 
-    /// <summary>A rule, baseline, dismissal or settings file in the store (not its msbuild/ folder).</summary>
+    /// <summary>A rule, baseline, dismissal or settings file in the store, or a new folder there (not its msbuild/ folder).</summary>
     internal static bool IsStoreRuleFile(string path)
     {
         string p = path.Replace('\\', '/');
+        // A new folder counts too: on Linux a file written into a just-created folder can arrive before the folder is watched.
         return !p.Contains("/msbuild/", StringComparison.OrdinalIgnoreCase)
-            && (RuleLoader.IsYaml(p) || p.EndsWith(".json", StringComparison.OrdinalIgnoreCase));
+            && (RuleLoader.IsYaml(p) || p.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Directory.Exists(path));
     }
 
     /// <summary>True when the user store is on and the client speaks protocol 2 (a v1 client never sees store layers).</summary>
