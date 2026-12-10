@@ -19,6 +19,10 @@ The tools are the plugin's MCP server: `settings`, `list_rules`, `infer_rule`, `
 Call `settings`. If `claude.ruleFromCorrection` is `off`, say "/sagaro-rule is switched off
 (claude.ruleFromCorrection: off). Turn it on with: sagaro-rules config set claude.ruleFromCorrection on" and stop.
 
+If `settings` isn't there or refuses the call, the plugin's MCP server is off or not running. Say "The Sagaro Rules MCP
+server isn't available (claude.mcp may be off). Turn it on with: sagaro-rules config set claude.mcp on, then restart
+Claude Code" and stop. Don't fall back to writing rules by hand.
+
 ## 2. Find the correction
 
 The correction is `$ARGUMENTS` when given; otherwise the most recent correction the user made in this conversation
