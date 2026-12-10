@@ -10,6 +10,8 @@
   -->
   <PropertyGroup Condition="'$(BookingsVerify)' == 'true'">
     <ErrorLog>$(MSBuildProjectDirectory)/obj/sagaro.sarif,version=2.1</ErrorLog>
+    <!-- A compiler server started from another checkout can serve a stale Sagaro.Rules.Core.dll. -->
+    <UseSharedCompilation>false</UseSharedCompilation>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(BookingsVerify)' == 'true'">

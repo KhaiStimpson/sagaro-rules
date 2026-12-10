@@ -53,7 +53,7 @@ Also here:
 dotnet build samples/Bookings/Bookings.slnx -p:BookingsVerify=true
 ```
 
-`BookingsVerify` (see `Directory.Build.props`) turns SR0011 and SR0021 down to warnings through `verify.globalconfig`, so every project compiles, and writes each project's diagnostics, info level included, to `obj/sagaro.sarif`. `tests/Sagaro.Rules.Samples.Tests` runs exactly this and compares the SARIF with the table below (SARIF level `note` = info or suggestion).
+`BookingsVerify` (see `Directory.Build.props`) turns SR0011 and SR0021 down to warnings through `verify.globalconfig`, so every project compiles, writes each project's diagnostics, info level included, to `obj/sagaro.sarif`, and turns off the shared compiler server (one started from another checkout can serve a stale `Sagaro.Rules.Core.dll`). `tests/Sagaro.Rules.Samples.Tests` runs exactly this and compares the SARIF with the table below (SARIF level `note` = info or suggestion).
 
 | Rule | File | Line | Level |
 |---|---|---|---|
@@ -92,7 +92,7 @@ dotnet build samples/Bookings/Bookings.slnx -p:BookingsVerify=true
 
 What happened when the team's standards were written as rules. Each finding says what the team wanted, what happened (with evidence from this sample) and the engine change we suggest. No rule was weakened to hide a finding.
 
-Written against the engine at `26be134` (expression patterns only). Statement, binary-expression, attribute, `require` and `forbid` rules are being implemented now; findings for those are added when they land.
+First written against the engine at `26be134` (expression patterns only), then re-checked after engine part 2 (`051c5aa`: statement, attribute, `require` and `forbid` rules). With part 2 every rule fires exactly where planted (the 36 diagnostics above, no SR9999). F1–F3 and F5 still hold on part 2; F6 and F7 are new. The CLI steps (`test`, `discover`, `baseline`, `fix-all`) are still to come.
 
 ### F1. One team rule became four rule files
 
@@ -133,7 +133,7 @@ SR0013 (`$task:System.Threading.Tasks.Task$.Wait()`) catches `Task.Wait()` but w
 
 ### F4. An unsupported rule is reported once per project
 
-**Happened:** while statement and binary patterns weren't supported, each such rule file got an SR9999 in every project (five copies of the same warnings in the `dotnet build` output). Normal for an analyzer, but a team with 30 projects sees 30 copies.
+**Happened** (before engine part 2)**:** while statement and binary patterns weren't supported, each such rule file got an SR9999 in every project (five copies of the same warnings in the `dotnet build` output). Normal for an analyzer, but a team with 30 projects sees 30 copies.
 
 **Suggest:** nothing in the analyzer (Roslyn has no per-solution reporting). Make `sagaro-rules test` (and the IDE panels) the place a broken rule is reported once, and say in the SR9999 docs that it repeats per project.
 
@@ -142,6 +142,29 @@ SR0013 (`$task:System.Threading.Tasks.Task$.Wait()`) catches `Task.Wait()` but w
 **Happened:** `dotnet build` stops at the first project with an error-severity diagnostic (SR0011 in `Bookings.Application`), so Infrastructure and Api never compile and their diagnostics never appear. That's the compiler, but it means one error rule hides every other rule's findings downstream. This sample needs `-p:BookingsVerify=true` (a global analyzer config that makes SR0011/SR0021 warnings) to see everything.
 
 **Suggest:** the CLI should report across the solution regardless of severity (analyze each project's compilation itself rather than read a build), and the docs could suggest `warning` in rule files plus a CI-only `.globalconfig` for teams that want errors only in CI.
+
+### F6. A custom `message` on `forbid` and `require` drops what was found
+
+**Wanted:** the team's own wording ("configure persistence in Bookings.Infrastructure") *and* what the leak was.
+
+**Happened:** without `message`, SR0020 says `Bookings.Domain must not use Microsoft.EntityFrameworkCore (OwnedAttribute)` and SR0021 names the controller. With a `message` the whole text is replaced, so both `Money.cs` diagnostics read the same and don't say which type leaked; SR0021 doesn't say which controller (the squiggle does, the Error List doesn't). Match rules can put `$placeholders$` in their message; these kinds have nothing to put in.
+
+**Suggest:** built-in placeholders for `forbid` and `require` messages, e.g. `$project$`, `$namespace$`, `$symbol$` for `forbid`, and `$target$`, `$attributes$` for `require`. Or keep the generated sentence and append the rule's `message` as the "what to do instead".
+
+### F7. `fix(bad) == good` fails for method-shaped examples with ordinary names
+
+**Happened:** SR0014 and SR0015 fail their example test with "Fixing the bad example doesn't give the good one", while the `fixed:` and `good:` lines it prints are identical. A minimal probe through `RuleExampleRunner.Run` (rule `$source$.Count() > 0` → `$source$.Any()`, `usings: System.Linq`, no extra sources):
+
+| bad example (good is the same with `.Any()`) | Result |
+|---|---|
+| `bool M(List<int> b) => b.Count() > 0;` | passes |
+| `bool HasBookings(List<int> b) => b.Count() > 0;` | **fails** |
+| `bool M(List<int> bookings) => bookings.Count() > 0;` | **fails** |
+| `bool M(List<int> source) => source.Count() > 0;` | **fails** |
+
+The same rule with a statement-shaped example passes, and so does SR0010 (a statement example). The fix itself is right (the build's code fix and the printed text agree), so the suspect is the comparison or the tree the runner fixes: failing depends on how long the names are, which smells like a span from one tree being applied to another (`Fix` finds edits with a model of `compilation` but the wrapped tree for a method-shaped example may not be the exact tree in that compilation), or a replacement that prints the same but isn't structurally equivalent. `SameCode` compares only the compilation unit's members, so the difference is inside the class.
+
+**Suggest:** a regression test in `RuleExampleRunnerTests` with the four rows above; check that `Runner.Fix` analyzes the same `SyntaxTree` instance it rewrites for member-shaped examples. `BookingsRuleExampleTests` skips SR0014 and SR0015 with this finding as the reason, rather than dropping them.
 
 ### Notes (no engine change)
 
