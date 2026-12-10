@@ -1,5 +1,7 @@
 import { existsSync, promises as fsp } from "node:fs";
+import { homedir } from "node:os";
 import * as vscode from "vscode";
+import { LAYER_TEXT } from "../../webview/src/ui/layers";
 import { pathApi } from "./paths";
 import type {
   CreateRuleResult,
@@ -12,7 +14,9 @@ import type {
   ReadRuleResult,
   RuleDraft,
   RuleEditorView,
+  RuleSummary,
   ViewState,
+  WorkspaceLoadedParams,
 } from "./protocol";
 import { ProjectTouchQueue } from "./reload/projectTouch";
 import type { RuleCreatedEvent } from "./reload/ruleCreated";
@@ -25,6 +29,7 @@ import {
   ruleIdFromFileName,
   ruleLocation,
 } from "./rules/ruleFiles";
+import { defaultStoreHome, isSagaroRuleId, ruleHoverMarkdown, ruleOrigin } from "./rules/ruleHover";
 import { locateDotnet, resolveEnvironment } from "./server/environment";
 import { launchServer } from "./server/launch";
 import { resolveServer, serverCommand } from "./server/resolveServer";
@@ -76,6 +81,10 @@ export class SagaroController implements vscode.Disposable {
   private readonly touchQueue: ProjectTouchQueue;
   private readonly createdByUs = new RecentPaths(process.platform);
   private ruleCounts: RuleCounts | undefined;
+  /** The last `listRules`, for the hover on Sagaro diagnostics. */
+  private rules: RuleSummary[] | undefined;
+  /** `workspaceLoaded.store.home` from a v2 server with the store on. */
+  private storeHome: string | undefined;
   private projectsCache: Promise<ProjectInfo[]> | undefined;
 
   constructor(private readonly context: vscode.ExtensionContext) {
@@ -133,6 +142,8 @@ export class SagaroController implements vscode.Disposable {
       if (event.crashed) void this.reportCrash(event.snapshot.message);
     });
     this.manager.onInitialized(() => {
+      const capabilities = this.manager.hostCapabilities();
+      if (capabilities) this.panels.broadcast("host/capabilities", capabilities);
       this.sync.resync(
         vscode.workspace.textDocuments
           .filter((d) => isCSharp(d) && d.isDirty)
@@ -141,6 +152,9 @@ export class SagaroController implements vscode.Disposable {
     });
     this.manager.onNotification((method, params) => {
       this.panels.broadcast(method, params);
+      if (method === "sagaro/workspaceLoaded" && isRecord(params)) {
+        this.storeHome = (params as WorkspaceLoadedParams).store?.home;
+      }
       if (method === "sagaro/workspaceLoaded" || method === "sagaro/solutionChanged")
         this.projectsCache = undefined;
       if (method === "sagaro/workspaceLoaded" || method === "sagaro/rulesChanged")
@@ -173,6 +187,10 @@ export class SagaroController implements vscode.Disposable {
             ];
           },
         },
+      ),
+      vscode.languages.registerHoverProvider(
+        { scheme: "file", language: "csharp" },
+        { provideHover: (document, position) => this.ruleHover(document, position) },
       ),
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (
@@ -296,11 +314,49 @@ export class SagaroController implements vscode.Disposable {
     try {
       const result = (await this.manager.request("listRules", {})) as ListRulesResult;
       this.ruleCounts = { rules: result.rules.length, problems: result.errors.length };
+      this.rules = result.rules;
     } catch (error) {
       this.log(`listRules failed: ${error instanceof Error ? error.message : String(error)}`);
       this.ruleCounts = undefined;
+      this.rules = undefined;
     }
     this.updateStatus();
+  }
+
+  /**
+   * The hover on Sagaro diagnostics (SR0001–SR4999): the rule's layer, its file (a store file too,
+   * outside the workspace) and what shadows it, from the last `listRules`. Before the server has
+   * listed the rules, a store rule's message still names its file.
+   */
+  private ruleHover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | undefined {
+    const diagnostics = vscode.languages
+      .getDiagnostics(document.uri)
+      .filter((d) => d.range.contains(position) && isSagaroRuleId(diagnosticCode(d.code)));
+    const storeHome = this.storeHome ?? defaultStoreHome(process.env, homedir(), this.platform);
+    const seen = new Set<string>();
+    const blocks: vscode.MarkdownString[] = [];
+    for (const diagnostic of diagnostics) {
+      const id = diagnosticCode(diagnostic.code)?.toUpperCase();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const origin = ruleOrigin({
+        id,
+        message: diagnostic.message,
+        rules: this.rules,
+        storeHome,
+        platform: this.platform,
+      });
+      if (!origin) continue;
+      const markdown = new vscode.MarkdownString(
+        ruleHoverMarkdown(origin, {
+          file: (path) => vscode.Uri.file(path).toString(),
+          showRule: (rule) => `command:sagaroRules.showRules?${encodeURIComponent(JSON.stringify([rule]))}`,
+        }),
+      );
+      markdown.isTrusted = { enabledCommands: ["sagaroRules.showRules"] };
+      blocks.push(markdown);
+    }
+    return blocks.length > 0 ? new vscode.Hover(blocks) : undefined;
   }
 
   /** The workspace's projects: from the server when it offers `listProjects`, else the .csproj files. */
@@ -333,12 +389,14 @@ export class SagaroController implements vscode.Disposable {
     const root = workspace
       ? pathApi(this.platform).dirname(workspace)
       : vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const capabilities = this.manager.hostCapabilities();
     return {
       view,
       theme: themeFor(vscode.window.activeColorTheme.kind),
       ...(root ? { workspaceRoot: root } : {}),
       projects: await this.projects(),
       server: this.manager.snapshot(),
+      ...(capabilities ? { capabilities } : {}),
     };
   }
 
@@ -508,6 +566,9 @@ export class SagaroController implements vscode.Disposable {
       this.previewRule(uri instanceof vscode.Uri ? uri : undefined),
     );
     register("sagaroRules.showSuggestions", () => this.openEditor({ view: "discovery" }));
+    register("sagaroRules.showRules", (focus) =>
+      this.openEditor(typeof focus === "string" ? { view: "rules", focus } : { view: "rules" }),
+    );
     register("sagaroRules.restartServer", () => this.manager.restart());
     register("sagaroRules.reloadProjects", () => this.reloadProjects());
     register("sagaroRules.showOutput", () => this.output.show());
@@ -591,7 +652,7 @@ export class SagaroController implements vscode.Disposable {
       rules.rules.map((r) => ({
         label: r.id,
         description: r.title,
-        detail: `${r.layer === "repo" ? "Repo rule" : "Project rule"} · ${vscode.workspace.asRelativePath(r.path)}${r.enabled ? "" : " · off"}`,
+        detail: `${LAYER_TEXT[r.layer].badge} · ${vscode.workspace.asRelativePath(r.path)}${r.enabled ? "" : " · off"}${r.shadowedBy ? " · shadowed" : ""}`,
         path: r.path,
       })),
       { title: "Sagaro Rules", placeHolder: "Which rule?", matchOnDescription: true },
@@ -715,6 +776,7 @@ export class SagaroController implements vscode.Disposable {
     const items: (vscode.QuickPickItem & { command: string })[] = [
       { label: "$(add) Create Rule…", command: "sagaroRules.createRule" },
       { label: "$(edit) Edit Rule", command: "sagaroRules.editRule" },
+      { label: "$(list-unordered) Show Rules", command: "sagaroRules.showRules" },
       { label: "$(lightbulb) Show Suggestions", command: "sagaroRules.showSuggestions" },
       { label: "$(refresh) Reload Projects", command: "sagaroRules.reloadProjects" },
       { label: "$(debug-restart) Restart Server", command: "sagaroRules.restartServer" },

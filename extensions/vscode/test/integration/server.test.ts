@@ -70,6 +70,7 @@ describe("Sagaro Rules in VS Code (samples/)", () => {
       "sagaroRules.editRule",
       "sagaroRules.previewMatches",
       "sagaroRules.showSuggestions",
+      "sagaroRules.showRules",
       "sagaroRules.restartServer",
       "sagaroRules.reloadProjects",
     ]) {
@@ -112,6 +113,26 @@ describe("Sagaro Rules in VS Code (samples/)", () => {
     assert.equal(rule.draft.id, "SR0003");
     assert.equal(rule.layer, "project");
     assert.ok(rule.projectPath?.endsWith("Contoso.Orders.csproj"));
+  });
+
+  it("speaks protocol 2 and creates a store rule outside the repo (SAGARO_HOME is a test folder)", async () => {
+    const sagaro = await api();
+    const home = process.env["SAGARO_HOME"];
+    assert.ok(home, "run-integration.mjs sets SAGARO_HOME");
+    assert.deepEqual(sagaro.capabilities(), {
+      storeLayers: true,
+      layers: ["global", "userRepo", "userProject", "repo", "project"],
+    });
+    const created = (await sagaro.bridgeRequest("createRule", {
+      draft: { title: "Sagaro integration test store", severity: "info", match: "System.Console.Beep()" },
+      layer: "userRepo",
+      projectPath: null,
+    })) as CreateRuleResult;
+    assert.match(created.id, /^SR4\d{3}$/);
+    assert.ok(created.path.toLowerCase().startsWith(home.toLowerCase()), `not in the store: ${created.path}`);
+    const { rules } = (await sagaro.request("listRules", {})) as ListRulesResult;
+    const listed = rules.find((r) => r.path.toLowerCase() === created.path.toLowerCase());
+    assert.equal(listed?.layer, "userRepo");
   });
 
   it("reload gap, editor path: createRule through the bridge touches projectsToReload", async () => {

@@ -60,11 +60,17 @@ function removeTestRules() {
 }
 removeTestRules();
 
+// A user store of its own, so the suite never reads or writes the real ~/.sagaro.
+const storeHome = join(testRoot, "sagaro-home");
+rmSync(storeHome, { recursive: true, force: true });
+mkdirSync(storeHome, { recursive: true });
+
 try {
   await runTests({
     version: process.env.VSCODE_TEST_VERSION ?? "stable",
     extensionDevelopmentPath: root,
     extensionTestsPath: join(root, "out", "integration", "index.js"),
+    extensionTestsEnv: { SAGARO_HOME: storeHome },
     launchArgs: [
       samples,
       "--disable-extensions",
@@ -80,4 +86,5 @@ try {
   process.exitCode = 1;
 } finally {
   removeTestRules();
+  rmSync(storeHome, { recursive: true, force: true });
 }

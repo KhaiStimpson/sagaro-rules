@@ -1,4 +1,5 @@
 import type {
+  HostCapabilities,
   InitializeParams,
   InitializeResult,
   ProgressParams,
@@ -6,7 +7,7 @@ import type {
   ServerStatus,
   WorkspaceLoadedParams,
 } from "../protocol";
-import { PROTOCOL_VERSION } from "../protocol";
+import { isStoreLayer, layersFromInitialize, PROTOCOL_VERSION } from "../protocol";
 import type { ExitInfo, LaunchedServer, RpcChannel } from "./channel";
 import { ErrorCodes, RpcFailure } from "./channel";
 
@@ -70,6 +71,17 @@ export class ServerManager {
 
   get capabilities(): InitializeResult | undefined {
     return this.initializeResult;
+  }
+
+  /**
+   * The layers the running server offers, for the webview (`InitialState.capabilities`,
+   * `host/capabilities`). Undefined until it has initialized. A v1 server, or the store off, gives
+   * repo and project only.
+   */
+  hostCapabilities(): HostCapabilities | undefined {
+    if (!this.initializeResult) return undefined;
+    const layers = layersFromInitialize(this.initializeResult);
+    return { storeLayers: layers.some(isStoreLayer), layers };
   }
 
   /** True when the server lists `method` in `initialize`'s `capabilities.methods`. */
@@ -239,9 +251,13 @@ export class ServerManager {
       this.options.log(
         `Server ${result.serverVersion} (protocol ${result.protocolVersion}, MSBuild ${result.msBuildVersion}, Roslyn ${result.roslynVersion}).`,
       );
-      if (result.protocolVersion !== PROTOCOL_VERSION) {
+      if (result.protocolVersion < PROTOCOL_VERSION) {
         this.options.log(
-          `Warning: the server speaks protocol ${result.protocolVersion}; this extension speaks ${PROTOCOL_VERSION}.`,
+          `The server speaks protocol ${result.protocolVersion}, so rules go in the repo or a project only (no user store).`,
+        );
+      } else if (result.capabilities.storeLayers !== true) {
+        this.options.log(
+          "The user store is off for this server (sagaro-rules serve --no-store, or store.enabled: false).",
         );
       }
       if (this.status === "starting" || this.status === "loading")
