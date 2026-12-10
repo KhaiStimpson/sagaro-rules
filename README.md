@@ -38,6 +38,7 @@ Matching follows symbols, not text: `string.`, `String.`, `System.String.`, `usi
 | **Before → after inference** | Paste the code before and after a change, and the rule is worked out from the difference. No LLM: the same input always gives the same rule. |
 | **IDE extensions** | VS Code and Visual Studio 2026 add a rule editor with a live "matches N places" preview, inference and a discovery panel. The analyzers, fixes and Ctrl+. *create rule* work without them. |
 | **CLI** | `sagaro-rules test` (CI), `check` (findings, or only what changed since a ref), `list`, `discover`, `fix-all`, `baseline`, `pr-scan`, `promote`, `adopt`, `export`, `config`, and `serve` for the extensions. ([cli](docs/cli.md)) |
+| **Claude Code** | A plugin (this repo is its marketplace): the active rules at session start, a check before `gh pr create`, a prompt before a rule is silenced, an MCP server over the same engine, and skills that turn PR review comments and your corrections into rules. ([claude-code](docs/claude-code.md)) |
 | **PR bot** | A GitHub App: `/rule warn "..."` on a review comment, or a suggestion block with `/rule replace`, opens a PR that adds the rule. Fixes reviewers keep suggesting become rule PRs too. ([pr-bot](docs/pr-bot.md)) |
 
 ## See it working
@@ -102,6 +103,7 @@ To try it on this repo: open `samples/Bookings/Bookings.slnx` and look at the Pr
 | [diagnostics/](docs/diagnostics/README.md) | What each diagnostic means: [rules](docs/diagnostics/rule.md), [SR9000](docs/diagnostics/SR9000.md), [SR9999](docs/diagnostics/SR9999.md) |
 | [rules/](docs/rules/README.md) | A generated docs page for each of your rules |
 | [store.md](docs/store.md) | The user rule store (`~/.sagaro`): layers, repo key, ids, settings, promote/adopt, local builds |
+| [claude-code.md](docs/claude-code.md) | The Claude Code plugin: MCP tools, hooks, skills, settings |
 | [cli.md](docs/cli.md) | The `sagaro-rules` commands, exit codes, baselines and fingerprints |
 | [protocol.md](docs/protocol.md) | The `serve` JSON-RPC protocol (v2) between the server and the extensions |
 | [pr-bot.md](docs/pr-bot.md) | The GitHub App: commands, replay, configuration, setup |
@@ -126,6 +128,7 @@ src/Sagaro.Rules.PrBot/       the GitHub App (ASP.NET Core): /rule comments, sug
 extensions/webview/           the rule editor and discovery panel (Preact + Gauge), shared by both extensions
 extensions/vscode/            the VS Code extension: hosts the webview, runs the bundled server, reloads projects for new rules
 extensions/vs/                the Visual Studio 2026 VSIX: the same webview in WebView2, the same server
+extensions/claude/            the Claude Code plugin: MCP server config, hooks, skills; bundles the CLI (build.ps1)
 extensions/marketplace/       Marketplace listing copy
 schema/                       JSON schemas for rule files and the user store's config.yaml and repos.yaml
 tests/                        Core, Engine, Package, Cli, PrBot and Samples tests, plus the shared Testing kit

@@ -1,0 +1,71 @@
+# Sagaro Rules in Claude Code
+
+**The Claude Code plugin brings your team's rules, and your own, into every session.** Claude sees the active rules
+when a session starts, checks a PR's changes before opening it, asks you before silencing a rule, and can turn review
+comments and your corrections into rules. Everything runs locally through the bundled `sagaro-rules` CLI (no LLM in the
+rules engine), and every feature can be switched off ([settings](store.md#settings)).
+
+The plugin is in [`extensions/claude`](../extensions/claude); this repo is also its marketplace
+(`.claude-plugin/marketplace.json`). Install and build steps: [extensions/claude/README.md](../extensions/claude/README.md).
+
+## What's in the plugin
+
+| Part | What it does | Setting (default) |
+|---|---|---|
+| MCP server `sagaro-rules` | `dotnet server/sagaro-rules.dll mcp`: the tools below, over the same handlers the IDE server uses, with the solution kept loaded | `claude.mcp` (`on`) |
+| SessionStart hook | Adds a compact summary of the active rules (every layer; the same text as `export --format claude-md`) to the session | `claude.rules` (`sessionStart`; `mcpOnly` leaves Claude to call `list_rules`) |
+| Pre-PR hook | Before `gh pr create` or an MCP PR-creation tool: checks the changes since the base branch and reports them, or blocks | `claude.prePr` (`report`; `blockErrors`, `blockNew`, `off`) |
+| Silencing hook | Before an Edit/Write that adds `#pragma warning disable SR…`, `[SuppressMessage]` for an SR id, SR ids in `NoWarn`, `dotnet_diagnostic.SR….severity = none/silent`, or grows a baseline: asks you (a permission prompt) | `claude.silencing` (`ask`; `off`) |
+| Post-edit hook | After an edit to a `.cs` file: checks it through the running MCP server and tells Claude what it found | `claude.postEdit` (`off`) |
+| `/sagaro-from-reviews` | PR review comments (via `gh`, or pasted) → grouped → rules, checked by the engine, into your store | `claude.fromReviews` (`on`) |
+| `/sagaro-rule` | A correction you give in the session → a rule; only when you invoke it | `claude.ruleFromCorrection` (`on`) |
+
+Rules Claude creates go to your store (`claude.newRuleLayer`, the user repo layer by default) and Claude offers to
+promote them into the repo (`claude.offerPromote`).
+
+## MCP tools
+
+Tool names in Claude Code are `mcp__plugin_sagaro-rules_sagaro-rules__<tool>`.
+
+| Tool | Arguments | Same as |
+|---|---|---|
+| `check` | `files?`, `changedSince?`, `wholeFiles?` | `sagaro-rules check` |
+| `list_rules` | | `sagaro-rules list --format json` (with layers) |
+| `explain_rule` | `id` | the rule's file(s), layer, status, and how to promote it |
+| `preview_matches` | `rule` (a draft) or `pattern` + `replace`; `projectPath?`, `maxResults?` | serve's `previewMatches` |
+| `infer_rule` | `before`, `after`; `path?`, `line?`, `character?` | serve's `inferRule` |
+| `validate_rule` | `rule` | serve's `validateRule` |
+| `run_examples` | `rule`, `projectPath?` | serve's `runExamples` |
+| `create_rule` | `rule`, `layer?` (default `claude.newRuleLayer`), `projectPath?`, `dryRun?` | serve's `createRule`, gated |
+| `discover` | `kinds?` | serve's `discover` |
+| `fix_all` | `rule?`, `dryRun?` (default true) | `sagaro-rules fix-all` |
+| `promote` | `id`, `layer?`, `pr?` | `sagaro-rules promote` |
+| `mine_reviews` | `file` / `json` (GitHub review comments) or `text` (pasted); `repo?` | `sagaro-rules pr-scan` mining, plus the other comments and `/rule` commands |
+
+**`create_rule` only writes a rule the engine has checked**: the same draft (match, replace, require/forbid, scope) must
+have been run through `preview_matches` in this session, it must have `examples.bad` and `examples.good`, and they must
+pass (`bad` → exactly one finding, `good` → none, `fix(bad) == good`). Otherwise it refuses and says why.
+
+The server loads the solution once (`--workspace`, default the project folder) in the background, watches the files,
+and keeps the compilation warm, so calls after the first take milliseconds.
+
+## Hooks in detail
+
+All hooks run `dotnet ${CLAUDE_PLUGIN_ROOT}/server/sagaro-rules.dll hook <name>`, read Claude Code's hook JSON on stdin,
+and print nothing when they have nothing to add or are switched off. A hook's own failure never blocks Claude.
+
+- **session-start** reads the rule files only (no solution load), so it is fast. The summary stays under Claude Code's
+  10,000-character limit; past that it lists how many more rules there are.
+- **pre-pr** takes the base from `--base`/`-B` (or a PR tool's `base`), else `origin/HEAD`, and checks the lines changed
+  since the merge base, untracked files included. It asks the running MCP server over a per-repo named pipe (current
+  user only) and falls back to a fresh `check` when there is none. `report` shows the findings to you and Claude and lets
+  the PR be created; `blockErrors` denies it when a finding is an error, `blockNew` when there is any finding.
+- **silencing** compares the file before and after the edit (Edit, MultiEdit and Write), so moving an existing
+  `#pragma` doesn't trigger it, and adding one does. Bash commands that edit files aren't inspected.
+- **post-edit** only uses the warm MCP server: with no server it stays quiet rather than load the solution on every edit.
+
+## Using it without Claude Code
+
+`sagaro-rules mcp` is a plain MCP stdio server, so other MCP clients can use it. `sagaro-rules hook <name>` takes Claude
+Code's hook JSON, and `sagaro-rules export --format claude-md --output CLAUDE.md` writes the summary into a file for
+tools without hooks.

@@ -43,7 +43,8 @@ internal sealed class SagaroServer : IDisposable
     private static readonly string[] Notifications =
         ["exit", "sagaro/progress", "sagaro/workspaceLoaded", "sagaro/solutionChanged", "sagaro/rulesChanged", "sagaro/didChange", "sagaro/didChangeWatchedFiles"];
 
-    private readonly JsonRpc _rpc;
+    /// <summary>The JSON-RPC connection; null for a headless server (the MCP server calls the handlers in-process).</summary>
+    private readonly JsonRpc? _rpc;
     private readonly ServerLog _log;
     private readonly WorkspaceHost _host = new();
     private readonly TaskCompletionSource _exit = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -67,6 +68,29 @@ internal sealed class SagaroServer : IDisposable
         _rpc.AddLocalRpcTarget(this, new JsonRpcTargetOptions { DisposeOnDisconnect = false });
     }
 
+    private SagaroServer(ServerLog log, UserStore? store)
+    {
+        _log = log;
+        _store = store;
+    }
+
+    /// <summary>
+    /// The same handlers without a JSON-RPC connection, for <c>sagaro-rules mcp</c>: the workspace loads in the background
+    /// and stays warm, and the server watches the files itself (nobody forwards edits). Notifications go nowhere.
+    /// </summary>
+    internal static SagaroServer StartHeadless(string workspace, TextWriter log, UserStore? store, string clientName = "mcp")
+    {
+        SagaroServer server = new(new ServerLog(log), store);
+        server.Initialize(new InitializeParams { Workspace = workspace, ClientName = clientName, ProtocolVersion = ProtocolVersion, WatchFiles = true, WarmUp = true });
+        return server;
+    }
+
+    /// <summary>The loaded workspace (waits for the load; throws the load error as a <see cref="LocalRpcException"/>).</summary>
+    internal Task<LoadedWorkspace> WorkspaceAsync(CancellationToken cancellationToken) => ReadyAsync(cancellationToken);
+
+    /// <summary>The current snapshot (files changed since the load included).</summary>
+    internal Solution CurrentSolution => _host.Current.Solution;
+
     /// <summary>Serves until <c>exit</c> or until <paramref name="input"/> ends.</summary>
     public static async Task<int> RunAsync(Stream input, Stream output, TextWriter log, CancellationToken cancellationToken) =>
         await RunAsync(input, output, log, store: null, cancellationToken).ConfigureAwait(false);
@@ -76,7 +100,7 @@ internal sealed class SagaroServer : IDisposable
     {
         using SagaroServer server = new(new Utf8BomSkippingStream(input), output, new ServerLog(log), store);
         server._log.Info($"sagaro-rules serve {ServerVersion} (protocol {ProtocolVersion})");
-        server._rpc.StartListening();
+        server._rpc!.StartListening();
         using CancellationTokenRegistration registration = cancellationToken.Register(() => server._exit.TrySetResult());
         await Task.WhenAny(server._rpc.Completion, server._exit.Task).ConfigureAwait(false);
         server._log.Info("exiting");
@@ -87,7 +111,7 @@ internal sealed class SagaroServer : IDisposable
     {
         _lifetime.Cancel();
         _watcher?.Dispose();
-        _rpc.Dispose();
+        _rpc?.Dispose();
         _host.Dispose();
         _lifetime.Dispose();
     }
@@ -719,6 +743,11 @@ internal sealed class SagaroServer : IDisposable
 
     private async Task NotifyAsync(string method, object parameters)
     {
+        if (_rpc is null)
+        {
+            return;
+        }
+
         try
         {
             await _rpc.NotifyWithParameterObjectAsync(method, parameters).ConfigureAwait(false);
