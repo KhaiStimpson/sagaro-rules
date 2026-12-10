@@ -67,7 +67,7 @@ Or on a member: `[SuppressMessage("SagaroRules", "SR0002", Justification = "…"
 
 ## Live with existing violations (baseline)
 
-Turning a rule on in a big codebase shouldn't mean 2,000 warnings at once. A baseline records today's violations in `.sagaro/baseline/SR0002.json` so only new code is held to the rule, and the file only shrinks. The package already passes baseline files to the analyzer; recording and honouring them arrives with the `sagaro-rules baseline` command. Until then, set the severity to `suggestion` in `.editorconfig` while the team works the count down.
+Turning a rule on in a big codebase shouldn't mean 2,000 warnings at once. A baseline records today's violations in `.sagaro/baseline/SR0002.json` so only new code is held to the rule, and the file only shrinks. Record one with `sagaro-rules baseline SR0002`: baselined findings are reported as hidden (in the IDE and in `dotnet build`), new ones at the rule's severity, and `sagaro-rules baseline status` prints the burn-down. See [cli.md](../cli.md#baseline).
 
 ## Switch it off
 

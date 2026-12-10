@@ -29,4 +29,5 @@ Sagaro Rules ships as the `Sagaro.Rules` NuGet package. Publishing is **deferred
 ## Later, once a feed is chosen
 
 - Push the tag; a release workflow packs on the tag, runs `tools/pack-and-verify.ps1`, and runs `dotnet nuget push` with the feed's API key from a repository secret.
-- Add the package icon (`assets/icon/sagaro-rules-128.png`; the pack project picks it up automatically) and a `LICENSE` file if MIT isn't the final choice.
+- Add a `LICENSE` file (the package declares MIT, an assumption until the repo has one).
+- Publish the extensions (`artifacts/sagaro-rules-0.1.0.vsix`, `artifacts/Sagaro.Rules.VisualStudio.vsix`) once a Marketplace publisher is chosen.

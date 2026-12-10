@@ -1,6 +1,6 @@
 # Sagaro Rules webview
 
-The UI shared by both IDE extensions: the **rule editor** (with live preview and inference from a before/after example), the **discovery panel**, and a **server status strip**. The VS Code extension hosts it in a webview panel; the VS 2026 extension hosts it in WebView2 inside a tool window. Either way the UI talks only to its host, and the host talks to the `sagaro-rules serve` JSON-RPC process (protocol v1, see [`docs/spikes/cli-serve.md`](../../docs/spikes/cli-serve.md)).
+The UI shared by both IDE extensions: the **rule editor** (with live preview and inference from a before/after example), the **discovery panel**, and a **server status strip**. The VS Code extension hosts it in a webview panel; the VS 2026 extension hosts it in WebView2 inside a tool window. Either way the UI talks only to its host, and the host talks to the `sagaro-rules serve` JSON-RPC process (protocol v1, see [`docs/protocol.md`](../../docs/protocol.md)).
 
 Built with Preact and esbuild, styled with [Gauge](https://github.com/KhaiStimpson/gauge-design-kit) (vendored in `src/styles/gauge/`, source commit in each file's header).
 
@@ -37,7 +37,7 @@ The host generates the page. No inline script or style is needed; the only scrip
 
 - **CSP**: `script-src 'nonce-…'` (or the webview's own source) and `style-src` limited to the extension's files. No `'unsafe-inline'`, no `'unsafe-eval'`, no network access: the UI never fetches anything. (The one dynamic style, a progress value, is set through the CSSOM, which CSP allows.)
 - VS Code: `{cspSource}` is `webview.cspSource`; turn on `enableScripts` and set `localResourceRoots` to the `dist/` folder.
-- WebView2: serve `dist/` through `SetVirtualHostNameToFolderMapping` (e.g. `https://sagaro-rules.local/`) and use that origin in the CSP. Set `DefaultBackgroundColor` to Gauge `bg-0` (`#181818` dark, `#FFFFFF` light) so nothing flashes before the page paints. The user-data folder is `%LOCALAPPDATA%\SagaroRules\WebView2` (spike decision).
+- WebView2: serve the page and `dist/` under one origin (the VS extension answers `WebResourceRequested` for `https://sagaro-rules.local/`; `SetVirtualHostNameToFolderMapping` also works) and use that origin in the CSP. Set `DefaultBackgroundColor` to Gauge `bg-0` (`#181818` dark, `#FFFFFF` light) so nothing flashes before the page paints. The user-data folder is `%LOCALAPPDATA%\SagaroRules\WebView2` (spike decision).
 
 ### Theme
 

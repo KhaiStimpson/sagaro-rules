@@ -162,7 +162,7 @@ With more than one instance, swap the in-memory delivery store and the mining st
 
 - Only the commented file is compiled, so types from the rest of the repo don't bind: ban patterns fall back to syntax, and inferred placeholders may be untyped (the PR says so).
 - Duplicate detection reads the repo-level rules folder at the base branch, not project-level folders.
-- Statement patterns aren't runnable by the engine yet, so a suggestion whose minimal change is a whole statement gets a "doesn't compile" reply instead of a PR.
+- The engine runs statement patterns now, but no replay payload covers a suggestion whose minimal change is a whole statement, so that path is untested end to end.
 - Delivery ids and mined suggestions are per instance (in memory, or one JSON file).
 - `ListReviewCommentsSinceAsync` is in the port for `sagaro-rules pr-scan` (batch mining); no webhook flow uses it yet.
 - The REST adapter has been exercised only against the local stub, never against GitHub.

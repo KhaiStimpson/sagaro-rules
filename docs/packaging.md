@@ -12,7 +12,7 @@ Sagaro Rules ships as one NuGet package, **`Sagaro.Rules`**, built by `src/Sagar
 | `buildTransitive/Sagaro.Rules.targets` | Finds the repo root and adds the `.sagaro` files as `AdditionalFiles`. |
 | `build/Sagaro.Rules.props`, `build/Sagaro.Rules.targets` | Import the `buildTransitive` files, for NuGet clients that don't read `buildTransitive/`. |
 | `README.md` | The package readme. |
-| `icon.png` | Only once `assets/icon/sagaro-rules-128.png` exists (the slot is wired; packing skips it until then). |
+| `icon.png` | The product icon, from `assets/icon/sagaro-rules-128.png`. |
 
 No `lib/` assets and no dependencies: `DevelopmentDependency=true` (consumers get `PrivateAssets=all`), `IncludeBuildOutput=false`, `SuppressDependenciesWhenPacking=true`. Release notes come from the `CHANGELOG.md` section for the packed version (else `Unreleased`). License: MIT (`PackageLicenseExpression`), an assumption until the repo has a `LICENSE` file.
 
