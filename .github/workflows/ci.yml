@@ -45,11 +45,13 @@ jobs:
       - name: Check formatting
         run: dotnet format SagaroRules.sln --verify-no-changes --no-restore --exclude samples/
 
-      # Every project under src/ and tests/ (warnings are errors via Directory.Build.props).
+      # Every project under src/ and tests/ (warnings are errors via Directory.Build.props), except test fixtures
+      # (tests/*/Fixtures/**: data the tests copy and restore themselves).
       # Not the solution: samples/Contoso.Orders fails its build on purpose (SR0003 is an error rule).
       - name: Build
         run: |
-          foreach ($project in Get-ChildItem src, tests -Recurse -Filter *.csproj) {
+          $projects = Get-ChildItem src, tests -Recurse -Filter *.csproj | Where-Object { $_.FullName -notmatch '[\\/]Fixtures[\\/]' }
+          foreach ($project in $projects) {
             dotnet build $project.FullName -c Release --no-restore -warnaserror
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
@@ -154,6 +156,12 @@ jobs:
       - name: Set up MSBuild
         if: steps.detect.outputs.present == 'true'
         uses: microsoft/setup-msbuild@v2
+
+      # Publish the bundled server here rather than from inside VS's MSBuild (MSBuild's SDK variables leak into
+      # a nested dotnet call there); Bundling.targets then finds artifacts/server and skips its own publish.
+      - name: Publish the server to bundle
+        if: steps.detect.outputs.present == 'true'
+        run: dotnet publish src/Sagaro.Rules.Cli -c Release -p:PublishProfile=server
 
       - name: Build VSIX
         if: steps.detect.outputs.present == 'true'
