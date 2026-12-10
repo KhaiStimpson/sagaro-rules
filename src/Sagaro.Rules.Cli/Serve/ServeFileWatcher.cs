@@ -15,8 +15,11 @@ internal sealed class ServeFileWatcher : IDisposable
     private readonly Dictionary<string, string> _pending = new(StringComparer.OrdinalIgnoreCase);
     private readonly Timer _timer;
 
-    public ServeFileWatcher(string root, Action<IReadOnlyList<(string Path, string Type)>> onChanges, Action onOverflow)
+    private readonly Func<string, bool> _include;
+
+    public ServeFileWatcher(string root, Action<IReadOnlyList<(string Path, string Type)>> onChanges, Action onOverflow, Func<string, bool>? include = null)
     {
+        _include = include ?? (path => WorkspaceHost.Classify(path) != ChangeKind.Ignored);
         _onChanges = onChanges;
         _onOverflow = onOverflow;
         _timer = new Timer(_ => Flush(), null, Timeout.Infinite, Timeout.Infinite);
@@ -46,7 +49,7 @@ internal sealed class ServeFileWatcher : IDisposable
 
     private void Add(string path, string type)
     {
-        if (WorkspaceHost.Classify(path) == ChangeKind.Ignored)
+        if (!_include(path))
         {
             return;
         }

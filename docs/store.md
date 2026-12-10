@@ -151,8 +151,10 @@ store, so CI never sees store rules.
   `AdditionalFiles` (with `SagaroLayer` metadata), so a local build reports them too. Opt out with
   `<SagaroRulesUseStore>false</SagaroRulesUseStore>` (or `-p:SagaroRulesUseStore=false`).
 - **`sagaro-rules install-local`** (repos without the package): drops `Sagaro.Rules.Store.props` into MSBuild's
-  per-user `ImportBefore` folder (`%LOCALAPPDATA%\Microsoft\MSBuild\Current\Microsoft.Common.props\ImportBefore\` on
-  Windows, `~/.local/share/Microsoft/MSBuild/Current/Microsoft.Common.props/ImportBefore/` on Linux and macOS). It
+  per-user `ImportBefore` folder (`%LOCALAPPDATA%\Microsoft\MSBuild\Current\Imports\Microsoft.Common.props\ImportBefore\`
+  on Windows, `~/.local/share/Microsoft/MSBuild/Current/Imports/Microsoft.Common.props/ImportBefore/` on Linux and macOS:
+  `$(MSBuildUserExtensionsPath)\Current\Imports\...`, which `Microsoft.Common.props` imports after `Directory.Build.props`
+  and the NuGet props). It
   references a copy of the analyzer in `~/.sagaro/msbuild/analyzers/<version>/` and adds the store rules, so store rules
   squiggle in the IDE and fail a local build without touching the repo. `uninstall-local` removes both.
 
@@ -165,7 +167,9 @@ The import is written to be safe for every other build on the machine:
 - It skips projects that already get the analyzer from the package (`SagaroRulesPackageImported`), so there is never a
   second copy of the analyzer.
 - At evaluation time it costs one unrolled walk to `.git` (at most 16 `Exists` checks) and one more `Exists`; nothing
-  runs, and no file is read.
+  runs, and no file is read except the small link file in a linked repo.
+- Only C# projects (`.csproj`) are touched; in a linked repo it adds the analyzer, the repo's own `.sagaro` rules (the
+  package's wiring, copied next to the analyzer) and the store's rules.
 - `SagaroRulesUseStore=false` or `SAGARO_NO_STORE=1` switches it off for one build; `store.enabled: false` isn't read by
   MSBuild (no YAML at evaluation time), so `uninstall-local` is the way to switch it off for good.
 

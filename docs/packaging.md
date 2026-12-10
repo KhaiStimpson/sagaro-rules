@@ -10,6 +10,7 @@ Sagaro Rules ships as one NuGet package, **`Sagaro.Rules`**, built by `src/Sagar
 | `analyzers/dotnet/cs/Sagaro.Rules.Core.dll` | Rules, matcher, discovery heuristics; loads next to the Engine in the host's analyzer context. |
 | `buildTransitive/Sagaro.Rules.props` | Defaults (`SagaroRulesAutoInclude`), `CompilerVisibleProperty` for `SagaroRulesRoot`. |
 | `buildTransitive/Sagaro.Rules.targets` | Finds the repo root and adds the `.sagaro` files as `AdditionalFiles`. |
+| `buildTransitive/Sagaro.Rules.Store.targets` | Adds the user rule store's files (`~/.sagaro`, [store.md](store.md)) in local builds. |
 | `build/Sagaro.Rules.props`, `build/Sagaro.Rules.targets` | Import the `buildTransitive` files, for NuGet clients that don't read `buildTransitive/`. |
 | `README.md` | The package readme. |
 | `icon.png` | The product icon, from `assets/icon/sagaro-rules-128.png`. |
@@ -29,7 +30,27 @@ A project needs only the `PackageReference`. The `.targets` add these as `Additi
 | `<root>/.sagaro/dismissed.yaml` (if it exists) | dismissed discovery suggestions |
 | `<root>/.sagaro/baseline/*.json` | baselines |
 
-Rule files are removed from `None`, so Solution Explorer shows them once (as `AdditionalFiles`).
+Rule files are removed from `None`, so Solution Explorer shows them once (as `AdditionalFiles`). Each rule file carries
+`SagaroLayer` metadata (`repo`, `project`), and the props make `SagaroKind`, `SagaroLayer` and `SagaroBaseDirectory`
+visible to the analyzer (`CompilerVisibleItemMetadata`), so layering is explicit.
+
+### The user store in local builds
+
+When `~/.sagaro` (or `SAGARO_HOME`) exists, `Sagaro.Rules.Store.targets` also adds:
+
+| Files | `SagaroLayer` | `SagaroBaseDirectory` |
+|---|---|---|
+| `~/.sagaro/global/rules/**/*.yaml` | `global` | the repo root (the folder holding `.git`) |
+| `~/.sagaro/repos/<key>/rules/**/*.yaml` | `userRepo` | the repo root |
+| `~/.sagaro/repos/<key>/projects/<project folder>/rules/**/*.yaml` | `userProject` | the project folder |
+| `~/.sagaro/repos/<key>/baseline/*.json`, `dismissed.yaml` | (`SagaroKind` `baseline`, `dismissed`) | the repo root |
+
+The repo key comes from the link file `~/.sagaro/msbuild/links/<repo root as a file name>.props` that `sagaro-rules`
+writes for every clone the store has entries for (MSBuild can't run git); without one, only global rules are added.
+CI has no store, so a CI build never sees store rules. Switch it off with `<SagaroRulesUseStore>false</SagaroRulesUseStore>`
+(or `-p:SagaroRulesUseStore=false`), or the `SAGARO_NO_STORE=1` environment variable.
+
+Repos that don't use the package can get the same through `sagaro-rules install-local` ([store.md](store.md#local-builds)).
 
 ### Finding the root
 
@@ -50,6 +71,8 @@ MSBuild has no loops and `GetDirectoryNameOfFileAbove` only finds files, so the 
 |---|---|---|
 | `SagaroRulesRoot` | found as above | The folder whose `.sagaro/` applies to every project. Visible to the analyzer as `build_property.SagaroRulesRoot`. |
 | `SagaroRulesAutoInclude` | `true` | `false` adds no `.sagaro` files; wire `AdditionalFiles` yourself. |
+| `SagaroRulesUseStore` | `true` | `false` leaves the user rule store out of local builds. |
+| `SagaroStoreHome` | `SAGARO_HOME`, else `~/.sagaro` | Where the store is. |
 
 The analyzer gets the assembly name (for `scope.projects`) from the compilation, so no other property is passed through.
 
@@ -64,6 +87,8 @@ The analyzer gets the assembly name (for `scope.projects`) from the compilation,
 | Pack, list the package, clear the cached copy, build a clean consumer, assert the diagnostics | `tools/pack-and-verify.ps1` (PowerShell 7, any OS) |
 | The same, automated, in a temp copy with a unique prerelease version | `tests/Sagaro.Rules.Package.Tests` |
 | Rule wiring (root discovery, `.git` boundary, de-duplication, `None` removal, switches) by real MSBuild evaluation | `RuleFileWiringTests` |
+| Store wiring (every layer with its metadata, link, switches) by real MSBuild evaluation | `StoreWiringTests` |
+| install-local (only linked repos, never twice with the package, the switch, a real build failing on a store rule) | `InstallLocalWiringTests` |
 | Exact package entries and nuspec metadata | `PackageContentsTests` |
 | Roslyn 4.8 compatibility | `RoslynCompatibilityTests` |
 

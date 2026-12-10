@@ -64,6 +64,21 @@ public sealed class ServeStoreTests(SharedStoreShop shop) : IClassFixture<Shared
         read["projectPath"]!.Value<string>()!.ShouldEndWith("Shop.Web.csproj");
     }
 
+    [Fact]
+    public async Task Given_a_v2_client_When_a_store_rule_changes_on_disk_Then_the_server_says_the_rules_changed()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop", restore: false);
+        await repo.InitGitAsync();
+        using StoreHome store = new();
+        await using ServeClient serve = ServeClient.StartWithStore(store.Home);
+        await InitializeAsync(serve, repo.Root, protocolVersion: 2);
+        serve.Next("sagaro/workspaceLoaded");
+
+        string file = store.Rule("global/rules", "SR4001", "System.Console.WriteLine($x$)");
+
+        serve.Next("sagaro/rulesChanged")["paths"]!.Values<string>().ShouldContain(file);
+    }
+
     [Theory]
     [InlineData("$a$.ToLower() == $b$.ToLower()", 1)]
     [InlineData("!$s$.Any()", 1)]

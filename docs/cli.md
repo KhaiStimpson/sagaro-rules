@@ -358,6 +358,23 @@ with the workspace folder as the working directory. Resolution order: the `sagar
 bundled server, then `sagaro-rules` on PATH (the tool). It needs the .NET 10 runtime (it rolls forward to newer majors) and
 an SDK for MSBuild; the workspace's `global.json` decides which SDK's MSBuild loads.
 
+## `install-local` and `uninstall-local`
+
+`sagaro-rules install-local` makes store rules work in the IDE and in local builds of repos that don't use the
+`Sagaro.Rules` package. It copies the analyzer and the MSBuild wiring to `~/.sagaro/msbuild/local/` and writes
+`Sagaro.Rules.Store.props` to MSBuild's per-user ImportBefore folder
+(`%LOCALAPPDATA%\Microsoft\MSBuild\Current\Imports\Microsoft.Common.props\ImportBefore\`). That file acts only in git repos the
+store has entries for, only in C# projects without the package, and costs at most 17 `Exists` checks at evaluation.
+`uninstall-local` removes both. Details and switches: [store.md](store.md#local-builds).
+
+```text
+> sagaro-rules install-local
+Installed: C:\Users\me\AppData\Local\Microsoft\MSBuild\Current\Imports\Microsoft.Common.props\ImportBefore\Sagaro.Rules.Store.props
+Analyzer and MSBuild files: C:\Users\me\.sagaro\msbuild\local
+Active in 1 clone with store entries; every other build is untouched. Projects that use the Sagaro.Rules package keep the package's analyzer.
+Reload the solution in your IDE (or run dotnet build) to see store rules. Undo with: sagaro-rules uninstall-local
+```
+
 ## `mcp`
 
 `sagaro-rules mcp [--workspace <folder or solution>]` is the Model Context Protocol server the Claude Code plugin runs
