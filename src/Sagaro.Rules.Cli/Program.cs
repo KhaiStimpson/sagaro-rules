@@ -14,6 +14,11 @@ if (args.Length > 0 && args[0] == "hook")
     Console.OutputEncoding = new System.Text.UTF8Encoding(false);
 }
 
-// MSBuildLocator must run before any MSBuild type is JIT-compiled, so nothing else happens in this method.
-MSBuildSetup.EnsureRegistered();
+// MSBuildLocator must run before any MSBuild type is JIT-compiled, so nothing else happens in this method. Hooks skip it:
+// most hook calls never load a solution, and the one that does registers first (WorkspaceLoader.LoadPathAsync).
+if (args.Length == 0 || args[0] != "hook")
+{
+    MSBuildSetup.EnsureRegistered();
+}
+
 return await CliApp.RunAsync(args, CliEnvironment.FromConsole(protocolOutput), CancellationToken.None).ConfigureAwait(false);
