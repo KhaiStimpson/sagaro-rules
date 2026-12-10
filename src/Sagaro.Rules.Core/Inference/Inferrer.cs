@@ -192,7 +192,7 @@ internal sealed class Inferrer
                     if (ParameterFor(e, beforeModel) is { } parameter)
                     {
                         name = parameter.Name;
-                        code.Type = TypeConstraint(e, parameter, beforeModel);
+                        code.Type = TypeConstraintFor(e, parameter, beforeModel);
                         break;
                     }
                 }
@@ -250,17 +250,21 @@ internal sealed class Inferrer
         return info.Symbol ?? (info.CandidateSymbols.Length == 1 ? info.CandidateSymbols[0] : null);
     }
 
-    /// <summary>Only for sealed and value types: the matcher compares types exactly, so a base type would reject derived ones.</summary>
-    private static string? TypeConstraint(ExpressionSyntax e, IParameterSymbol parameter, SemanticModel model)
+    /// <summary>
+    /// The parameter's type, when the argument satisfies it as a constraint (identity, reference or boxing conversion).
+    /// Not for <c>object</c> (it says nothing), <c>dynamic</c>, or types that mention a type parameter.
+    /// </summary>
+    private static string? TypeConstraintFor(ExpressionSyntax e, IParameterSymbol parameter, SemanticModel model)
     {
         ITypeSymbol type = parameter.Type;
-        if (type.TypeKind == TypeKind.Error || ContainsTypeParameter(type) || !(type.IsSealed || type.IsValueType))
+        if (type.TypeKind is TypeKind.Error or TypeKind.Dynamic || type.SpecialType == SpecialType.System_Object || ContainsTypeParameter(type))
         {
             return null;
         }
 
-        ITypeSymbol? actual = model.GetTypeInfo(e, CancellationToken.None).Type;
-        return actual is not null && SymbolEqualityComparer.Default.Equals(actual, type) ? TypeNames.Of(type) : null;
+        string name = TypeNames.Of(type);
+        TypeConstraint? constraint = TypeConstraint.Resolve(model.Compilation, new Placeholder("value", name), out _);
+        return constraint is not null && constraint.IsSatisfiedBy(model.Compilation, model.GetTypeInfo(e, CancellationToken.None).Type) ? name : null;
     }
 
     private static bool ContainsTypeParameter(ITypeSymbol type) => type switch

@@ -22,6 +22,8 @@ public static class RuleExampleRunner
 {
     private const int MaxFixPasses = 5;
 
+    private static readonly Regex OpenGeneric = new(@"<\s*(,\s*)*>");
+
     /// <param name="rule">The rule whose examples to run.</param>
     /// <param name="references">What the examples compile against (framework and the project's references).</param>
     /// <param name="extraSources">More C# files the examples need, e.g. the project's own source so <c>IsBlank()</c> binds.</param>
@@ -50,7 +52,11 @@ public static class RuleExampleRunner
             if (bad.Findings.Length != 1)
             {
                 string reason = $"The bad example should produce exactly one {rule.Id} finding, but it produced {Count(bad)}.";
-                if (bad.Findings.IsEmpty && bad.FirstError is { } error)
+                if (bad.Findings.IsEmpty && runner.ProblemIn(bad.Compilation) is { } problem)
+                {
+                    reason += " " + problem;
+                }
+                else if (bad.Findings.IsEmpty && bad.FirstError is { } error)
                 {
                     reason += " It doesn't compile, which may be why: " + error;
                 }
@@ -225,6 +231,9 @@ public static class RuleExampleRunner
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         }
 
+        /// <summary>Why the rule can't fire in <paramref name="compilation"/> (e.g. a placeholder type that doesn't resolve), or null.</summary>
+        public string? ProblemIn(Compilation compilation) => _rules.ErrorsIn(compilation).FirstOrDefault()?.Message;
+
         public Analysis Analyze(Wrapped wrapped)
         {
             Compilation compilation = _base.AddSyntaxTrees(wrapped.Tree);
@@ -288,7 +297,7 @@ public static class RuleExampleRunner
                 foreach (KeyValuePair<string, ExpressionSyntax> binding in bindings)
                 {
                     string? type = pattern.Placeholders.Values.FirstOrDefault(p => p.Name == binding.Key)?.Type;
-                    if (type is not null && binding.Value is IdentifierNameSyntax id && undeclared.Contains(id.Identifier.ValueText))
+                    if (type is not null && !OpenGeneric.IsMatch(type) && binding.Value is IdentifierNameSyntax id && undeclared.Contains(id.Identifier.ValueText))
                     {
                         types[id.Identifier.ValueText] = type;
                     }

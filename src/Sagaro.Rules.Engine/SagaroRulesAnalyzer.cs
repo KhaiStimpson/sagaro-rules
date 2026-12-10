@@ -56,11 +56,12 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
             });
         }
 
-        if (rules.Errors.Length > 0)
+        ImmutableArray<RuleLoadError> errors = rules.Errors.AddRange(rules.ErrorsIn(start.Compilation));
+        if (errors.Length > 0)
         {
             start.RegisterCompilationEndAction(end =>
             {
-                foreach (RuleLoadError e in rules.Errors)
+                foreach (RuleLoadError e in errors)
                 {
                     Location location = Location.Create(e.Path, e.Span, e.LineSpan);
                     end.ReportDiagnostic(Diagnostic.Create(Descriptors.ConfigError, location, Path.GetFileName(e.Path), e.Message));

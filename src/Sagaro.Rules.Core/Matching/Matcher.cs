@@ -21,7 +21,7 @@ public static class Matcher
             return null;
         }
 
-        // Type constraints ($x:string$).
+        // Type constraints ($x:string$): the bound code's type converts to the constraint (see TypeConstraint).
         foreach (KeyValuePair<string, ExpressionSyntax> pair in state.Bindings)
         {
             Placeholder placeholder = pattern.Placeholders[pair.Key];
@@ -30,9 +30,8 @@ public static class Matcher
                 continue;
             }
 
-            ITypeSymbol? expected = model.GetSpeculativeTypeInfo(candidate.SpanStart, SyntaxFactory.ParseTypeName(placeholder.Type), SpeculativeBindingOption.BindAsTypeOrNamespace).Type;
-            ITypeSymbol? actual = model.GetTypeInfo(pair.Value, cancellationToken).Type;
-            if (expected is null || actual is null || !SymbolEqualityComparer.Default.Equals(expected.OriginalDefinition, actual.OriginalDefinition))
+            TypeConstraint? constraint = pattern.ConstraintsIn(model.Compilation)[pair.Key].Constraint;
+            if (constraint is null || !constraint.IsSatisfiedBy(model.Compilation, model.GetTypeInfo(pair.Value, cancellationToken).Type))
             {
                 return null;
             }

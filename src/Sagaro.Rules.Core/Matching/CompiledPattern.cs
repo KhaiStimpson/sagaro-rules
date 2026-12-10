@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -20,6 +21,8 @@ public sealed class CompiledPattern
 
     private const string Supported = "Start the pattern with a method call, member access, 'new' expression, name, literal, comparison or 'await', "
         + "e.g. System.DateTime.Now, or write one statement (ending in ';') or one attribute in brackets.";
+
+    private readonly ConditionalWeakTable<Compilation, IReadOnlyDictionary<string, (TypeConstraint? Constraint, string? Problem)>> _constraints = new();
 
     private CompiledPattern(Rule rule, SyntaxNode root, IReadOnlyDictionary<string, Placeholder> placeholders, PatternRootKind kind, string keyName)
     {
@@ -50,6 +53,12 @@ public sealed class CompiledPattern
     internal IReadOnlyCollection<string> DeclaredNames { get; }
 
     public bool IsPlaceholder(IdentifierNameSyntax id) => Placeholders.ContainsKey(id.Identifier.ValueText);
+
+    /// <summary>The typed placeholders' types resolved in <paramref name="compilation"/> (once per compilation), keyed like <see cref="Placeholders"/>.</summary>
+    internal IReadOnlyDictionary<string, (TypeConstraint? Constraint, string? Problem)> ConstraintsIn(Compilation compilation) =>
+        _constraints.GetValue(compilation, c => Placeholders
+            .Where(p => p.Value.Type is not null)
+            .ToDictionary(p => p.Key, p => (TypeConstraint.Resolve(c, p.Value, out string? problem), problem)));
 
     public static PatternCompileResult Compile(Rule rule)
     {

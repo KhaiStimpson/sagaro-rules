@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Sagaro.Rules.Core.Matching;
@@ -50,6 +51,33 @@ public sealed class CompiledRuleSet
     internal bool HasAttributePatterns { get; }
 
     public static CompiledRuleSet Create(IEnumerable<RuleFile> files) => Create(RuleLoader.Load(files));
+
+    /// <summary>
+    /// Problems that depend on the project: a placeholder type (<c>$task:System.Threading.Tasks.Task$</c>) that doesn't
+    /// resolve in <paramref name="compilation"/>, once per rule that runs in it. Reported as SR9999 like <see cref="Errors"/>;
+    /// such a rule never fires in that project.
+    /// </summary>
+    public ImmutableArray<RuleLoadError> ErrorsIn(Compilation compilation)
+    {
+        ImmutableArray<RuleLoadError>.Builder errors = ImmutableArray.CreateBuilder<RuleLoadError>();
+        foreach (CompiledRule rule in Rules)
+        {
+            if (rule.Pattern is not { } pattern || !rule.Scope.AppliesToProject(compilation.AssemblyName))
+            {
+                continue;
+            }
+
+            foreach ((_, string? problem) in pattern.ConstraintsIn(compilation).Values)
+            {
+                if (problem is not null)
+                {
+                    errors.Add(Error(rule.Rule, "match", problem));
+                }
+            }
+        }
+
+        return errors.ToImmutable();
+    }
 
     internal static CompiledRuleSet FromCompiled(IEnumerable<CompiledRule> rules) => new(rules.ToImmutableArray(), ImmutableArray<RuleLoadError>.Empty);
 
