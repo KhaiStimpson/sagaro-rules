@@ -21,8 +21,8 @@ public sealed class CompiledRuleSet
         Rules = rules;
         Errors = errors;
         Index = rules
-            .Where(r => r.Pattern is not null)
-            .GroupBy(r => (r.Pattern!.Kind, r.Pattern.KeyName))
+            .SelectMany(r => r.Patterns.Select(p => (Rule: r, Pattern: p)))
+            .GroupBy(e => (e.Pattern.Kind, e.Pattern.KeyName))
             .ToDictionary(g => g.Key, g => g.ToImmutableArray());
         RequireRules = rules.Where(r => r.Rule.Kind == RuleKind.Require).ToImmutableArray();
         ForbidRules = rules.Where(r => r.Rule.Kind == RuleKind.Forbid).ToImmutableArray();
@@ -38,7 +38,7 @@ public sealed class CompiledRuleSet
     /// <summary>Every problem (load and compile), each reported as SR9999. Warnings don't stop their rule.</summary>
     public ImmutableArray<RuleLoadError> Errors { get; }
 
-    internal IReadOnlyDictionary<(PatternRootKind Kind, string KeyName), ImmutableArray<CompiledRule>> Index { get; }
+    internal IReadOnlyDictionary<(PatternRootKind Kind, string KeyName), ImmutableArray<(CompiledRule Rule, CompiledPattern Pattern)>> Index { get; }
 
     internal ImmutableArray<CompiledRule> RequireRules { get; }
 
@@ -62,16 +62,19 @@ public sealed class CompiledRuleSet
         ImmutableArray<RuleLoadError>.Builder errors = ImmutableArray.CreateBuilder<RuleLoadError>();
         foreach (CompiledRule rule in Rules)
         {
-            if (rule.Pattern is not { } pattern || !rule.Scope.AppliesToProject(compilation.AssemblyName))
+            if (!rule.Scope.AppliesToProject(compilation.AssemblyName))
             {
                 continue;
             }
 
-            foreach ((_, string? problem) in pattern.ConstraintsIn(compilation).Values)
+            foreach (CompiledPattern pattern in rule.Patterns)
             {
-                if (problem is not null)
+                foreach ((_, string? problem) in pattern.ConstraintsIn(compilation).Values)
                 {
-                    errors.Add(Error(rule.Rule, "match", problem));
+                    if (problem is not null)
+                    {
+                        errors.Add(Error(rule.Rule, "match", problem));
+                    }
                 }
             }
         }
@@ -103,36 +106,48 @@ public sealed class CompiledRuleSet
         if (rule.Kind != RuleKind.Match)
         {
             // require / forbid: checked by RequireCheck / ForbidCheck, no pattern.
-            return new CompiledRule(rule, null, CompiledScope.Create(rule));
+            return new CompiledRule(rule, ImmutableArray<CompiledPattern>.Empty, CompiledScope.Create(rule));
         }
 
         int before = errors.Count;
-        PatternCompileResult compiled = CompiledPattern.Compile(rule);
-        if (compiled.Error is not null)
+        bool several = rule.Matches.Count > 1;
+        ImmutableArray<CompiledPattern>.Builder patterns = ImmutableArray.CreateBuilder<CompiledPattern>(rule.Matches.Count);
+        for (int i = 0; i < rule.Matches.Count; i++)
         {
-            errors.Add(Error(rule, "match", compiled.Error));
-        }
-
-        HashSet<string> bound = new(PlaceholderCode.Create(rule.Match).Placeholders.Select(m => m.Groups[1].Value), StringComparer.Ordinal);
-        if (rule.Replace is { } replace)
-        {
-            CheckPlaceholders(rule, "replace", replace, bound, errors);
-            if (string.IsNullOrWhiteSpace(replace))
+            string match = rule.Matches[i];
+            string label = several ? $"pattern {i + 1} of 'match' ({match.Trim()})" : "'match'";
+            PatternCompileResult compiled = CompiledPattern.Compile(rule, match);
+            if (compiled.Error is not null)
             {
-                errors.Add(Error(rule, "replace", "'replace' is empty. Write the code that replaces each match, e.g. $value$.IsBlank(), or remove 'replace' for a rule that only reports."));
+                errors.Add(Error(rule, "match", several ? $"Pattern {i + 1} of 'match' ({match.Trim()}): {compiled.Error}" : compiled.Error));
             }
-            else if (ReplaceProblem(replace, compiled.Pattern?.Kind) is { } problem)
+            else
             {
-                errors.Add(Error(rule, "replace", problem));
+                patterns.Add(compiled.Pattern!);
+            }
+
+            HashSet<string> bound = new(PlaceholderCode.Create(match).Placeholders.Select(m => m.Groups[1].Value), StringComparer.Ordinal);
+            if (rule.Replace is { } replace)
+            {
+                CheckPlaceholders(rule, "replace", replace, label, bound, errors);
+                if (!string.IsNullOrWhiteSpace(replace) && ReplaceProblem(replace, compiled.Pattern?.Kind) is { } problem)
+                {
+                    errors.Add(Error(rule, "replace", several ? $"{problem} (Pattern {i + 1} of 'match' is {match.Trim()}.)" : problem));
+                }
+            }
+
+            if (rule.Message is { } message)
+            {
+                CheckPlaceholders(rule, "message", message, label, bound, errors);
             }
         }
 
-        if (rule.Message is { } message)
+        if (rule.Replace is { } empty && string.IsNullOrWhiteSpace(empty))
         {
-            CheckPlaceholders(rule, "message", message, bound, errors);
+            errors.Add(Error(rule, "replace", "'replace' is empty. Write the code that replaces each match, e.g. $value$.IsBlank(), or remove 'replace' for a rule that only reports."));
         }
 
-        return errors.Count == before && compiled.Pattern is { } pattern ? new CompiledRule(rule, pattern, CompiledScope.Create(rule)) : null;
+        return errors.Count == before && patterns.Count > 0 ? new CompiledRule(rule, patterns.MoveToImmutable(), CompiledScope.Create(rule)) : null;
     }
 
     /// <summary>Why <paramref name="replace"/> can't replace a match of this kind (an expression, one statement, one attribute), or null.</summary>
@@ -166,7 +181,7 @@ public sealed class CompiledRuleSet
         }
     }
 
-    private static void CheckPlaceholders(Rule rule, string key, string template, HashSet<string> bound, ICollection<RuleLoadError> errors)
+    private static void CheckPlaceholders(Rule rule, string key, string template, string label, HashSet<string> bound, ICollection<RuleLoadError> errors)
     {
         foreach (string name in CompiledPattern.PlaceholderRegex.Matches(template).Cast<Match>().Select(m => m.Groups[1].Value).Distinct())
         {
@@ -175,8 +190,9 @@ public sealed class CompiledRuleSet
                 continue;
             }
 
-            string available = bound.Count == 0 ? "'match' has no placeholders" : "'match' binds " + string.Join(", ", bound.Select(b => "$" + b + "$"));
-            errors.Add(Error(rule, key, $"'{key}' uses ${name}$, but 'match' doesn't bind it, so there's nothing to fill it with ({available}). "
+            string subject = label == "'match'" ? "'match'" : "it";
+            string available = bound.Count == 0 ? subject + " has no placeholders" : subject + " binds " + string.Join(", ", bound.Select(b => "$" + b + "$"));
+            errors.Add(Error(rule, key, $"'{key}' uses ${name}$, but {label} doesn't bind it, so there's nothing to fill it with ({available}). "
                 + $"Use a placeholder from 'match', or add ${name}$ to 'match'."));
         }
     }

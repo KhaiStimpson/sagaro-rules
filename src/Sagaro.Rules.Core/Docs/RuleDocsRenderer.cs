@@ -112,8 +112,17 @@ public static class RuleDocsRenderer
                 }
 
                 sb.Append("## What it looks for\n\n");
-                AppendCode(sb, rule.Match);
-                AppendPlaceholders(sb, rule.Match);
+                if (rule.Matches.Count > 1)
+                {
+                    sb.Append("Any of these:\n\n");
+                }
+
+                foreach (string match in rule.Matches)
+                {
+                    AppendCode(sb, match);
+                }
+
+                AppendPlaceholders(sb, string.Join("\n", rule.Matches));
                 sb.Append("Matching follows the types, not the text: the same code written another way (with a `using`, an alias or `using static`) matches too, and a lookalike member on another type doesn't.\n\n");
                 if (rule.IsReplaceRule)
                 {

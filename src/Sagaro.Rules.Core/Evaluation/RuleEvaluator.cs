@@ -63,17 +63,19 @@ public static class RuleEvaluator
             cancellationToken.ThrowIfCancellationRequested();
             if (patterns)
             {
+                int first = findings.Count;
                 foreach ((PatternRootKind kind, string name) in CandidateKeys(rules, node, model, cancellationToken))
                 {
-                    if (!rules.Index.TryGetValue((kind, name), out ImmutableArray<CompiledRule> candidates))
+                    if (!rules.Index.TryGetValue((kind, name), out ImmutableArray<(CompiledRule Rule, CompiledPattern Pattern)> candidates))
                     {
                         continue;
                     }
 
-                    foreach (CompiledRule rule in candidates)
+                    foreach ((CompiledRule rule, CompiledPattern pattern) in candidates)
                     {
-                        if (active.Contains(rule) && Matcher.TryMatch(rule.Pattern!, node, model, cancellationToken) is { } match
-                            && ToFinding(rule, node, match, model, cancellationToken) is { } finding)
+                        // A rule with several patterns reports a node once, for the first pattern that matches it.
+                        if (active.Contains(rule) && !FoundSince(findings, first, rule) && Matcher.TryMatch(pattern, node, model, cancellationToken) is { } match
+                            && ToFinding(rule, pattern, node, match, model, cancellationToken) is { } finding)
                         {
                             findings.Add(finding);
                         }
@@ -139,14 +141,27 @@ public static class RuleEvaluator
             : [];
     }
 
-    private static RuleFinding? ToFinding(CompiledRule compiled, SyntaxNode node, MatchResult match, SemanticModel model, CancellationToken cancellationToken)
+    private static bool FoundSince(List<RuleFinding> findings, int first, CompiledRule rule)
+    {
+        for (int i = first; i < findings.Count; i++)
+        {
+            if (findings[i].Rule == rule.Rule)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static RuleFinding? ToFinding(CompiledRule compiled, CompiledPattern pattern, SyntaxNode node, MatchResult match, SemanticModel model, CancellationToken cancellationToken)
     {
         Rule rule = compiled.Rule;
         string? replacement = rule.IsReplaceRule ? Matcher.Fill(rule.Replace!, match) : null;
 
         // Where C# needs a constant, a literal can't become anything but another literal.
         if (node is ExpressionSyntax && ConstantContexts.RequiresConstant(node)
-            && (compiled.Pattern!.Kind == PatternRootKind.Literal || (replacement is not null && SyntaxFactory.ParseExpression(replacement) is not LiteralExpressionSyntax)))
+            && (pattern.Kind == PatternRootKind.Literal || (replacement is not null && SyntaxFactory.ParseExpression(replacement) is not LiteralExpressionSyntax)))
         {
             return null;
         }

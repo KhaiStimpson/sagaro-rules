@@ -14,8 +14,25 @@ public sealed class Rule
 
     public string Severity { get; set; } = "warning";
 
-    /// <summary>The pattern; empty for <c>require</c> and <c>forbid</c> rules.</summary>
-    public string Match { get; set; } = "";
+    /// <summary>
+    /// The first (or only) pattern; empty for <c>require</c> and <c>forbid</c> rules. Setting it replaces
+    /// <see cref="Matches"/> with this one pattern.
+    /// </summary>
+    public string Match
+    {
+        get => Matches.Count > 0 ? Matches[0] : "";
+        set
+        {
+            Matches.Clear();
+            if (!string.IsNullOrEmpty(value))
+            {
+                Matches.Add(value);
+            }
+        }
+    }
+
+    /// <summary>Every pattern in <c>match</c> (a single value or a list); they share the rule's id, message, severity and scope.</summary>
+    public IList<string> Matches { get; } = new List<string>();
 
     public string? Replace { get; set; }
 

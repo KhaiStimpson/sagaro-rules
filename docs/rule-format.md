@@ -11,7 +11,7 @@ enabled: true                  # false switches the rule (or an inherited one wi
 helpUrl: https://example.com/SR0001  # optional; shown as the diagnostic's help link
 
 # Exactly one of match / require / forbid:
-match: "string.IsNullOrWhiteSpace($value:string$)"   # expression, statement or attribute pattern
+match: "string.IsNullOrWhiteSpace($value:string$)"   # expression, statement or attribute pattern (or a list of them)
 replace: "$value$.IsBlank()"   # optional: omit for a ban rule
 usings:                        # namespaces the replacement needs; added only when missing
   - Contoso.Orders.Extensions
@@ -27,6 +27,25 @@ scope:                         # optional
   exclude: ["**/Generated/**", "**/*.Designer.cs"]
   projects: ["Contoso.Domain*"]  # assembly-name globs
 ```
+
+## Several patterns, one rule
+
+`match` can be a list. Every pattern shares the rule's id, title, message, severity, scope and examples, so one team rule is one rule file, one id in the Error List and one line in `.editorconfig`:
+
+```yaml
+id: SR0001
+title: "Don't read the system clock"
+message: "Use IClock instead of reading the system clock"
+match: [System.DateTime.Now, System.DateTime.UtcNow, System.DateTimeOffset.Now, System.DateTimeOffset.UtcNow]
+scope:
+  exclude: ["**/SystemClock.cs"]
+```
+
+A block list (`- pattern` lines) works too. In a `[a, b]` list, quote a pattern that contains a comma (`"System.Math.Round($value$, $digits$)"`); in a block list, quote one that starts with `[` (an attribute pattern). With a list:
+
+- Code that more than one pattern matches is reported once (for the first pattern in the list).
+- `replace` applies to every pattern, so each pattern must bind every placeholder `replace` uses and be the same kind as it (all expressions, all statements or all attributes). The same goes for placeholders in `message`. A problem names the pattern: `Pattern 2 of 'match' (...): ...`.
+- `examples.bad` must still give exactly one finding: show one of the patterns.
 
 ## Pattern kinds (`match`)
 
@@ -94,7 +113,7 @@ These were left open by the spec above; the engine (v1, part 1) settles them lik
 
 - **Keys and severities are case-sensitive**, as in the schema: `helpUrl`, not `HelpUrl` (a misspelt key is an unknown-key warning that suggests the right one), and `severity` is exactly one of `error`, `warning`, `info`, `hidden`. The id is upper-cased, so `sr0001` still works.
 - **Double-quoted strings use YAML escapes** (`\\`, `\"`, `\n`, `\t`, `\uXXXX`), like every YAML tool, so a backslash in a pattern is written `\\` (or use single quotes, where `''` is a quote and nothing else is special). Plain values that start with `@`, a backtick, `&`, `*`, `!` or `%`, or contain `: ` must be quoted. `>` folded blocks, `{...}` maps, multi-line `[...]` lists and a third level of nesting are not supported and are reported.
-- **Lists** (`usings`, `scope.*`, `require.anyAttribute`, `forbid.namespaces`) also accept a single value: `usings: Contoso.Extensions`.
+- **Lists** (`match`, `usings`, `scope.*`, `require.anyAttribute`, `forbid.namespaces`) also accept a single value: `usings: Contoso.Extensions`.
 - **A file that only switches a rule off** (`id` + `enabled: false`) needs no `match`/`require`/`forbid`.
 - **Problems.** Unknown keys and an unusable `helpUrl` are warnings: the rule still loads. Everything else (missing id, id outside SR0001–SR4999, the same id claimed by two files at the same layer, bad YAML, unknown severity, none or more than one of match/require/forbid, a bad glob, a pattern or `replace` that isn't valid C#, a placeholder used in `replace` or `message` that `match` doesn't bind) stops the rule, and a broken project rule does not fall back to the repo rule with its id. The schema is stricter in one place: it rejects unknown keys outright, so editors flag them.
 - **Globs**: `*` is any characters within one folder or file name, `**` (a whole path segment) any number of folders, `?` one character; matching ignores case and treats `\` as `/`. A glob without `/` matches only at the top level (`*.cs` is files directly in the folder; write `**/*.cs` for any depth). Absolute paths, `..`, `[ ]`, `{ }` and `!` are rejected. A file outside the folder that holds `.sagaro/` never matches `include`. `projects` globs match the project's assembly name; when the assembly name is unknown, a rule with `projects` doesn't run.

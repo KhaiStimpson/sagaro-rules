@@ -38,9 +38,11 @@
       "pattern": "^https?://"
     },
     "match": {
-      "description": "The C# code to look for, with $name$ or $name:Type$ placeholders, e.g. string.IsNullOrWhiteSpace($value:string$). Matching is semantic: aliases, using static and other spellings match too.",
-      "type": "string",
-      "minLength": 1
+      "description": "The C# code to look for, with $name$ or $name:Type$ placeholders, e.g. string.IsNullOrWhiteSpace($value:string$). Matching is semantic: aliases, using static and other spellings match too. A list of patterns shares the rule's id, message, severity and scope; 'replace' and 'message' may only use placeholders every pattern binds.",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+      ]
     },
     "replace": {
       "description": "Optional code fix: the code that replaces each match, using the placeholders from 'match', e.g. $value$.IsBlank(). Omit for a rule that only reports.",
@@ -178,6 +180,13 @@
       "severity": "error",
       "forbid": { "namespaces": ["Microsoft.EntityFrameworkCore"] },
       "scope": { "projects": ["Contoso.Domain*"] }
+    },
+    {
+      "id": "SR0003",
+      "title": "Don't read the system clock",
+      "message": "Use IClock instead of reading the system clock",
+      "match": ["System.DateTime.Now", "System.DateTime.UtcNow", "System.DateTimeOffset.Now", "System.DateTimeOffset.UtcNow"],
+      "scope": { "exclude": ["**/SystemClock.cs"] }
     },
     {
       "id": "SR0002",

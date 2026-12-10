@@ -91,7 +91,15 @@ public static class RuleFileWriter
                 AppendBlockList(sb, "  namespaces", rule.Forbid!.Namespaces, "    ");
                 break;
             default:
-                AppendScalar(sb, "match", rule.Match);
+                if (rule.Matches.Count > 1)
+                {
+                    AppendBlockList(sb, "match", rule.Matches, "  ");
+                }
+                else
+                {
+                    AppendScalar(sb, "match", rule.Match);
+                }
+
                 if (rule.Replace is not null)
                 {
                     AppendScalar(sb, "replace", rule.Replace);

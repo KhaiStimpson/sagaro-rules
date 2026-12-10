@@ -10,7 +10,7 @@ public static class SuggestionCoverage
     public static bool HasRuleMatching(IEnumerable<Rule> rules, string match)
     {
         string wanted = Normalize(match);
-        return rules.Any(r => r.Enabled && Normalize(r.Match) == wanted);
+        return rules.Any(r => r.Enabled && r.Matches.Any(m => Normalize(m) == wanted));
     }
 
     /// <summary>The wrapper's pattern, or any rule that already replaces with a call to the wrapper.</summary>

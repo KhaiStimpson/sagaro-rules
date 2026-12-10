@@ -41,6 +41,7 @@ public sealed class RuleSchemaTests
         { "examples not a section", "id: SR0001\nmatch: System.DateTime.Now\nexamples: nope\n" },
         { "title is a list", "id: SR0001\nmatch: System.DateTime.Now\ntitle:\n  - a\n" },
         { "empty match", "id: SR0001\nmatch: \"\"\n" },
+        { "empty match list", "id: SR0001\nmatch: []\n" },
     };
 
     [Theory]

@@ -272,7 +272,7 @@ public static class RuleExampleRunner
         public IReadOnlyList<(string Name, string Type)> InferParameters(string bad)
         {
             Wrapped wrapped = Wrap(bad, _rule, []);
-            if (wrapped.Shape != ExampleShape.Statements || _compiled.Pattern is not { } pattern)
+            if (wrapped.Shape != ExampleShape.Statements || _compiled.Patterns.IsEmpty)
             {
                 return [];
             }
@@ -287,7 +287,7 @@ public static class RuleExampleRunner
             }
 
             Dictionary<string, string> types = new(StringComparer.Ordinal);
-            foreach (SyntaxNode node in wrapped.Tree.GetRoot(_cancellationToken).DescendantNodes())
+            foreach ((SyntaxNode node, CompiledPattern pattern) in wrapped.Tree.GetRoot(_cancellationToken).DescendantNodes().SelectMany(n => _compiled.Patterns.Select(p => (n, p))))
             {
                 if (Matcher.TryMatchStructure(pattern, node) is not { } bindings)
                 {

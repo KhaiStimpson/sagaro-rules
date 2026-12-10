@@ -60,10 +60,14 @@ public sealed class CompiledPattern
             .Where(p => p.Value.Type is not null)
             .ToDictionary(p => p.Key, p => (TypeConstraint.Resolve(c, p.Value, out string? problem), problem)));
 
-    public static PatternCompileResult Compile(Rule rule)
+    /// <summary>Compiles the rule's first (or only) pattern.</summary>
+    public static PatternCompileResult Compile(Rule rule) => Compile(rule, rule.Match);
+
+    /// <summary>Compiles <paramref name="match"/>, one of <paramref name="rule"/>'s patterns.</summary>
+    public static PatternCompileResult Compile(Rule rule, string match)
     {
         Dictionary<string, Placeholder> placeholders = [];
-        PlaceholderCode code = PlaceholderCode.Create(rule.Match);
+        PlaceholderCode code = PlaceholderCode.Create(match);
         foreach (Match m in code.Placeholders)
         {
             string id = PlaceholderPrefix + m.Groups[1].Value;
@@ -121,10 +125,10 @@ public sealed class CompiledPattern
             case PostfixUnaryExpressionSyntax postfix when PatternKeys.NameOf(postfix.Operand, IsPlaceholder) is { } n:
                 return Success(expression, PatternRootKind.Unary, PatternKeys.UnaryKey(postfix.Kind(), n));
             case BinaryExpressionSyntax or PrefixUnaryExpressionSyntax or PostfixUnaryExpressionSyntax or AwaitExpressionSyntax or ConditionalAccessExpressionSyntax:
-                return PatternCompileResult.Failure($"'match' ({rule.Match.Trim()}) is only placeholders and an operator, so it would match every {expression.Kind()}. "
+                return PatternCompileResult.Failure($"'match' ({match.Trim()}) is only placeholders and an operator, so it would match every {expression.Kind()}. "
                     + "Give it a fixed part: a method call, member access, 'new' expression, name or literal, e.g. $source$.Count() > 0.");
             default:
-                return PatternCompileResult.Failure($"'match' is a {expression.Kind()} ({rule.Match.Trim()}), which Sagaro Rules can't match yet. " + Supported);
+                return PatternCompileResult.Failure($"'match' is a {expression.Kind()} ({match.Trim()}), which Sagaro Rules can't match yet. " + Supported);
         }
 
         PatternCompileResult Success(SyntaxNode root, PatternRootKind kind, string key) =>

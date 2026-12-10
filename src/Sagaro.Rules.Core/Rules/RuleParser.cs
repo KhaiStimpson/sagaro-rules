@@ -119,7 +119,11 @@ public static class RuleParser
 
                 break;
             case "match":
-                rule.Match = c.Scalar(entry) ?? "";
+                foreach (string pattern in c.List(entry))
+                {
+                    rule.Matches.Add(pattern);
+                }
+
                 break;
             case "replace":
                 rule.Replace = c.Scalar(entry);
@@ -270,9 +274,11 @@ public static class RuleParser
         {
             c.Error(Rule.KeyLocation.FileStart, "This rule has nothing to check. Add one of 'match' (a C# pattern), 'require' or 'forbid'.");
         }
-        else if (kinds.Count == 1 && kinds[0] == "match" && string.IsNullOrWhiteSpace(rule.Match))
+        else if (kinds.Count == 1 && kinds[0] == "match" && (rule.Matches.Count == 0 || rule.Matches.Any(string.IsNullOrWhiteSpace)))
         {
-            c.Error(rule.LocationOf("match"), "'match' is empty. Write the C# code to look for, e.g. match: \"System.DateTime.Now\".");
+            c.Error(rule.LocationOf("match"), rule.Matches.Count > 1
+                ? $"Pattern {rule.Matches.IndexOf(rule.Matches.First(string.IsNullOrWhiteSpace)) + 1} of 'match' is empty. Write the C# code to look for, or remove the item."
+                : "'match' is empty. Write the C# code to look for, e.g. match: \"System.DateTime.Now\", or a list of patterns.");
         }
 
         if (rule.Require is { } require && kinds.Count == 1)

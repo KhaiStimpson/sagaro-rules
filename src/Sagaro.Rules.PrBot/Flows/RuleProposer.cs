@@ -37,9 +37,9 @@ public sealed partial class RuleProposer(IGitHubApi github, IOptions<PrBotOption
             GitHubResult<RepoFile> file = await github.GetFileAsync(repo, entry.Path, baseBranch.Sha, cancellationToken);
             if (file.IsSuccess
                 && RuleParser.Parse(entry.Path, file.Value.Text).Rule is { Kind: RuleKind.Match } existing
-                && RuleEquivalence.Covers(existing.Match, existing.Replace, proposal.Draft.Match, proposal.Draft.Replace))
+                && existing.Matches.FirstOrDefault(m => RuleEquivalence.Covers(m, existing.Replace, proposal.Draft.Match, proposal.Draft.Replace)) is { } covering)
             {
-                return new ProposalResult(ProposalStatus.AlreadyExists, Existing: new ExistingRule(RuleIds.Normalize(existing.Id), entry.Path, existing.Match));
+                return new ProposalResult(ProposalStatus.AlreadyExists, Existing: new ExistingRule(RuleIds.Normalize(existing.Id), entry.Path, covering));
             }
         }
 
