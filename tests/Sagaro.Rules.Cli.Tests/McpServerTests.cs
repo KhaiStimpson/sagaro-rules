@@ -119,6 +119,31 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
     }
 
     [Fact]
+    public async Task Given_a_server_still_loading_When_a_post_edit_check_asks_if_ready_Then_it_is_turned_away_at_once_and_answered_once_loaded()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        await repo.InitGitAsync();
+        using StoreHome store = new();
+        using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
+        using CancellationTokenSource stop = new();
+        string root = Sagaro.Rules.Cli.Store.RepoIdentity.Resolve(repo.Root).Root;
+        Task serving = HookPipe.ServeAsync(HookPipe.NameFor(root), tools, TextWriter.Null, stop.Token);
+        JsonObject request() => new() { ["files"] = new JsonArray(repo.PathOf("src/Shop.Web/Logging.cs")), ["ifReady"] = true };
+
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        JsonObject? loading = await HookPipe.CheckAsync(root, request(), TimeSpan.FromMinutes(2), Ct);
+        watch.Stop();
+        await tools.Server.WorkspaceAsync(Ct);
+        JsonObject? loaded = await HookPipe.CheckAsync(root, request(), TimeSpan.FromMinutes(2), Ct);
+        await stop.CancelAsync();
+        await serving;
+
+        loading!["ok"]!.GetValue<bool>().ShouldBeFalse(loading.ToJsonString());
+        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5));
+        loaded!["ok"]!.GetValue<bool>().ShouldBeTrue(loaded.ToJsonString());
+    }
+
+    [Fact]
     public async Task Given_a_running_server_When_a_hook_asks_for_the_changes_since_a_ref_Then_it_answers()
     {
         await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");

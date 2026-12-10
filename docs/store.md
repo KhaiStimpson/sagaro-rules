@@ -109,9 +109,9 @@ and sets them (`sagaro-rules config set claude.prePr blockErrors [--repo]`).
 store:
   enabled: true              # false: no tool reads the store (same as --no-store everywhere)
 claude:
-  rules: sessionStart        # sessionStart: a summary of the active rules is added when a session starts | mcpOnly | off
+  rules: mcpOnly             # mcpOnly: Claude looks rules up with list_rules | sessionStart: a summary is added when a session starts | off
   prePr: report              # report | blockErrors | blockNew | off: the check before `gh pr create` and PR-creation tools
-  postEdit: off              # on: check each edited .cs file (through the running MCP server) | off
+  postEdit: on               # on: check each edited .cs file (through the running MCP server) | off
   silencing: ask             # ask: #pragma/NoWarn/.editorconfig none/baseline growth for SR ids asks you first | off
   mcp: on                    # off: the MCP server offers no tools
   fromReviews: on            # off: /sagaro-from-reviews stops at once
@@ -123,9 +123,9 @@ claude:
 | Setting | Default | Off means |
 |---|---|---|
 | `store.enabled` | `true` | Store ignored by the CLI, serve, MCP, the package wiring and install-local (the build-time switches are below) |
-| `claude.rules` | `sessionStart` | `mcpOnly`: no summary at session start; Claude finds rules with the `list_rules` tool. `off`: neither |
+| `claude.rules` | `mcpOnly` | `sessionStart`: a summary of the active rules is added when a session starts. `off`: no summary and no rule lookup hint |
 | `claude.prePr` | `report` | No check before a PR is created |
-| `claude.postEdit` | `off` | (default) no check after edits |
+| `claude.postEdit` | `on` | No check after edits; findings reach Claude from builds and the pre-PR check |
 | `claude.silencing` | `ask` | Claude may add suppressions without asking |
 | `claude.mcp` | `on` | The MCP server lists no tools |
 | `claude.fromReviews`, `claude.ruleFromCorrection` | `on` | The skill says it is switched off and stops |

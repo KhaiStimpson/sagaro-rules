@@ -34,8 +34,8 @@ Check the manifests with `claude plugin validate ./extensions/claude` and `claud
 
 ```powershell
 sagaro-rules config set claude.prePr off          # or report, blockErrors, blockNew
-sagaro-rules config set claude.rules mcpOnly      # no summary at session start
-sagaro-rules config set claude.postEdit on        # check edited .cs files (off by default)
+sagaro-rules config set claude.rules sessionStart # add a rules summary at session start (off by default)
+sagaro-rules config set claude.postEdit off       # don't check edited .cs files (on by default)
 sagaro-rules config set claude.silencing off --repo
 ```
 

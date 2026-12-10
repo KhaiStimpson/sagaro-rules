@@ -324,7 +324,7 @@ don't report twice.
 `sagaro-rules export --format claude-md [path] [--output CLAUDE.md]` writes the active rules (every layer) as a compact
 Markdown summary, one line per rule with what it flags and the fix. With `--output` it replaces the block between the
 `<!-- sagaro-rules:begin -->` and `<!-- sagaro-rules:end -->` markers and keeps the rest of the file. Claude's
-SessionStart hook injects the same summary, so the export is optional.
+SessionStart hook can inject the same summary (`claude.rules: sessionStart`), so the export is optional.
 
 ## `config`
 

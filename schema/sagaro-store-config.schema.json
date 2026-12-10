@@ -22,15 +22,15 @@
       "additionalProperties": false,
       "properties": {
         "rules": {
-          "description": "How the active rules reach Claude: a summary when a session starts, only through the MCP server's list_rules tool, or not at all. Default: sessionStart.",
+          "description": "How the active rules reach Claude: a summary when a session starts, only through the MCP server's list_rules tool, or not at all. Default: mcpOnly (findings reach Claude from the analyzer, the post-edit check and the pre-PR check; the rules themselves stay out of the prompt).",
           "enum": [
-            "sessionStart",
             "mcpOnly",
+            "sessionStart",
             "off",
             true,
             false
           ],
-          "default": "sessionStart"
+          "default": "mcpOnly"
         },
         "prePr": {
           "description": "The check before gh pr create and PR-creation tools: report findings, block on error findings, block on any new finding, or skip it. Default: report.",
@@ -45,14 +45,14 @@
           "default": "report"
         },
         "postEdit": {
-          "description": "Check each .cs file Claude edits, through the running MCP server. Default: off.",
+          "description": "Check each .cs file Claude edits, through the running MCP server (skipped while it is still loading the solution). Default: on.",
           "enum": [
-            "off",
             "on",
+            "off",
             true,
             false
           ],
-          "default": "off"
+          "default": "on"
         },
         "silencing": {
           "description": "Ask before #pragma warning disable SR..., NoWarn with SR ids, .editorconfig severity none for SR ids, or a growing baseline. Default: ask.",
@@ -120,7 +120,7 @@
     {
       "claude": {
         "prePr": "blockErrors",
-        "postEdit": "on"
+        "rules": "sessionStart"
       }
     },
     {
