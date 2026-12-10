@@ -106,6 +106,12 @@ public sealed class CompiledRuleSet
         if (rule.Kind != RuleKind.Match)
         {
             // require / forbid: checked by RequireCheck / ForbidCheck, no pattern.
+            if (MessagePlaceholders.Problem(rule) is { } problem)
+            {
+                errors.Add(Error(rule, "message", problem));
+                return null;
+            }
+
             return new CompiledRule(rule, ImmutableArray<CompiledPattern>.Empty, CompiledScope.Create(rule));
         }
 

@@ -2,7 +2,7 @@
 id: SR0020
 title: Keep EF Core and ASP.NET Core out of the Domain
 severity: warning
-message: "Bookings.Domain must not depend on EF Core or ASP.NET Core; configure persistence in Bookings.Infrastructure"
+message: "Bookings.Domain must not use $namespace$ ($symbol$); configure persistence in Bookings.Infrastructure and keep the web in Bookings.Api"
 helpUrl: https://engineering.bookings.example/rules/SR0020-domain-layer.html
 forbid:
   namespaces: [Microsoft.EntityFrameworkCore, Microsoft.AspNetCore]

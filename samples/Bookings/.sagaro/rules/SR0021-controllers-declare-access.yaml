@@ -3,7 +3,7 @@
 id: SR0021
 title: Controllers must say who can call them
 severity: error
-message: "Add [Authorize] (with a policy where it applies) or, for public endpoints, [AllowAnonymous]"
+message: "$target$ must say who can call it: add [Authorize] (with a policy where it applies) or, for public endpoints, [AllowAnonymous]"
 helpUrl: https://engineering.bookings.example/rules/SR0021-controllers-declare-access.html
 require:
   on: class

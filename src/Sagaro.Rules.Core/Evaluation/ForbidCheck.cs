@@ -57,7 +57,9 @@ internal sealed class ForbidCheck
             }
 
             SyntaxNode node = ReportNode(name);
-            string message = rule.Rule.Message is { Length: > 0 } m ? m : $"{_project} must not use {ns} ({Display(symbol)}).";
+            string message = rule.Rule.Message is { Length: > 0 } m
+                ? MessagePlaceholders.Fill(m, new Dictionary<string, string>(StringComparer.Ordinal) { ["symbol"] = Display(symbol), ["namespace"] = ns, ["project"] = _project })
+                : $"{_project} must not use {ns} ({Display(symbol)}).";
             yield return new RuleFinding(rule.Rule, node, message, null, ImmutableArray<string>.Empty, node.Span, ImmutableArray<string>.Empty);
         }
     }

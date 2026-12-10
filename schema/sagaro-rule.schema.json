@@ -23,7 +23,7 @@
       "default": "warning"
     },
     "message": {
-      "description": "What the diagnostic says. $placeholders$ from 'match' are filled with the matched code. Defaults to the title.",
+      "description": "What the diagnostic says. $placeholders$ from 'match' are filled with the matched code; a forbid rule can use $symbol$, $namespace$ and $project$, a require rule $target$ and $attributes$. Defaults to the title.",
       "type": "string"
     },
     "enabled": {
