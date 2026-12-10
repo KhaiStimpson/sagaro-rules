@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # Claude Code agent worktrees
 .claude/
+
+# The CLI's server publish profile holds no secrets (it builds the folder the IDE extensions bundle)
+!src/Sagaro.Rules.Cli/Properties/PublishProfiles/server.pubxml
