@@ -1,0 +1,2083 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>sagaro-rules</name>
+    </assembly>
+    <members>
+        <member name="T:Sagaro.Rules.Cli.Authoring.RuleCreation">
+            <summary>A rule file written (or, for a dry run, what would be written), or why not.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Authoring.RuleCreation.ProjectsToReload">
+            <summary>The csproj files the new rule applies to: an IDE reloads them so the new file is picked up.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Authoring.RuleCreation.Layer">
+            <summary>The layer the file is at (an edited rule keeps its own).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Authoring.RuleCreator">
+            <summary>
+            Writes a draft as a rule file: a repo rule in <c>&lt;root&gt;/.sagaro/rules/</c>, a project rule next to the csproj, or a
+            rule in one of the user store's layers (docs/store.md).
+            A new rule gets the next free id; a draft that carries the id of an existing rule file overwrites that file (editing).
+            Used by <c>discover --accept</c>, <c>pr-scan --create</c> and serve's <c>createRule</c>.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Authoring.RuleCreator.Create(Sagaro.Rules.Cli.Serve.Protocol.RuleDraftDto,Sagaro.Rules.Core.Authoring.RuleLayer,System.String,System.String,System.Collections.Generic.IReadOnlyList{Microsoft.CodeAnalysis.Project},System.Boolean,System.String,Sagaro.Rules.Cli.Workspace.RuleSources)">
+            <summary>
+            Writes <paramref name="draft"/> at <paramref name="layer"/>. Store layers (global, user repo, user project) need
+            <paramref name="sources"/> with a store; their new ids come from <c>SR4000</c>-<c>SR4999</c>, the repo's from
+            <c>SR0001</c>-<c>SR3999</c>, never clashing with an id the repo or the store already uses.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Authoring.RuleCreator.ProjectsToReload(Sagaro.Rules.Cli.Serve.Protocol.RuleDraftDto,Sagaro.Rules.Core.Authoring.RuleLayer,System.String,System.String,System.Collections.Generic.IReadOnlyList{Microsoft.CodeAnalysis.Project})">
+            <summary>The csproj files whose rules change: the project itself, or every project the repo rule reaches (and its scope allows).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Authoring.RuleCreator.ProjectsUnderRoot(System.String,System.Collections.Generic.IReadOnlyList{Microsoft.CodeAnalysis.Project},System.Func{Microsoft.CodeAnalysis.Project,System.Boolean})">
+            <summary>The csproj files of the projects whose rule root is <paramref name="root"/> (they read its <c>.sagaro</c>), sorted.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Authoring.RuleCreator.FoldersWithRules(System.String,System.Int32)">
+            <summary>Folders under <paramref name="root"/> holding <c>.sagaro/rules</c> (when no workspace is loaded), skipping build output.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Baselines.BaselineService">
+            <summary>
+            Today's violations as baseline entries (fingerprinted exactly as the analyzer does, relative to the repo root), and
+            reading and writing <c>&lt;root&gt;/.sagaro/baseline/&lt;id&gt;.json</c>.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Baselines.BaselineService.CollectAsync(Sagaro.Rules.Cli.Workspace.LoadedWorkspace,Microsoft.CodeAnalysis.Solution,System.Threading.CancellationToken)">
+            <summary>Every effective rule (by id) and its current violations.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Baselines.BaselineService.CollectAsync(Sagaro.Rules.Cli.Workspace.LoadedWorkspace,Microsoft.CodeAnalysis.Solution,System.Func{Sagaro.Rules.Core.Rules.Rule,System.String},System.Threading.CancellationToken)">
+            <summary>As above, with each rule's entries relative to <paramref name="rootFor"/> (the folder its baseline is relative to).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Baselines.BaselineService.TargetFor(Sagaro.Rules.Cli.Workspace.LoadedWorkspace,Sagaro.Rules.Core.Rules.Rule,System.Boolean)">
+            <summary>
+            Where a rule's baseline goes: the store's <c>repos/&lt;key&gt;/baseline/</c> for a store rule (or any rule with
+            <paramref name="forceStore"/>), relative to the repo root; else the repo's <c>.sagaro/baseline/</c>.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Baselines.BaselineService.AllBaselines(Sagaro.Rules.Cli.Workspace.LoadedWorkspace)">
+            <summary>Every baseline file (repo and store), by rule id; a rule can have one of each.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Baselines.BaselineService.Load(Sagaro.Rules.Cli.Workspace.LoadedWorkspace)">
+            <summary>Every baseline the analyzer would see for this workspace (repo and store, merged).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Baselines.BaselineService.Read(Sagaro.Rules.Cli.Baselines.BaselineTarget,System.String)">
+            <summary>The baseline at <paramref name="target"/>, null when there is none, or the parse error.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Baselines.BaselineService.Read(System.String,System.String)">
+            <summary>The baseline on disk for <paramref name="ruleId"/>, null when there is none, or the parse error.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Baselines.BaselineService.RuleIdsWithBaselines(System.String)">
+            <summary>Every baseline file at the root, by rule id.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Baselines.BaselineTarget">
+            <summary>A baseline file and the folder its entries' paths are relative to.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Baselines.BaselineTarget.#ctor(System.String,System.String,System.Boolean)">
+            <summary>A baseline file and the folder its entries' paths are relative to.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Baselines.BaselineTarget.Display">
+            <summary>For a store file: its path from the store folder (<c>repos/github.com/o/r/baseline/SR4001.json</c>).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Baselines.RuleViolations">
+            <summary>One rule and its violations today, as baseline entries.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Baselines.RuleViolations.#ctor(Sagaro.Rules.Core.Rules.Rule)">
+            <summary>One rule and its violations today, as baseline entries.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.CliApp">
+            <summary>The <c>sagaro-rules</c> command line. Usage errors exit with <see cref="F:Sagaro.Rules.Cli.ExitCodes.UsageError"/>.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.CliApp.NoStoreOption">
+            <summary>Every command reads the store unless this is given (or <c>SAGARO_NO_STORE=1</c>, or <c>store.enabled: false</c>).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.CliEnvironment">
+            <summary>
+            Where a command reads and writes: the console in the real tool, string writers and a temp folder in tests.
+            Colour is only used on a real terminal without <c>NO_COLOR</c>, and never carries meaning on its own.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.CliEnvironment.StoreHome">
+            <summary>
+            The user store's folder (<c>SAGARO_HOME</c> or <c>~/.sagaro</c>), or null when the store is off for this run
+            (<c>--no-store</c>, <c>SAGARO_NO_STORE=1</c>; tests pass their own folder or none).
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.CliEnvironment.Store">
+            <summary>The user store, or null when it is off (no home, or <c>store.enabled: false</c> in its config).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.CliEnvironment.PullRequests">
+            <summary><c>promote --pr</c>: opens the PR (git and gh; tests swap in a fake).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.CliEnvironment.WithoutStore">
+            <summary>The same environment with the store switched off (<c>--no-store</c>).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.CliEnvironment.ProtocolInput">
+            <summary>serve: the JSON-RPC input (stdin unless a test passes a pipe).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.CliEnvironment.ProtocolOutput">
+            <summary>serve: the JSON-RPC output (the real stdout, taken before <see cref="M:System.Console.SetOut(System.IO.TextWriter)"/>).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.CliEnvironment.Paint(System.String,System.ConsoleColor)">
+            <summary><paramref name="text"/> in a colour on a terminal; the text itself always says the same thing.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.CliJson">
+            <summary><c>--format json</c>: camelCase, indented, nulls left out, enums as strings.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.AdoptCommand">
+            <summary>
+            <c>sagaro-rules adopt</c>: copies the repo's rules into the user store (docs/store.md), by default the global layer so
+            they follow you to other repos, each with a store id (<c>SR4000</c>-<c>SR4999</c>). In this repo the copies are
+            duplicates of the repo's rules and are skipped.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.BaselineCommand">
+            <summary>
+            <c>sagaro-rules baseline &lt;id&gt;|--all [--update]</c> and <c>baseline status</c>: record today's violations so they are
+            reported as hidden, then burn them down. A baseline only ever shrinks.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.BenchCommand">
+            <summary>
+            <c>sagaro-rules bench</c> (hidden): load time, rule set compile time (cold, warm, cached), whole-solution evaluation
+            time and per-document cost, for docs/performance.md.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.CheckCommand">
+            <summary>
+            <c>sagaro-rules check</c>: the rules' findings for the solution, some files, or what changed since a ref, the way
+            the analyzer reports them (repo and user store rules, baselined findings left out). What Claude's pre-PR hook runs.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.CheckCommand.CheckAsync(Sagaro.Rules.Cli.Workspace.LoadedWorkspace,Microsoft.CodeAnalysis.Solution,Sagaro.Rules.Cli.Git.ChangedLines,System.Boolean,System.Threading.CancellationToken)">
+            <summary>The findings in <paramref name="solution"/> (only changed lines or files when <paramref name="changes"/> is given), baselines applied.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.CommandSupport">
+            <summary>Options and steps the commands share: the solution path, <c>--format</c>, and loading with a progress line.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.CommandSupport.LayerOption(System.String,System.String)">
+            <summary><c>--layer</c>: <c>repo</c> (the default), <c>project</c>, <c>global</c>, <c>user-repo</c> or <c>user-project</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.CommandSupport.Describe(Sagaro.Rules.Cli.Workspace.LoadedWorkspace,System.String,Sagaro.Rules.Core.Authoring.RuleLayer)">
+            <summary>A path as people read it: repo-relative for repo files, <c>user store: repos/.../x.yaml</c> for store files.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.CommandSupport.StoreRelative(Sagaro.Rules.Cli.Workspace.LoadedWorkspace,System.String)">
+            <summary>A store file's path relative to the store folder (forward slashes).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.CommandSupport.LoadAsync(Sagaro.Rules.Cli.CliEnvironment,System.String,System.Threading.CancellationToken)">
+            <summary>Loads the workspace, writing progress and partial-load warnings to stderr; null (with the message written) on failure.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.ConfigCommand">
+            <summary>
+            <c>sagaro-rules config</c>: shows and changes the user store's settings (docs/store.md, "Settings"):
+            <c>~/.sagaro/config.yaml</c>, or with <c>--repo</c> the current repo's <c>~/.sagaro/repos/&lt;key&gt;/config.yaml</c>.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.DiscoverCommand">
+            <summary><c>sagaro-rules discover</c>: rules the code already implies; <c>--dismiss</c> or <c>--accept</c> one.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.ExportCommand">
+            <summary><c>sagaro-rules export --format claude-md</c>: the active rules (every layer) as a Markdown summary, e.g. for CLAUDE.md.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.FixAllCommand">
+            <summary><c>sagaro-rules fix-all</c>: applies every replace rule's fix across the solution (or prints the diff).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.HookCommand">
+            <summary>
+            <c>sagaro-rules hook &lt;event&gt;</c>: Claude Code's hooks (docs/claude-code.md). Each reads the hook's JSON on stdin and the
+            user's settings, and prints the hook's JSON answer, or nothing when it has nothing to say or is switched off. A hook
+            never fails Claude's action because of its own problem: errors are reported, then it gets out of the way.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Commands.HookCommand.PrePrHookTimeoutSeconds">
+            <summary>The pre-pr hook's <c>timeout</c> in extensions/claude/hooks/hooks.json: Claude Code kills the hook after it.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Commands.HookCommand.PrePrDeadline">
+            <summary>
+            How long pre-pr may take in all (git, the warm server or a fresh check), safely under
+            <see cref="F:Sagaro.Rules.Cli.Commands.HookCommand.PrePrHookTimeoutSeconds"/>: a killed hook doesn't block, so the hook has to answer itself in time.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.RunAsync(Sagaro.Rules.Cli.CliEnvironment,System.String,System.Text.Json.Nodes.JsonObject,System.Threading.CancellationToken)">
+            <summary>The answer for one hook event, or null for "nothing to add".</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.RunAsync(Sagaro.Rules.Cli.CliEnvironment,System.String,System.Text.Json.Nodes.JsonObject,System.TimeSpan,System.Threading.CancellationToken)">
+            <summary>The answer for one hook event, with pre-pr given <paramref name="prePrDeadline"/> in all.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.IsPullRequestCreation(System.Text.Json.Nodes.JsonObject)">
+            <summary>
+            True for a PR being created: <c>gh pr create</c> in a shell command (Claude Code's Bash tool, or its PowerShell tool
+            on Windows), or a PR-creation tool (any MCP server).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.Unfinished(System.String,System.String,System.TimeSpan)">
+            <summary>The answer when the check didn't finish by the deadline: a blocking mode denies the PR, report mode says so.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.CheckChangesAsync(Sagaro.Rules.Cli.CliEnvironment,Sagaro.Rules.Cli.Store.RepoIdentity,System.String,System.String,System.TimeSpan,System.Threading.CancellationToken)">
+            <summary>
+            The check, through the warm MCP server when one is listening, else a fresh <c>check</c> (loads the solution). A
+            server that took the request but didn't answer in time isn't retried with a fresh check: that would only be slower.
+            (null, null) means the deadline passed.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.BaseRefAsync(System.String,System.Text.Json.Nodes.JsonObject,System.Threading.CancellationToken)">
+            <summary><c>--base X</c> / <c>-B X</c> from the command, a PR tool's <c>base</c>, else origin's default branch.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.Silencing(System.String,System.Text.Json.Nodes.JsonObject)">
+            <summary>
+            An edit that silences an SR rule: more <c>#pragma warning disable SR...</c> or <c>[SuppressMessage]</c> for an SR id,
+            SR ids added to <c>NoWarn</c>, <c>dotnet_diagnostic.SR....severity = none/silent</c>, or a baseline that grows.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.Silencers(System.String,System.String,System.String)">
+            <summary>Each way <paramref name="after"/> silences an SR rule more than <paramref name="before"/> did.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.GhPrCreate">
+            <remarks>
+            Pattern:<br/>
+            <code>\\bgh(\\.exe)?\\s+pr\\s+create\\b</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ Match the string "gh".<br/>
+            ○ Optional (greedy).<br/>
+                ○ 1st capture group.<br/>
+                    ○ Match the string ".exe".<br/>
+            ○ Match a whitespace character atomically at least once.<br/>
+            ○ Match the string "pr".<br/>
+            ○ Match a whitespace character atomically at least once.<br/>
+            ○ Match the string "create".<br/>
+            ○ Match if at a word boundary.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.PrTool">
+            <remarks>
+            Pattern:<br/>
+            <code>(create_pull_request|pull_request_create|create_pr)$</code><br/>
+            Options:<br/>
+            <code>RegexOptions.IgnoreCase</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ 1st capture group.<br/>
+                ○ Match with 3 alternative expressions.<br/>
+                    ○ Match a sequence of expressions.<br/>
+                        ○ Match a character in the set [Cc].<br/>
+                        ○ Match a character in the set [Rr].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                        ○ Match a character in the set [Aa].<br/>
+                        ○ Match a character in the set [Tt].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                        ○ Match '_'.<br/>
+                        ○ Match a character in the set [Pp].<br/>
+                        ○ Match a character in the set [Uu].<br/>
+                        ○ Match a character in the set [Ll] exactly 2 times.<br/>
+                        ○ Match '_'.<br/>
+                        ○ Match a character in the set [Rr].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                        ○ Match a character in the set [Qq].<br/>
+                        ○ Match a character in the set [Uu].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                        ○ Match a character in the set [Ss].<br/>
+                        ○ Match a character in the set [Tt].<br/>
+                    ○ Match a sequence of expressions.<br/>
+                        ○ Match a character in the set [Pp].<br/>
+                        ○ Match a character in the set [Uu].<br/>
+                        ○ Match a character in the set [Ll] exactly 2 times.<br/>
+                        ○ Match '_'.<br/>
+                        ○ Match a character in the set [Rr].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                        ○ Match a character in the set [Qq].<br/>
+                        ○ Match a character in the set [Uu].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                        ○ Match a character in the set [Ss].<br/>
+                        ○ Match a character in the set [Tt].<br/>
+                        ○ Match '_'.<br/>
+                        ○ Match a character in the set [Cc].<br/>
+                        ○ Match a character in the set [Rr].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                        ○ Match a character in the set [Aa].<br/>
+                        ○ Match a character in the set [Tt].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                    ○ Match a sequence of expressions.<br/>
+                        ○ Match a character in the set [Cc].<br/>
+                        ○ Match a character in the set [Rr].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                        ○ Match a character in the set [Aa].<br/>
+                        ○ Match a character in the set [Tt].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                        ○ Match '_'.<br/>
+                        ○ Match a character in the set [Pp].<br/>
+                        ○ Match a character in the set [Rr].<br/>
+            ○ Match if at the end of the string or if before an ending newline.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.BaseOption">
+            <remarks>
+            Pattern:<br/>
+            <code>\\s(?:--base|-B)[ =](?&lt;base&gt;"[^"]+"|'[^']+'|\\S+)</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match a whitespace character.<br/>
+            ○ Match '-'.<br/>
+            ○ Match with 2 alternative expressions.<br/>
+                ○ Match the string "-base".<br/>
+                ○ Match 'B'.<br/>
+            ○ Match a character in the set [ =].<br/>
+            ○ "base" capture group.<br/>
+                ○ Match with 3 alternative expressions, atomically.<br/>
+                    ○ Match a sequence of expressions.<br/>
+                        ○ Match '"'.<br/>
+                        ○ Match a character other than '"' atomically at least once.<br/>
+                        ○ Match '"'.<br/>
+                    ○ Match a sequence of expressions.<br/>
+                        ○ Match '\''.<br/>
+                        ○ Match a character other than '\'' atomically at least once.<br/>
+                        ○ Match '\''.<br/>
+                    ○ Match any character other than a whitespace character atomically at least once.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.PragmaDisable">
+            <remarks>
+            Pattern:<br/>
+            <code>#\\s*pragma\\s+warning\\s+disable\\b[^\\r\\n]*</code><br/>
+            Options:<br/>
+            <code>RegexOptions.IgnoreCase</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match '#'.<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match a character in the set [Pp].<br/>
+            ○ Match a character in the set [Rr].<br/>
+            ○ Match a character in the set [Aa].<br/>
+            ○ Match a character in the set [Gg].<br/>
+            ○ Match a character in the set [Mm].<br/>
+            ○ Match a character in the set [Aa].<br/>
+            ○ Match a whitespace character atomically at least once.<br/>
+            ○ Match a character in the set [Ww].<br/>
+            ○ Match a character in the set [Aa].<br/>
+            ○ Match a character in the set [Rr].<br/>
+            ○ Match a character in the set [Nn].<br/>
+            ○ Match a character in the set [Ii].<br/>
+            ○ Match a character in the set [Nn].<br/>
+            ○ Match a character in the set [Gg].<br/>
+            ○ Match a whitespace character atomically at least once.<br/>
+            ○ Match a character in the set [Dd].<br/>
+            ○ Match a character in the set [Ii].<br/>
+            ○ Match a character in the set [Ss].<br/>
+            ○ Match a character in the set [Aa].<br/>
+            ○ Match a character in the set [Bb].<br/>
+            ○ Match a character in the set [Ll].<br/>
+            ○ Match a character in the set [Ee].<br/>
+            ○ Match if at a word boundary.<br/>
+            ○ Match a character in the set [^\n\r] atomically any number of times.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.SuppressMessage">
+            <remarks>
+            Pattern:<br/>
+            <code>SuppressMessage\\s*\\([^)]*\\)</code><br/>
+            Options:<br/>
+            <code>RegexOptions.IgnoreCase</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match a character in the set [Ss].<br/>
+            ○ Match a character in the set [Uu].<br/>
+            ○ Match a character in the set [Pp] exactly 2 times.<br/>
+            ○ Match a character in the set [Rr].<br/>
+            ○ Match a character in the set [Ee].<br/>
+            ○ Match a character in the set [Ss] exactly 2 times.<br/>
+            ○ Match a character in the set [Mm].<br/>
+            ○ Match a character in the set [Ee].<br/>
+            ○ Match a character in the set [Ss] exactly 2 times.<br/>
+            ○ Match a character in the set [Aa].<br/>
+            ○ Match a character in the set [Gg].<br/>
+            ○ Match a character in the set [Ee].<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match '('.<br/>
+            ○ Match a character other than ')' atomically any number of times.<br/>
+            ○ Match ')'.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.NoWarn">
+            <remarks>
+            Pattern:<br/>
+            <code>&lt;NoWarn&gt;[^&lt;]*&lt;/NoWarn&gt;</code><br/>
+            Options:<br/>
+            <code>RegexOptions.IgnoreCase</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match '&lt;'.<br/>
+            ○ Match a character in the set [Nn].<br/>
+            ○ Match a character in the set [Oo].<br/>
+            ○ Match a character in the set [Ww].<br/>
+            ○ Match a character in the set [Aa].<br/>
+            ○ Match a character in the set [Rr].<br/>
+            ○ Match a character in the set [Nn].<br/>
+            ○ Match '&gt;'.<br/>
+            ○ Match a character other than '&lt;' atomically any number of times.<br/>
+            ○ Match the string "&lt;/".<br/>
+            ○ Match a character in the set [Nn].<br/>
+            ○ Match a character in the set [Oo].<br/>
+            ○ Match a character in the set [Ww].<br/>
+            ○ Match a character in the set [Aa].<br/>
+            ○ Match a character in the set [Rr].<br/>
+            ○ Match a character in the set [Nn].<br/>
+            ○ Match '&gt;'.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.EditorConfigOff">
+            <remarks>
+            Pattern:<br/>
+            <code>dotnet_diagnostic\\.SR\\d{4}\\.severity\\s*=\\s*(none|silent)\\b</code><br/>
+            Options:<br/>
+            <code>RegexOptions.IgnoreCase</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match a character in the set [Dd].<br/>
+            ○ Match a character in the set [Oo].<br/>
+            ○ Match a character in the set [Tt].<br/>
+            ○ Match a character in the set [Nn].<br/>
+            ○ Match a character in the set [Ee].<br/>
+            ○ Match a character in the set [Tt].<br/>
+            ○ Match '_'.<br/>
+            ○ Match a character in the set [Dd].<br/>
+            ○ Match a character in the set [Ii].<br/>
+            ○ Match a character in the set [Aa].<br/>
+            ○ Match a character in the set [Gg].<br/>
+            ○ Match a character in the set [Nn].<br/>
+            ○ Match a character in the set [Oo].<br/>
+            ○ Match a character in the set [Ss].<br/>
+            ○ Match a character in the set [Tt].<br/>
+            ○ Match a character in the set [Ii].<br/>
+            ○ Match a character in the set [Cc].<br/>
+            ○ Match '.'.<br/>
+            ○ Match a character in the set [Ss].<br/>
+            ○ Match a character in the set [Rr].<br/>
+            ○ Match a Unicode digit exactly 4 times.<br/>
+            ○ Match '.'.<br/>
+            ○ Match a character in the set [Ss].<br/>
+            ○ Match a character in the set [Ee].<br/>
+            ○ Match a character in the set [Vv].<br/>
+            ○ Match a character in the set [Ee].<br/>
+            ○ Match a character in the set [Rr].<br/>
+            ○ Match a character in the set [Ii].<br/>
+            ○ Match a character in the set [Tt].<br/>
+            ○ Match a character in the set [Yy].<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match '='.<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ 1st capture group.<br/>
+                ○ Match with 2 alternative expressions.<br/>
+                    ○ Match a sequence of expressions.<br/>
+                        ○ Match a character in the set [Nn].<br/>
+                        ○ Match a character in the set [Oo].<br/>
+                        ○ Match a character in the set [Nn].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                    ○ Match a sequence of expressions.<br/>
+                        ○ Match a character in the set [Ss].<br/>
+                        ○ Match a character in the set [Ii].<br/>
+                        ○ Match a character in the set [Ll].<br/>
+                        ○ Match a character in the set [Ee].<br/>
+                        ○ Match a character in the set [Nn].<br/>
+                        ○ Match a character in the set [Tt].<br/>
+            ○ Match if at a word boundary.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.SrId">
+            <remarks>
+            Pattern:<br/>
+            <code>\\bSR\\d{4}\\b</code><br/>
+            Options:<br/>
+            <code>RegexOptions.IgnoreCase</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at a word boundary.<br/>
+            ○ Match a character in the set [Ss].<br/>
+            ○ Match a character in the set [Rr].<br/>
+            ○ Match a Unicode digit exactly 4 times.<br/>
+            ○ Match if at a word boundary.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.HookCommand.Fingerprint">
+            <remarks>
+            Pattern:<br/>
+            <code>"fingerprint"\\s*:</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match the string "\"fingerprint\"".<br/>
+            ○ Match a whitespace character atomically any number of times.<br/>
+            ○ Match ':'.<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.InstallLocalCommand">
+            <summary>
+            <c>sagaro-rules install-local</c> and <c>uninstall-local</c> (docs/store.md, "Local builds"): store rules in the IDE and
+            in local builds of repos that don't use the <c>Sagaro.Rules</c> package. Copies the analyzer and the MSBuild wiring to
+            <c>~/.sagaro/msbuild/local/</c> and drops one props file into MSBuild's per-user ImportBefore folder; that file acts
+            only in repos the store has entries for, and never in a project that already has the package.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Commands.InstallLocalCommand.VersionFileName">
+            <summary>In the installed folder: the sagaro-rules version that installed it (see <see cref="M:Sagaro.Rules.Cli.Commands.InstallLocalCommand.StaleWarning(Sagaro.Rules.Cli.Store.UserStore)"/>).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Commands.InstallLocalCommand.CliVersion">
+            <summary>This sagaro-rules' version, without the commit (<c>1.2.0</c>, <c>1.2.0-preview.1</c>).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.InstallLocalCommand.DefaultImportBeforeFolder">
+            <summary>
+            MSBuild's per-user ImportBefore folder for <c>Microsoft.Common.props</c>:
+            <c>$(MSBuildUserExtensionsPath)/Current/Imports/Microsoft.Common.props/ImportBefore</c>, where the user extensions
+            path is <c>%LOCALAPPDATA%\Microsoft\MSBuild</c> on Windows and <c>~/.local/share/Microsoft/MSBuild</c> elsewhere
+            (MSBuild uses the same special folder).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.InstallLocalCommand.ImportBeforeProps(System.String,System.String)">
+            <summary>
+            The ImportBefore file: points MSBuild at the copy in the store, and remembers the store's folder. Every MSBuild
+            project of this user evaluates it, so the paths go only into property values, MSBuild- and XML-escaped
+            (<see cref="T:Sagaro.Rules.Cli.LocalBuild.MsBuildText"/>), never into a condition's literal text or a comment: an apostrophe in a user name
+            (C:\Users\O'Brien) or a "--" in a folder name must not break every build on the machine. The installed files use
+            <c>_SagaroLocalDir</c> rather than <c>MSBuildThisFileDirectory</c>, which MSBuild doesn't escape (a <c>%41</c> or
+            <c>;</c> in the folder would then go wrong).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.InstallLocalCommand.InstalledFolder(System.String)">
+            <summary>
+            The analyzer folder an ImportBefore file points at (as written by <see cref="M:Sagaro.Rules.Cli.Commands.InstallLocalCommand.ImportBeforeProps(System.String,System.String)"/>, or by an older
+            sagaro-rules that wrote the path into the Import itself); null when it can't be read.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.InstallLocalCommand.StaleWarning(Sagaro.Rules.Cli.Store.UserStore)">
+            <summary>
+            A warning when the analyzer install-local copied into <paramref name="store"/> isn't this sagaro-rules' version
+            (local builds then run an older engine than the CLI); null when it matches or install-local isn't installed there.
+            One small file read.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.InstallLocalCommand.IsInstalledCopy(System.String)">
+            <summary>Only ever deletes a folder install-local made: <c>msbuild/local</c> holding its entry point.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.ListCommand">
+            <summary><c>sagaro-rules list</c>: every rule in the repo and the user store, with its layer and whether it runs. No solution load.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.ListCommand.Describe(Sagaro.Rules.Cli.Workspace.RuleInventory,Sagaro.Rules.Core.Rules.RuleShadowing)">
+            <summary>"SR4001 in .sagaro/rules/x.yaml shadows your store rule user store: global/rules/y.yaml ..."</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.McpCommand">
+            <summary><c>sagaro-rules mcp</c>: the MCP server Claude Code's plugin runs (stdio; docs/claude-code.md).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Commands.McpCommand.Directory(System.String,System.String)">
+            <summary><paramref name="given"/> when it is a real path (Claude Code may pass ${CLAUDE_PROJECT_DIR} unexpanded), else <paramref name="current"/>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.PromoteCommand">
+            <summary>
+            <c>sagaro-rules promote &lt;id&gt;</c>: moves a store rule into the repo (docs/store.md): a new id from
+            <c>SR0001</c>-<c>SR3999</c>, its examples run against the project, then the store copy removed. With <c>--pr</c>
+            the rule goes in a branch and PR instead (like the PR bot), and the store copy stays until the PR merges.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.PrScanCommand">
+            <summary>
+            <c>sagaro-rules pr-scan</c>: finds review suggestions made again and again ("Suggested 7 times by 3 reviewers.
+            Create a rule?"), from an exported JSON file or straight from GitHub; <c>--create &lt;n&gt;</c> writes cluster n as a rule.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.ServeCommand">
+            <summary><c>sagaro-rules serve</c>: the IDE extensions' JSON-RPC server on stdin/stdout (docs/protocol.md).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Commands.TestCommand">
+            <summary><c>sagaro-rules test</c>: every rule's examples, and every rule file's problems. What CI runs.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Discovery.DiscoveryService">
+            <summary>
+            Whole-solution discovery for the CLI and serve: every rule file the projects load counts as an existing rule
+            (whether or not the projects reference the package), and <c>.sagaro/dismissed.yaml</c> at the root is honoured.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Discovery.DiscoveryService.Dismissed(Sagaro.Rules.Cli.Workspace.LoadedWorkspace)">
+            <summary>The dismissed ids in the repo's <c>.sagaro/dismissed.yaml</c> and the store's <c>repos/&lt;key&gt;/dismissed.yaml</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Discovery.DiscoveryService.DismissalPath(System.String)">
+            <summary><c>&lt;root&gt;/.sagaro/dismissed.yaml</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Discovery.DiscoveryService.DismissInStore(Sagaro.Rules.Cli.Workspace.LoadedWorkspace,Sagaro.Rules.Core.Discovery.Suggestion,System.String)">
+            <summary>Adds (or replaces) an entry in the store's <c>dismissed.yaml</c> for this repo; returns the file's path.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Discovery.DiscoveryService.Dismiss(System.String,Sagaro.Rules.Core.Discovery.Suggestion,System.String)">
+            <summary>Adds (or replaces) an entry in <c>&lt;root&gt;/.sagaro/dismissed.yaml</c>; returns the file's path.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Discovery.DiscoveryService.ProjectOf(Sagaro.Rules.Cli.Workspace.LoadedWorkspace,Microsoft.CodeAnalysis.Solution,Sagaro.Rules.Core.Discovery.Suggestion)">
+            <summary>The project that holds the suggestion's first piece of evidence (where a project rule for it goes).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.ExitCodes">
+            <summary>What <c>sagaro-rules</c> exits with (docs/cli.md).</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.ExitCodes.Ok">
+            <summary>Everything passed, or the command did what was asked.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.ExitCodes.Failed">
+            <summary>A rule example failed, a rule file is broken, or there are new violations of an error rule.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.ExitCodes.UsageError">
+            <summary>The command line or the repo's configuration is wrong (unknown id, two solutions to choose from, ...).</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.ExitCodes.LoadFailed">
+            <summary>The solution or project didn't load.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Fixing.FileFix">
+            <summary>One file's text before and after fix-all, and how many fixes each rule made in it.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Fixing.FileFix.#ctor(System.String,Microsoft.CodeAnalysis.Text.SourceText,Microsoft.CodeAnalysis.Text.SourceText,System.Collections.Generic.IReadOnlyDictionary{System.String,System.Int32})">
+            <summary>One file's text before and after fix-all, and how many fixes each rule made in it.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Fixing.SolutionFixer">
+            <summary>
+            <c>fix-all</c>: applies every replace rule's fix with <see cref="T:Sagaro.Rules.Core.Evaluation.RuleFixer"/> (one pass per document, each using
+            added once), repeating while nested matches remain. Each document is fixed on its own fork of the solution.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Fixing.SolutionFixer.FixAsync(Sagaro.Rules.Cli.Workspace.LoadedWorkspace,Microsoft.CodeAnalysis.Solution,System.String,System.Threading.CancellationToken)">
+            <summary>As above, on <paramref name="solution"/> (a newer snapshot of the workspace, e.g. the MCP server's).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Fixing.SolutionFixer.Write(System.Collections.Generic.IEnumerable{Sagaro.Rules.Cli.Fixing.FileFix})">
+            <summary>Writes each fixed file back, keeping its encoding.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Fixing.UnifiedDiff">
+            <summary>A unified diff (<c>--- a/x</c>, <c>+++ b/x</c>, <c>@@</c> hunks with 3 lines of context), as git prints it.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Fixing.UnifiedDiff.Diff(System.String[],System.String[])">
+            <summary>Line diff: common prefix and suffix trimmed, then an LCS table over what's left.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Git.ChangedLines">
+            <summary>
+            What changed since a ref (<c>check --changed-since</c>): per file, the lines added or modified in the working tree
+            compared with the merge base of the ref and HEAD, plus untracked files (all their lines).
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Git.ChangedLines.Files">
+            <summary>Changed files (absolute paths).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Git.ChangedLines.Contains(System.String,System.Int32)">
+            <summary>True when <paramref name="line"/> (1-based) of <paramref name="file"/> was added or changed (every line of a new file).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Git.ChangedLines.SinceAsync(System.String,System.String,System.Threading.CancellationToken)">
+            <summary>The changes since <paramref name="reference"/>, or an error sentence (not a git repo, unknown ref).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Git.ChangedLines.WholeFiles(System.Collections.Generic.IEnumerable{System.String})">
+            <summary>Only these files, every line.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Git.ChangedLines.Parse(System.String,System.String)">
+            <summary>Parses <c>git diff --unified=0</c>: each <c>+++ b/path</c> and its <c>@@ -a,b +c,d @@</c> hunks.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Git.ChangedLines.HunkRegex">
+            <remarks>
+            Pattern:<br/>
+            <code>^@@ -\\d+(?:,\\d+)? \\+(\\d+)(?:,(\\d+))? @@</code><br/>
+            Explanation:<br/>
+            <code>
+            ○ Match if at the beginning of the string.<br/>
+            ○ Match the string "@@ -".<br/>
+            ○ Match a Unicode digit greedily at least once.<br/>
+            ○ Optional (greedy).<br/>
+                ○ Match ','.<br/>
+                ○ Match a Unicode digit atomically at least once.<br/>
+            ○ Match the string " +".<br/>
+            ○ 1st capture group.<br/>
+                ○ Match a Unicode digit greedily at least once.<br/>
+            ○ Optional (greedy).<br/>
+                ○ Match ','.<br/>
+                ○ 2nd capture group.<br/>
+                    ○ Match a Unicode digit atomically at least once.<br/>
+            ○ Match the string " @@".<br/>
+            </code>
+            </remarks>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Git.ProcessRunner">
+            <summary>Runs a tool (git, gh) and captures its output; never throws for a missing tool (exit code -1).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Git.IRulePullRequests">
+            <summary>
+            Opens a PR that adds one rule file, the way the PR bot does (docs/pr-bot.md): a branch <c>sagaro-rules/SRxxxx-slug</c>
+            cut from the default branch, one commit, <c>feat(rules): add SRxxxx title</c>. The work happens in a temporary
+            worktree, so the user's checkout is never touched.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Git.GitHubRulePullRequests">
+            <summary>The real one: git (worktree, commit, push) and the GitHub CLI (<c>gh pr create</c>).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.LocalBuild.MsBuildText">
+            <summary>
+            Puts arbitrary text (paths, keys) into the MSBuild files sagaro-rules writes, so that no value can break a build:
+            MSBuild's own escaping first (<c>%</c>, <c>$</c>, <c>@</c>, <c>'</c>, <c>;</c>, <c>*</c>, <c>?</c>, <c>(</c>,
+            <c>)</c> become <c>%XX</c>, which MSBuild turns back into the character wherever the value is used as a path), then
+            XML's. Never in a comment: <c>--</c> isn't allowed there.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.LocalBuild.MsBuildText.Escape(System.String)">
+            <summary>The value MSBuild-escaped and XML-escaped, for a property's text or an attribute in double quotes.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.LocalBuild.MsBuildText.EscapeForMsBuild(System.String)">
+            <summary>MSBuild's escaping only (<c>%XX</c> for its special characters).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.LocalBuild.MsBuildText.Unescape(System.String)">
+            <summary>Undoes <see cref="M:Sagaro.Rules.Cli.LocalBuild.MsBuildText.EscapeForMsBuild(System.String)"/> (any <c>%XX</c> of two hex digits, as MSBuild does).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Mcp.HookPipe">
+            <summary>
+            How Claude Code's hooks reach the warm workspace: the MCP server listens on a named pipe per repo
+            (<c>sagaro-rules-&lt;hash of the repo root&gt;</c>, current user only) and answers one-line JSON check requests, so a
+            post-edit or pre-PR check takes milliseconds instead of a solution load. No server: the hook falls back or skips.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.HookPipe.ServeAsync(System.String,Sagaro.Rules.Cli.Mcp.McpTools,System.IO.TextWriter,System.Threading.CancellationToken)">
+            <summary>Serves check requests until <paramref name="cancellationToken"/> fires.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.HookPipe.CheckAsync(System.String,System.Text.Json.Nodes.JsonObject,System.TimeSpan,System.Threading.CancellationToken)">
+            <summary>Asks the warm server for a check; null when no server is listening (or it doesn't answer in time).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.HookPipe.AskAsync(System.String,System.Text.Json.Nodes.JsonObject,System.TimeSpan,System.Threading.CancellationToken)">
+            <summary>
+            Asks the warm server for a check, and says what happened: no server to connect to, an answer, no answer within
+            <paramref name="timeout"/> (or before <paramref name="cancellationToken"/> fired), or a connection that broke.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Mcp.PipeStatus">
+            <summary>What became of a check request over the pipe.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Mcp.PipeStatus.NoServer">
+            <summary>No server listens for this repo.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Mcp.PipeStatus.Answered">
+            <summary>The server answered (<see cref="P:Sagaro.Rules.Cli.Mcp.PipeReply.Answer"/>; its <c>ok</c> says whether the check ran).</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Mcp.PipeStatus.TimedOut">
+            <summary>The server took the request but didn't answer in time.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Mcp.PipeStatus.Dropped">
+            <summary>The connection broke, or the answer wasn't JSON.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Mcp.PipeReply">
+            <summary>A pipe request's outcome, and the server's answer when there is one.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.PipeReply.#ctor(Sagaro.Rules.Cli.Mcp.PipeStatus,System.Text.Json.Nodes.JsonObject)">
+            <summary>A pipe request's outcome, and the server's answer when there is one.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Mcp.HookReport">
+            <summary>A check's findings as the hooks read them (from the pipe, or from <c>check --format json</c>).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.HookReport.#ctor(System.Collections.Generic.IReadOnlyList{Sagaro.Rules.Cli.Mcp.HookFinding},System.Int32,System.Collections.Generic.IReadOnlyList{System.String})">
+            <summary>A check's findings as the hooks read them (from the pipe, or from <c>check --format json</c>).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Mcp.McpServer">
+            <summary>
+            <c>sagaro-rules mcp</c>: a Model Context Protocol server over stdio (newline-delimited JSON-RPC 2.0) for Claude Code.
+            It is a thin layer over serve's handlers (<see cref="T:Sagaro.Rules.Cli.Mcp.McpTools"/>): the workspace loads once in the background and stays
+            warm, so tools answer in milliseconds after the first. Logs go to stderr; stdout carries only protocol messages.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Mcp.McpServer.ProtocolVersions">
+            <summary>MCP revisions this server speaks; it answers with the client's when it knows it, else the newest.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.McpServer.RunAsync(System.IO.Stream,System.IO.Stream,System.Threading.CancellationToken)">
+            <summary>Reads requests until the input ends; each request is handled on its own task so a slow tool doesn't block ping.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.McpServer.HandleAsync(System.Text.Json.Nodes.JsonObject,System.Threading.CancellationToken)">
+            <summary>One message in, at most one response out (notifications get none).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Mcp.McpException">
+            <summary>A JSON-RPC error the client should see as-is.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.McpException.#ctor(System.Int32,System.String)">
+            <summary>A JSON-RPC error the client should see as-is.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Mcp.McpTools">
+            <summary>
+            The MCP tools (docs/claude-code.md): each calls the same handler serve uses, on a headless <see cref="T:Sagaro.Rules.Cli.Serve.SagaroServer"/> whose
+            workspace stays loaded. <c>create_rule</c> only writes a rule the engine has checked: its examples must pass and the
+            same draft must have been previewed with <c>preview_matches</c> first. <c>claude.mcp: off</c> hides every tool.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Mcp.McpTools.TextOptions">
+            <summary>Tool results: as <see cref="T:Sagaro.Rules.Cli.CliJson"/>, with \n line ends.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Mcp.McpTools.Server">
+            <summary>The headless server (the hook pipe shares it).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Mcp.McpTools.Settings">
+            <summary>The settings for this repo (defaults when the store is off).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.McpTools.IsToolFailure(System.Exception)">
+            <summary>
+            Failures a tool call can expect, which the model should read as the tool's answer: bad or missing arguments
+            (wrong JSON types included), files that aren't there or can't be read, and a workspace that isn't ready. Anything
+            else is a bug, and McpServer answers it as a JSON-RPC error (the server keeps running either way).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.McpTools.RunCheckAsync(System.String[],System.String,System.Boolean,System.Threading.CancellationToken)">
+            <summary>The same check the CLI runs, on the warm snapshot (used by the tool and by the hooks' pipe).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.McpTools.WithDiskText(Microsoft.CodeAnalysis.Solution,System.Collections.Generic.IEnumerable{System.String})">
+            <summary>
+            <paramref name="solution"/> with the named files as they are on disk now. The file watcher catches up only after a
+            quiet period, and a check right after an edit (the post-edit hook) must see the edit.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.McpTools.PreviewKey(Sagaro.Rules.Cli.Serve.Protocol.RuleDraftDto)">
+            <summary>What a preview has to have covered for create_rule to accept the draft: what it matches, not how it is worded.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.McpTools.Draft">
+            <summary>A rule draft (rule format v1, docs/rule-format.md), as serve's RuleDraft.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Mcp.McpTools.ToolFailure">
+            <summary>A tool result that is an error the model should read (isError: true).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Mcp.McpTools.ToolFailure.#ctor(System.String,System.Object)">
+            <summary>A tool result that is an error the model should read (isError: true).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.MSBuildSetup">
+            <summary>Registers the SDK's MSBuild once per process, before MSBuildWorkspace loads any MSBuild type.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.MSBuildSetup.Version">
+            <summary>The registered MSBuild's version, e.g. <c>18.0.4</c>; empty before registration.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.PrScan.GitFiles">
+            <summary><c>git show &lt;commit&gt;:&lt;path&gt;</c> in a repo; null when git, the commit or the file isn't there.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.PrScan.GitFiles.#ctor(System.String)">
+            <summary><c>git show &lt;commit&gt;:&lt;path&gt;</c> in a repo; null when git, the commit or the file isn't there.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.PrScan.GitHubReviewComments">
+            <summary>
+            Fetches the review comments of a repo's pull requests merged since a date, with the GitHub REST API
+            (<c>GET /repos/{owner}/{repo}/pulls?state=closed</c>, then <c>/pulls/{n}/comments</c>, 100 per page).
+            The token comes from <c>GITHUB_TOKEN</c>. Returns the comments as one JSON array, the same format <c>--input</c> reads.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.PrScan.GitHubReviewComments.#ctor(System.Net.Http.HttpClient)">
+            <summary>
+            Fetches the review comments of a repo's pull requests merged since a date, with the GitHub REST API
+            (<c>GET /repos/{owner}/{repo}/pulls?state=closed</c>, then <c>/pulls/{n}/comments</c>, 100 per page).
+            The token comes from <c>GITHUB_TOKEN</c>. Returns the comments as one JSON array, the same format <c>--input</c> reads.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.PrScan.PrScanner">
+            <summary>
+            Repetition mining over review comments: each <c>```suggestion</c> block becomes a before/after pair (from the file at
+            the commented commit when git has it, else from the comment's diff hunk), and <see cref="T:Sagaro.Rules.Core.Inference.SuggestionMiner"/> clusters
+            the pairs that normalize to the same rule.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.PrScan.PrScanner.Parse(System.String)">
+            <summary>Parses a JSON array of review comments (or GitHub's paged arrays concatenated into one); null with the reason when it can't.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.PrScan.PrScanner.Scan(System.Collections.Generic.IEnumerable{Sagaro.Rules.Cli.PrScan.ReviewComment},System.Func{System.String,System.String,System.String})">
+            <param name="comments">The review comments.</param>
+            <param name="fileAt">The file's text at a commit (<c>git show commit:path</c>), or null when it isn't available.</param>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.PrScan.PrScanner.CommentedLines(System.String,System.Int32)">
+            <summary>
+            The commented lines from a diff hunk: GitHub's <c>diff_hunk</c> ends at the comment's last line, so the last
+            <paramref name="count"/> lines of the new side (context and added lines) are what the suggestion replaces.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.PrScan.PrScanResult">
+            <summary>What pr-scan found: clusters of identical suggested fixes, largest first, and what couldn't be used.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.PrScan.PrScanResult.#ctor(System.Int32,System.Int32,System.Collections.Generic.IReadOnlyList{Sagaro.Rules.Core.Inference.SuggestionCluster},System.Collections.Generic.IReadOnlyList{System.String})">
+            <summary>What pr-scan found: clusters of identical suggested fixes, largest first, and what couldn't be used.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.PrScan.ReviewComment">
+            <summary>
+            One pull request review comment, in the shape GitHub's REST API returns it
+            (<c>GET /repos/{owner}/{repo}/pulls/{number}/comments</c>); unknown fields are ignored. Format: docs/cli.md.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.PrScan.ReviewComment.Line">
+            <summary>The last commented line in <see cref="P:Sagaro.Rules.Cli.PrScan.ReviewComment.CommitId"/>'s version of the file; null when the comment is outdated.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.PrScan.ReviewComment.PullRequestNumber">
+            <summary>Not a GitHub field: lets a hand-made export give the PR number directly.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.PrScan.ReviewComment.PullRequest">
+            <summary>The PR number, from <see cref="P:Sagaro.Rules.Cli.PrScan.ReviewComment.PullRequestNumber"/> or the end of <see cref="P:Sagaro.Rules.Cli.PrScan.ReviewComment.PullRequestUrl"/>; 0 when unknown.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.PrScan.ReviewUser">
+            <summary>A review comment's author.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.RepoPath">
+            <summary>Paths as the CLI shows them: relative to the repo root with forward slashes, when under it.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.ChangeKind">
+            <summary>What a changed file means to the server.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.DraftRule">
+            <summary>
+            A rule draft as the engine sees it: rendered to a rule file at an in-memory path (repo or project layer, so scope
+            globs resolve the same as after saving), parsed and compiled. Problems carry the draft field they're in.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Serve.DraftRule.PreviewId">
+            <summary>The id a draft without one is previewed and validated as (never written).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.DraftRule.Rule">
+            <summary>The parsed rule (null when the draft has no id after all).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.DraftRule.Rules">
+            <summary>Just this rule, compiled (empty when it can't run).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.DraftRule.FromPattern(System.String,System.String)">
+            <summary>A pattern (and optional replacement) as a draft.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.PreviewEngine">
+            <summary>
+            previewMatches: the draft runs through the real <see cref="T:Sagaro.Rules.Core.Evaluation.RuleEvaluator"/> (so scope applies) over every project's
+            documents. A text pre-filter on the pattern's key name skips documents (and whole projects' compilations) that can't match.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.PreviewEngine.TextNeedle(Sagaro.Rules.Core.Matching.CompiledPattern)">
+            <summary>
+            A name the document's text must contain for the pattern to match, or null when there is none to check. Binary,
+            unary and statement keys are <c>Kind:Name</c> (only the name is in the source), and literal keys are a literal kind.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.AmbiguityDto">
+            <summary>Shared code inference had to choose for.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.AmbiguityOption">
+            <summary>One reading of an ambiguous pair.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.CreateRuleParams">
+            <summary>→ createRule.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.CreateRuleParams.Layer">
+            <summary>repo | project, or (protocol 2) global | userRepo | userProject.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.CreateRuleParams.ProjectPath">
+            <summary>The csproj for a project or user project rule; null otherwise.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.CreateRuleParams.DryRun">
+            <summary>Return the file without writing it.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.CreateRuleResult">
+            <summary>← createRule.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.CreateRuleResult.ProjectsToReload">
+            <summary>csproj files the rule applies to: touch them so the IDE picks the new file up.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.DidChangeParams">
+            <summary>sagaro/didChange (client → server): an unsaved buffer's text, or null when it is closed or saved.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.DidChangeWatchedFilesParams">
+            <summary>sagaro/didChangeWatchedFiles (client → server): files changed on disk.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.DiscoverParams">
+            <summary>→ discover.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.DiscoverParams.Kinds">
+            <summary>unusedWrapper | inconsistency | layerLeak | knownFootgun.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.DiscoverResult">
+            <summary>← discover.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.DismissSuggestionParams">
+            <summary>→ dismissSuggestion (← <see cref="T:Sagaro.Rules.Cli.Serve.Protocol.DismissSuggestionResult"/>).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.DismissSuggestionResult">
+            <summary>← dismissSuggestion.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.DismissSuggestionResult.ProjectsToReload">
+            <summary>
+            csproj files to touch when this dismissal created <c>.sagaro/dismissed.yaml</c>: until the projects re-evaluate, the
+            analyzer doesn't see the new file. Empty when the file already existed.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.DraftOption">
+            <summary>A labelled rule draft to choose from.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.EvidenceDto">
+            <summary>A place in a file.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.FileChange">
+            <summary>One changed file.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.FileChange.Type">
+            <summary>created | changed | deleted (LSP's 1 | 2 | 3 are accepted too).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.GeneralizeSelectionParams">
+            <summary>→ generalizeSelection: "Create Rule from Selection" on a range of a document (its current text, unsaved edits included).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.GeneralizeSelectionResult">
+            <summary>← generalizeSelection: the ban rule for the selected code, plus a replace-with-wrapper rule when a wrapper exists.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.GeneralizeSelectionResult.Draft">
+            <summary>The first alternative (the ban rule); null when the selection isn't code a rule can match.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.GeneralizeSelectionResult.Display">
+            <summary>How the selected API reads, e.g. <c>string.IsNullOrWhiteSpace(...)</c>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.InferenceContextDto">
+            <summary>A position in a document.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.InferredPlaceholder">
+            <summary>A placeholder and the code it stands for, with where it is in before and after.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.InferRuleParams">
+            <summary>→ inferRule: before/after snippets, optionally where they are (names and types then come from that code).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.InferRuleResult">
+            <summary>← inferRule.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.InitializeParams">
+            <summary>→ initialize: the workspace to load and how the client works.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.InitializeParams.Workspace">
+            <summary>A .sln/.slnx/.slnf/.csproj, or a folder holding one.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.InitializeParams.ClientName">
+            <summary>vscode | vs | cli.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.InitializeParams.ProtocolVersion">
+            <summary>The protocol version the client speaks (1 or 2; 2 sees the user store's layers).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.InitializeParams.WatchFiles">
+            <summary>True: the server watches the file system itself (VS). False: the client forwards changes (VS Code).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.InitializeParams.WarmUp">
+            <summary>Compile every project in the background after loading (default true).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.InitializeResult">
+            <summary>← initialize: answered at once; the load continues in the background (see sagaro/workspaceLoaded).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.ListProjectsResult">
+            <summary>← listProjects: the projects the server analyzes (analyzer-only projects left out), by name.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.ListRulesResult">
+            <summary>← listRules.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.PositionDto">
+            <summary>0-based line and character (UTF-16), LSP style.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatch">
+            <summary>One match.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatch.Project">
+            <summary>The project's assembly name.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatch.Text">
+            <summary>The matched code.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatch.LineText">
+            <summary>The whole first line, for context.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatch.Replacement">
+            <summary>The code that replaces it, for a replace rule.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatch.Bindings">
+            <summary>Placeholder name → bound code.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatchesParams">
+            <summary>→ previewMatches: a pattern, or a whole rule draft (then scope applies), run over the solution.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatchesParams.Replace">
+            <summary>With Pattern: the replacement template.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatchesParams.MaxResults">
+            <summary>Matches returned (the counts are always complete); default 500.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatchesParams.Projects">
+            <summary>Project (assembly) names or csproj paths to limit the preview to.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatchesParams.ProjectPath">
+            <summary>Preview as a project rule of this csproj (scope globs are then relative to its folder).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatchesResult">
+            <summary>← previewMatches.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatchesResult.Truncated">
+            <summary>True when Matches holds fewer than TotalMatches.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.PreviewMatchesResult.Errors">
+            <summary>Why the pattern or rule can't run; empty when it ran.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.ProgressParams">
+            <summary>sagaro/progress (server → client).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ProgressParams.Stage">
+            <summary>load | warmUp | preview | discover.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.ProjectInfoDto">
+            <summary>One analyzed project.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ProjectInfoDto.Name">
+            <summary>The assembly name (what scope.projects globs match).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ProjectInfoDto.Path">
+            <summary>The absolute csproj path.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.ProtocolError">
+            <summary>A problem with a pattern, template or draft. Message is shown to users as-is.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ProtocolError.Field">
+            <summary>The draft field it is in (match, replace, message, scope.include, examples.bad, ...).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.ProtocolMapper">
+            <summary>Converts between the protocol's DTOs (the webview's types.ts) and Core's types.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.Protocol.ProtocolMapper.ToRule(Sagaro.Rules.Cli.Serve.Protocol.RuleDraftDto,System.String)">
+            <summary>The draft as a whole rule (every field), for rendering to a rule file.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.Protocol.ProtocolMapper.FromSuggestion(Sagaro.Rules.Core.Discovery.Suggestion,System.Boolean)">
+            <summary>A suggestion as the UI shows it; null for one with no rule to write (a wrapper's missing nullability attributes, which the unused-wrapper suggestion's explanation already mentions).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.Protocol.ProtocolMapper.ToError(Sagaro.Rules.Core.Rules.RuleLoadError,System.String)">
+            <summary>
+            A rule-file problem as a <see cref="T:Sagaro.Rules.Cli.Serve.Protocol.ProtocolError"/>: <see cref="P:Sagaro.Rules.Cli.Serve.Protocol.ProtocolError.Field"/> is the key on the problem's line
+            of <paramref name="yaml"/> (the file the draft rendered to), e.g. <c>match</c> or <c>scope.include</c>.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.Protocol.ProtocolMapper.FieldAt(System.String,System.Int32)">
+            <summary>The (dotted) key on 0-based <paramref name="line"/> of a rule file, or of the section or block it is in.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.RangeDto">
+            <summary>A range of positions.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.ReadRuleParams">
+            <summary>→ readRule: a rule file to edit.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.ReadRuleResult">
+            <summary>← readRule: the rule as a draft (send it back to createRule with its id to save), and where it lives.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ReadRuleResult.Layer">
+            <summary>repo | project, or (protocol 2) global | userRepo | userProject.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ReadRuleResult.ProjectPath">
+            <summary>The csproj for a project rule; null for a repo rule.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ReadRuleResult.Errors">
+            <summary>Problems in the file (it may still load).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.RuleDraftDto">
+            <summary>A rule as it would be written to .sagaro/rules/&lt;id&gt;-&lt;slug&gt;.yaml; exactly one of Match, Require and Forbid on a complete rule.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.RuleDraftDto.Id">
+            <summary>With createRule: an existing id overwrites that rule's file.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.RuleExamplesDto">
+            <summary>A rule's examples.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.RuleFileError">
+            <summary>A problem in a rule file.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.RuleFileError.Line">
+            <summary>1-based.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.RuleFileError.Severity">
+            <summary>error | warning.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.RuleForbidDto">
+            <summary>forbid (layer) rules.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.RuleRequireDto">
+            <summary>require ("must have") rules.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.RuleRequireDto.On">
+            <summary>class | method.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.RulesChangedParams">
+            <summary>sagaro/rulesChanged (server → client): rule files changed on disk.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.RuleScopeDto">
+            <summary>A rule's scope.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.RuleSummary">
+            <summary>One rule file and where it applies.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.RuleSummary.Layer">
+            <summary>global | userRepo | userProject (the user store; protocol 2) | repo | project.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.RuleSummary.Kind">
+            <summary>match | require | forbid.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.RuleSummary.Projects">
+            <summary>Projects where this file is the effective rule.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.RuleSummary.OverriddenBy">
+            <summary>Rule files that win over this one (same id, more specific layer).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.RuleSummary.ShadowedBy">
+            <summary>Protocol 2: for a store rule an in-repo rule hides (same id, or the same rule), that rule's file.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.RunExamplesParams">
+            <summary>→ runExamples: test a draft's examples.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.RunExamplesParams.ProjectPath">
+            <summary>Compile against this project (default: the first one the rule applies to).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.RunExamplesResult">
+            <summary>← runExamples.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.RunExamplesResult.Status">
+            <summary>passed | failed | skipped.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.RunExamplesResult.Errors">
+            <summary>Problems in the draft itself.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.ServerCapabilities">
+            <summary>What this server supports.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ServerCapabilities.Methods">
+            <summary>Request methods.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ServerCapabilities.Notifications">
+            <summary>Notifications in either direction.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ServerCapabilities.PreviewRuleDrafts">
+            <summary>previewMatches takes a whole rule draft (scope applies).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ServerCapabilities.Layers">
+            <summary>
+            Protocol 2: the layers createRule accepts, lowest precedence first: global, userRepo, userProject (only when the
+            user store is on), repo, project. A v1 client sees only repo and project rules.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ServerCapabilities.StoreLayers">
+            <summary>Protocol 2: the user store is on (listRules includes its rules; createRule takes its layers).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.SolutionChangedParams">
+            <summary>sagaro/solutionChanged (server → client): the snapshot changed.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.SolutionChangedParams.Version">
+            <summary>Increases with every change; previews report the version they ran on.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.SolutionChangedParams.Reason">
+            <summary>didChange | fileChanged | projectReloaded | refresh.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.SuggestionDto">
+            <summary>A rule the codebase already implies.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.TextSpanDto">
+            <summary>A 0-based [Start, Start + Length) range inside a text the client sent.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.ValidateRuleParams">
+            <summary>→ validateRule: parse and compile a draft.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.ValidateRuleResult">
+            <summary>← validateRule.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ValidateRuleResult.Valid">
+            <summary>No errors (warnings allowed).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.ValidateRuleResult.Content">
+            <summary>The rule file the draft becomes.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.WorkspaceDiagnosticDto">
+            <summary>A load warning or failure, as MSBuildWorkspace reports it.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.WorkspaceDiagnosticDto.Kind">
+            <summary>failure | warning.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.WorkspaceLoadedParams">
+            <summary>sagaro/workspaceLoaded (server → client). Always sent once per load; Error is set when the load failed.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.WorkspaceLoadedParams.Error">
+            <summary>Why the load failed; requests then fail with this message.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.WorkspaceLoadedParams.ProjectsNotLoaded">
+            <summary>Projects that didn't load fully (not restored or built), by path.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.Protocol.WorkspaceLoadedParams.Store">
+            <summary>Protocol 2: the user store's folder and this repo's key in it, when the store is on.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Protocol.StoreInfoDto">
+            <summary>Protocol 2: where the user store is, and the key this repo's store rules are under.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.SagaroServer">
+            <summary>
+            <c>sagaro-rules serve</c>: protocol v1 (docs/protocol.md) over JSON-RPC 2.0 with LSP <c>Content-Length</c> framing.
+            <c>initialize</c> answers at once and the workspace loads in the background; every other request waits for it.
+            The server exits on <c>exit</c> or when its input closes.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Serve.SagaroServer.ProtocolVersion">
+            <summary>2 adds the user store's layers (docs/protocol.md, "Version 2"); a v1 client still gets v1 behaviour.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Serve.SagaroServer.InvalidDraftCode">
+            <summary>JSON-RPC error code for a draft that isn't valid (<c>data.errors</c> holds ProtocolError[]).</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Serve.SagaroServer.WorkspaceNotLoadedCode">
+            <summary>JSON-RPC error code for a request made when the workspace failed to load.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Serve.SagaroServer._rpc">
+            <summary>The JSON-RPC connection; null for a headless server (the MCP server calls the handlers in-process).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.SagaroServer.StartHeadless(System.String,System.IO.TextWriter,Sagaro.Rules.Cli.Store.UserStore,System.String)">
+            <summary>
+            The same handlers without a JSON-RPC connection, for <c>sagaro-rules mcp</c>: the workspace loads in the background
+            and stays warm, and the server watches the files itself (nobody forwards edits). Notifications go nowhere.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.SagaroServer.WorkspaceAsync(System.Threading.CancellationToken)">
+            <summary>The loaded workspace (waits for the load; throws the load error as a <see cref="T:StreamJsonRpc.LocalRpcException"/>).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.SagaroServer.IsLoaded">
+            <summary>True once the workspace has loaded (a check would answer without waiting for the load).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.SagaroServer.CurrentSolution">
+            <summary>The current snapshot (files changed since the load included).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.SagaroServer.RunAsync(System.IO.Stream,System.IO.Stream,System.IO.TextWriter,System.Threading.CancellationToken)">
+            <summary>Serves until <c>exit</c> or until <paramref name="input"/> ends.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.SagaroServer.RunAsync(System.IO.Stream,System.IO.Stream,System.IO.TextWriter,Sagaro.Rules.Cli.Store.UserStore,System.Threading.CancellationToken)">
+            <summary>Serves until <c>exit</c> or until <paramref name="input"/> ends, with <paramref name="store"/>'s rules (null: repo rules only).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.SagaroServer.IsStoreRuleFile(System.String)">
+            <summary>A rule, baseline, dismissal or settings file in the store, or a new folder there (not its msbuild/ folder).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.SagaroServer.SeesStore">
+            <summary>True when the user store is on and the client speaks protocol 2 (a v1 client never sees store layers).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.SagaroServer.ReloadAsync(System.String)">
+            <summary>Reloads the projects in the background (a project file changed, or the watcher overflowed).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.ServeFileWatcher">
+            <summary>
+            The server's own file watching (<c>watchFiles: true</c>, Visual Studio): events under the root are collected and
+            handed over in one batch after a quiet period; bin/obj/.git are ignored; a buffer overflow asks for a full refresh.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.ServerLog">
+            <summary>serve's log: timestamped lines on stderr (stdout carries the protocol).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.ServerLog.#ctor(System.IO.TextWriter)">
+            <summary>serve's log: timestamped lines on stderr (stdout carries the protocol).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.Utf8BomSkippingStream">
+            <summary>
+            A read-only view of <c>serve</c>'s stdin without a leading UTF-8 BOM. A .NET Framework host (VS) with a UTF-8 console
+            code page can write EF BB BF before the first message, which would break LSP framing (the header must start the
+            stream). Any other first bytes, including a partial BOM, come through unchanged.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.Utf8BomSkippingStream.#ctor(System.IO.Stream)">
+            <summary>
+            A read-only view of <c>serve</c>'s stdin without a leading UTF-8 BOM. A .NET Framework host (VS) with a UTF-8 console
+            code page can write EF BB BF before the first message, which would break LSP framing (the header must start the
+            stream). Any other first bytes, including a partial BOM, come through unchanged.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.Utf8BomSkippingStream.SetPrefix(System.Int32)">
+            <summary>Keeps the first bytes for the caller unless they are exactly a BOM.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.WorkspaceHost">
+            <summary>
+            serve's view of the workspace: one immutable <see cref="T:Microsoft.CodeAnalysis.Solution"/> snapshot, swapped on every change (unsaved
+            buffers, files on disk, project reloads), with a version number clients see in previews and notifications.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Serve.WorkspaceHost.Loaded">
+            <summary>The loaded workspace; faults with the load error.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.WorkspaceHost.Replace(Sagaro.Rules.Cli.Workspace.LoadedWorkspace)">
+            <summary>Replaces the workspace after a project reload, keeping unsaved buffers.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.WorkspaceHost.SetBuffer(System.String,System.String)">
+            <summary>An unsaved buffer (<paramref name="text"/>), or back to the file on disk (null). Returns the new version, or null when the file isn't in the solution.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.WorkspaceHost.ApplyDiskChanges(System.Collections.Generic.IEnumerable{System.ValueTuple{System.String,System.String}})">
+            <summary>Applies C# files that changed on disk (created, changed or deleted). Returns the new version, or null when nothing changed.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Serve.WorkspaceHost.Classify(System.String)">
+            <summary>What a changed path means: a rule file (or baseline, dismissals), a project file (reload), a C# file, or nothing.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Serve.WorkspaceLoadException">
+            <summary>The workspace didn't load; requests fail with this message.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Store.RepoIdentity">
+            <summary>
+            Which repo a folder is in, as the store sees it (docs/store.md, "Repo key"): the folder that holds <c>.git</c>
+            (else the fallback the caller gives, usually the Sagaro root or the solution folder), and its key.
+            <see cref="P:Sagaro.Rules.Cli.Store.RepoIdentity.KeyKnown"/> is false when git didn't answer in time: <see cref="P:Sagaro.Rules.Cli.Store.RepoIdentity.Key"/> is then only the path-based fallback,
+            which may not be the repo's real key, so nothing may be written or linked under it (readers just see fewer rules).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.RepoIdentity.#ctor(System.String,System.String,System.String,System.Boolean,System.Boolean)">
+            <summary>
+            Which repo a folder is in, as the store sees it (docs/store.md, "Repo key"): the folder that holds <c>.git</c>
+            (else the fallback the caller gives, usually the Sagaro root or the solution folder), and its key.
+            <see cref="P:Sagaro.Rules.Cli.Store.RepoIdentity.KeyKnown"/> is false when git didn't answer in time: <see cref="P:Sagaro.Rules.Cli.Store.RepoIdentity.Key"/> is then only the path-based fallback,
+            which may not be the repo's real key, so nothing may be written or linked under it (readers just see fewer rules).
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Store.RepoIdentity.UnknownKeyMessage">
+            <summary>What a command that would write under the repo's key says when <see cref="P:Sagaro.Rules.Cli.Store.RepoIdentity.KeyKnown"/> is false.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.RepoIdentity.Resolve(System.String,System.String)">
+            <summary>The repo <paramref name="directory"/> is in; <paramref name="fallbackRoot"/> when it isn't in a git repo.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.RepoIdentity.From(System.String,System.Boolean,System.String,System.Boolean)">
+            <summary>The identity for what git said: <paramref name="gitAnswered"/> false means the key is only a guess.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.RepoIdentity.FindGitRoot(System.String)">
+            <summary>The nearest folder at or above <paramref name="directory"/> that holds <c>.git</c> (a folder, or a file in a worktree).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.RepoIdentity.OriginUrl(System.String)">
+            <summary>The origin URL (null when there is none), and whether git answered at all.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Store.UserStore">
+            <summary>
+            The user store on disk (<c>~/.sagaro</c>, docs/store.md): reads its rule files with their layers, its settings,
+            and keeps <c>repos.yaml</c> and the MSBuild link files up to date. Every command gets one from
+            <see cref="P:Sagaro.Rules.Cli.CliEnvironment.Store"/>, or null when the store is switched off.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.UserStore.DefaultHome">
+            <summary><c>SAGARO_HOME</c>, else <c>~/.sagaro</c>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Store.UserStore.UserSettings">
+            <summary><c>config.yaml</c> (defaults when it doesn't exist).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.UserStore.SettingsFor(System.String)">
+            <summary>The settings for a repo: <c>config.yaml</c> with <c>repos/&lt;key&gt;/config.yaml</c> on top.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.UserStore.RuleFilesFor(Sagaro.Rules.Cli.Store.RepoIdentity,System.String)">
+            <summary>
+            The store's rule files that apply in <paramref name="repo"/>: global and user repo (scoped to the repo root), and
+            the user project layer of the project in <paramref name="projectDirectory"/> (when given).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.UserStore.AllRuleFilesFor(Sagaro.Rules.Cli.Store.RepoIdentity)">
+            <summary>Every store rule file for <paramref name="repo"/>, with every user project folder (not just loaded projects).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.UserStore.UserProjectFolders(System.String)">
+            <summary>The project folders (relative to the repo root) that have a user project layer.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.UserStore.AllStoreIds">
+            <summary>Every rule id anywhere in the store (a new global id must be unique across it).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.UserStore.HasEntries(System.String)">
+            <summary>True when the store has anything for this repo: rules at its layers, a baseline or dismissals.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.UserStore.Remember(Sagaro.Rules.Cli.Store.RepoIdentity)">
+            <summary>
+            Records the clone in <c>repos.yaml</c> and writes (or removes) its MSBuild link: the link exists only while the
+            store has entries for the repo, so a build elsewhere never acts on it. Cheap and idempotent; every command that
+            touches the store calls it. Does nothing while the repo's key isn't known (git didn't answer): the fallback key
+            has no entries, and acting on it would delete the clone's link.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.UserStore.LinkProps(Sagaro.Rules.Cli.Store.RepoIdentity)">
+            <summary>
+            The link file's text: which key this clone has (MSBuild can't run git, so this is how a build finds it). Every
+            build of the clone reads it, so no path or key goes into its comment (a <c>--</c> there is invalid XML) and every
+            value is escaped. The build reads the key with a pattern (Sagaro.Rules.Store.targets), so keep it on one line.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Store.UserStore.Write(System.String,System.String)">
+            <summary>Writes a file, creating its folder (store files are small; a failed write throws).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Testing.RuleProblem">
+            <summary>A problem in a rule file (what the analyzer reports as SR9999). A warning doesn't stop the rule.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Testing.RuleProblem.#ctor(System.String,System.Int32,System.Boolean,System.String)">
+            <summary>A problem in a rule file (what the analyzer reports as SR9999). A warning doesn't stop the rule.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Testing.RuleTestOutcome">
+            <summary>One rule's example run: passed, failed (with the reasons) or skipped (with why).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Testing.RuleTestOutcome.#ctor(Sagaro.Rules.Core.Rules.Rule,Sagaro.Rules.Cli.Testing.RuleTestStatus,System.Collections.Generic.IReadOnlyList{System.String},System.String)">
+            <summary>One rule's example run: passed, failed (with the reasons) or skipped (with why).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Testing.RuleTestOutcome.Project">
+            <summary>The project whose references the examples compiled against.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Testing.RuleTestReport">
+            <summary>Everything <c>sagaro-rules test</c> found.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Testing.RuleTestReport.#ctor(System.Collections.Generic.IReadOnlyList{Sagaro.Rules.Cli.Testing.RuleTestOutcome},System.Collections.Generic.IReadOnlyList{Sagaro.Rules.Cli.Testing.RuleProblem})">
+            <summary>Everything <c>sagaro-rules test</c> found.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Testing.RuleTestRunner">
+            <summary>
+            <c>sagaro-rules test</c>: checks every rule file each project loads (the problems the analyzer reports as SR9999)
+            and runs every effective rule's examples against the references of a project it applies to. When the examples need
+            the project's own code (an internal wrapper such as <c>IsBlank()</c>), they run again with that project's source.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Testing.RuleTestRunner.RunRuleAsync(Sagaro.Rules.Core.Rules.Rule,Microsoft.CodeAnalysis.Project,System.Threading.CancellationToken)">
+            <summary>Runs one rule's examples against <paramref name="project"/> (references first, then with its source too).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Workspace.DocumentFindings">
+            <summary>Every finding in one document.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.DocumentFindings.#ctor(Microsoft.CodeAnalysis.Project,Microsoft.CodeAnalysis.Document,System.Collections.Immutable.ImmutableArray{Sagaro.Rules.Core.Evaluation.RuleFinding})">
+            <summary>Every finding in one document.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Workspace.LoadedWorkspace">
+            <summary>
+            A loaded solution or project: the solution snapshot, the repo root its <c>.sagaro/</c> lives in, and what didn't load.
+            Projects referenced only as analyzers (<c>OutputItemType="Analyzer"</c>) are loaded by MSBuildWorkspace but never analyzed.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.LoadedWorkspace.Solution">
+            <summary>The solution as loaded (serve swaps its own snapshots on top of this).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.LoadedWorkspace.TargetPath">
+            <summary>The .sln/.slnx/.slnf/.csproj that was opened.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.LoadedWorkspace.Root">
+            <summary>The folder whose <c>.sagaro/</c> holds repo rules, baselines and dismissals (or the target's folder when there is none yet).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.LoadedWorkspace.Diagnostics">
+            <summary>Load warnings and failures, as MSBuild reported them.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.LoadedWorkspace.ProjectsNotLoaded">
+            <summary>Projects that didn't load fully (usually: not restored or never built), by file path.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.LoadedWorkspace.Rules">
+            <summary>Where the projects' rules come from: the repo, and the user store unless it is off (set after the load).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.LoadedWorkspace.ProjectsIn(Microsoft.CodeAnalysis.Solution)">
+            <summary>The C# projects to analyze in <paramref name="solution"/>, in name order.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.LoadedWorkspace.WithoutAnalyzerProjects(Microsoft.CodeAnalysis.Solution)">
+            <summary><paramref name="solution"/> without the analyzer-only projects (what discovery should see).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Workspace.ProjectRules">
+            <summary>
+            The repo's rule files a project runs (the store's come from <see cref="T:Sagaro.Rules.Cli.Workspace.RuleSources"/>), read from disk so a rule created or edited after the load counts at once.
+            The folders are the ones the package wires in: the project's own <c>.sagaro/rules/</c>, the root's (found as the
+            package finds it), and any other <c>.sagaro/rules/</c> folder the project's AdditionalFiles already point at.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.ProjectRules.BaseDirectories(Microsoft.CodeAnalysis.Project)">
+            <summary>The folders (each holding a <c>.sagaro</c> folder) whose rules apply to <paramref name="project"/>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.ProjectRules.Read(System.Collections.Generic.IEnumerable{System.String})">
+            <summary>Every <c>*.yaml</c>/<c>*.yml</c> under each folder's <c>.sagaro/rules/</c>, in path order (layers from the paths).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.ProjectRules.Read(System.Collections.Generic.IEnumerable{System.String},System.String)">
+            <summary>
+            As <see cref="M:Sagaro.Rules.Cli.Workspace.ProjectRules.Read(System.Collections.Generic.IEnumerable{System.String})"/>, with explicit layers: the folder <paramref name="projectDirectory"/> is
+            the project layer, every other folder the repo layer.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.ProjectRules.FilesFor(Microsoft.CodeAnalysis.Project)">
+            <summary>The repo's rule files for <paramref name="project"/>: its own folder is the project layer, the others the repo layer. The store is added by <see cref="T:Sagaro.Rules.Cli.Workspace.RuleSources"/>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Workspace.RuleInventory">
+            <summary>
+            Every rule in a repo and in the store for it, with its layer and whether it runs, found from disk without loading
+            the solution (so it is fast enough for <c>list</c>, <c>export</c> and Claude's session hook). Project layers are found
+            by their folders: a <c>.sagaro/rules/</c> below the root, or a user project folder in the store.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.RuleInventory.Root">
+            <summary>The Sagaro root (or git root, or the folder scanned).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.RuleInventory.Rules">
+            <summary>Every rule file that parsed, sorted by id then layer.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.RuleInventory.Shadowed">
+            <summary>Store rules an in-repo rule hides (same id, or the same rule), once each.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.RuleInventory.Errors">
+            <summary>Rule file problems (SR9999), once each.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.RuleInventory.Active">
+            <summary>The rules that run somewhere in the repo.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.RuleInventory.Display(Sagaro.Rules.Core.Rules.Rule)">
+            <summary>Where a rule file is, as people read it: repo-relative, or <c>user store: repos/.../x.yaml</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.RuleInventory.DisplayPath(System.String)">
+            <summary>Any rule file's path as people read it (store files as <c>user store: ...</c>).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.RuleInventory.AppliesTo(Sagaro.Rules.Cli.Workspace.InventoryRule)">
+            <summary>The project a project-layer rule applies to (its folder relative to the root), or "all projects".</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Workspace.InventoryRule">
+            <summary>One rule file in the inventory.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.InventoryRule.#ctor(Sagaro.Rules.Core.Rules.Rule,System.String,Sagaro.Rules.Cli.Workspace.InventoryStatus,Sagaro.Rules.Core.Rules.Rule)">
+            <summary>One rule file in the inventory.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Workspace.InventoryStatus.Active">
+            <summary>Runs (in every project, or in its project).</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Workspace.InventoryStatus.Overridden">
+            <summary>A higher layer has the same id (normal layering).</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Workspace.InventoryStatus.Shadowed">
+            <summary>A store rule an in-repo rule with the same id hides (a warning).</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Workspace.InventoryStatus.Duplicate">
+            <summary>A store rule that is the same rule as an in-repo rule (skipped).</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Workspace.InventoryStatus.Disabled">
+            <summary><c>enabled: false</c>.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Workspace.InventoryStatus.Broken">
+            <summary>Can't run (SR9999).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Workspace.RuleSources">
+            <summary>
+            Where a loaded workspace's rules come from: the repo's <c>.sagaro/rules/</c> folders (<see cref="T:Sagaro.Rules.Cli.Workspace.ProjectRules"/>) and,
+            unless the store is switched off, the user store's layers for this repo (docs/store.md). Always read from disk, so a
+            rule created after the load counts at once.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.RuleSources.#ctor(Sagaro.Rules.Cli.Store.UserStore,Sagaro.Rules.Cli.Store.RepoIdentity,System.Func{Sagaro.Rules.Cli.Store.RepoIdentity,Sagaro.Rules.Cli.Store.RepoIdentity})">
+            <summary>As above, with how to ask git again for a repo whose key wasn't known (tests pass a git that stays silent).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.RuleSources.RepoOnly">
+            <summary>Repo rules only (the store is off, or not wanted).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.RuleSources.Store">
+            <summary>The user store, or null when it is switched off.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.RuleSources.Repo">
+            <summary>The repo the workspace is in, as the store keys it (null without a store).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.RuleSources.KnownRepo">
+            <summary>
+            The repo, asking git again if its key wasn't known when the workspace loaded (git was slow). Writers call this
+            before writing under the key; it is still unknown (<see cref="P:Sagaro.Rules.Cli.Store.RepoIdentity.KeyKnown"/> false) if git is still slow.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.RuleSources.For(Sagaro.Rules.Cli.Store.UserStore,System.String)">
+            <summary>For a workspace rooted at <paramref name="root"/> (its Sagaro root or solution folder).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.RuleSources.FilesFor(Microsoft.CodeAnalysis.Project)">
+            <summary>Every rule file <paramref name="project"/> loads, each with its layer: the store's, then the repo's.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.RuleSources.For(Microsoft.CodeAnalysis.Project)">
+            <summary>The compiled rules for <paramref name="project"/> (cached on the files' content and layers).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.RuleSources.WithDraft(Microsoft.CodeAnalysis.Project,Sagaro.Rules.Core.Rules.RuleFile)">
+            <summary>The compiled rules for <paramref name="project"/> plus one in-memory rule file (a draft being previewed).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Cli.Workspace.RuleSources.StoreBaselineFolder">
+            <summary>The store's baseline and dismissal files for this repo, if any (merged with the repo's own).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Workspace.RulesSummary">
+            <summary>
+            The active rules as a compact Markdown summary for Claude (<c>export --format claude-md</c> and the SessionStart hook):
+            one line per rule with what it looks for and what to write instead, so the model follows the rules before a check has to say so.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Cli.Workspace.RulesSummary.MaxLength">
+            <summary>Claude Code caps hook output at 10,000 characters; stay under it.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.RulesSummary.Splice(System.String,System.String)">
+            <summary><paramref name="existing"/> with the summary between the markers replaced, or appended when there are none.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Workspace.SolutionScan">
+            <summary>
+            Runs each project's rules over its documents, the way the analyzer would. A file shared by several projects (or
+            target frameworks) is analyzed once, in the first project; generated files are skipped like the analyzer skips them.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Workspace.TargetResolution">
+            <summary>The solution or project to load, or why there isn't one.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Workspace.TargetResolver">
+            <summary>
+            Turns the command's path argument into the solution or project to load: a <c>.sln</c>, <c>.slnx</c>, <c>.slnf</c> or
+            <c>.csproj</c> as given, or a folder (default: the current one) holding exactly one solution, else exactly one project.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Workspace.WorkspaceLoader">
+            <summary>
+            Opens a solution or project with MSBuildWorkspace. Never restores or builds: a project that isn't restored loads
+            partly and is reported in <see cref="P:Sagaro.Rules.Cli.Workspace.LoadedWorkspace.ProjectsNotLoaded"/> with the command to run.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.WorkspaceLoader.DescribeNotLoaded(Sagaro.Rules.Cli.Workspace.LoadedWorkspace)">
+            <summary>"3 projects didn't load fully (not restored or not built): A, B and C. Run dotnet restore (or dotnet build), then try again."</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Cli.Workspace.WorkspaceLoader.FindAnalyzerOnlyProjects(Microsoft.CodeAnalysis.Solution)">
+            <summary>Projects whose output is only used as another project's analyzer (e.g. the engine in this repo's samples).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Cli.Workspace.WorkspaceLoadResult">
+            <summary>A loaded workspace, or why loading failed (a usage problem or a load failure, see <see cref="P:Sagaro.Rules.Cli.Workspace.WorkspaceLoadResult.ExitCode"/>).</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.GhPrCreate_0">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the GhPrCreate method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.GhPrCreate_0.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GhPrCreate_0.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.GhPrCreate_0.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GhPrCreate_0.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.GhPrCreate_0.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GhPrCreate_0.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GhPrCreate_0.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.GhPrCreate_0.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PrTool_1">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the PrTool method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.PrTool_1.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PrTool_1.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PrTool_1.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PrTool_1.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PrTool_1.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PrTool_1.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PrTool_1.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PrTool_1.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BaseOption_2">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the BaseOption method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.BaseOption_2.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BaseOption_2.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BaseOption_2.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BaseOption_2.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.BaseOption_2.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BaseOption_2.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BaseOption_2.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.BaseOption_2.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PragmaDisable_3">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the PragmaDisable method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.PragmaDisable_3.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PragmaDisable_3.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PragmaDisable_3.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PragmaDisable_3.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.PragmaDisable_3.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PragmaDisable_3.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PragmaDisable_3.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.PragmaDisable_3.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.SuppressMessage_4">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the SuppressMessage method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.SuppressMessage_4.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SuppressMessage_4.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.SuppressMessage_4.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SuppressMessage_4.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.SuppressMessage_4.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SuppressMessage_4.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SuppressMessage_4.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SuppressMessage_4.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.NoWarn_5">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the NoWarn method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.NoWarn_5.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.NoWarn_5.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.NoWarn_5.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.NoWarn_5.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.NoWarn_5.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.NoWarn_5.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.NoWarn_5.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.NoWarn_5.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.EditorConfigOff_6">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the EditorConfigOff method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.EditorConfigOff_6.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.EditorConfigOff_6.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.EditorConfigOff_6.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.EditorConfigOff_6.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.EditorConfigOff_6.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.EditorConfigOff_6.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.EditorConfigOff_6.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.EditorConfigOff_6.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.SrId_7">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the SrId method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.SrId_7.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SrId_7.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.SrId_7.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SrId_7.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.SrId_7.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SrId_7.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SrId_7.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.SrId_7.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.Fingerprint_8">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the Fingerprint method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Fingerprint_8.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Fingerprint_8.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.Fingerprint_8.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Fingerprint_8.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.Fingerprint_8.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Fingerprint_8.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Fingerprint_8.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Fingerprint_8.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.HunkRegex_9">
+            <summary>Custom <see cref="T:System.Text.RegularExpressions.Regex"/>-derived type for the HunkRegex method.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.HunkRegex_9.Instance">
+            <summary>Cached, thread-safe singleton instance.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.HunkRegex_9.#ctor">
+            <summary>Initializes the instance.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.HunkRegex_9.RunnerFactory">
+            <summary>Provides a factory for creating <see cref="T:System.Text.RegularExpressions.RegexRunner"/> instances to be used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.HunkRegex_9.RunnerFactory.CreateInstance">
+            <summary>Creates an instance of a <see cref="T:System.Text.RegularExpressions.RegexRunner"/> used by methods on <see cref="T:System.Text.RegularExpressions.Regex"/>.</summary>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.HunkRegex_9.RunnerFactory.Runner">
+            <summary>Provides the runner that contains the custom logic implementing the specified regular expression.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.HunkRegex_9.RunnerFactory.Runner.Scan(System.ReadOnlySpan{System.Char})">
+            <summary>Scan the <paramref name="inputSpan"/> starting from base.runtextstart for the next match.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.HunkRegex_9.RunnerFactory.Runner.TryFindNextPossibleStartingPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Search <paramref name="inputSpan"/> starting from base.runtextpos for the next location a match could possibly start.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if a possible match was found; false if no more matches are possible.</returns>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.HunkRegex_9.RunnerFactory.Runner.TryMatchAtCurrentPosition(System.ReadOnlySpan{System.Char})">
+            <summary>Determine whether <paramref name="inputSpan"/> at base.runtextpos is a match for the regular expression.</summary>
+            <param name="inputSpan">The text being scanned by the regular expression.</param>
+            <returns>true if the regular expression matches at the current position; otherwise, false.</returns>
+        </member>
+        <member name="T:System.Text.RegularExpressions.Generated.Utilities">
+            <summary>Helper methods used by generated <see cref="T:System.Text.RegularExpressions.Regex"/>-derived implementations.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_defaultTimeout">
+            <summary>Default timeout value set in <see cref="T:System.AppContext"/>, or <see cref="F:System.Text.RegularExpressions.Regex.InfiniteMatchTimeout"/> if none was set.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_hasTimeout">
+            <summary>Whether <see cref="F:System.Text.RegularExpressions.Generated.Utilities.s_defaultTimeout"/> is non-infinite.</summary>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.IsBoundaryWordChar(System.Char)">
+            <summary>Determines whether the specified index is a boundary word character.</summary>
+            <remarks>This is the same as \w plus U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER.</remarks>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.IsPostWordCharBoundary(System.ReadOnlySpan{System.Char},System.Int32)">
+            <summary>Determines whether the specified index is a boundary.</summary>
+            <remarks>This variant is only employed when the previous character has already been validated as a word character.</remarks>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.IsPreWordCharBoundary(System.ReadOnlySpan{System.Char},System.Int32)">
+            <summary>Determines whether the specified index is a boundary.</summary>
+            <remarks>This variant is only employed when the subsequent character will separately be validated as a word character.</remarks>
+        </member>
+        <member name="M:System.Text.RegularExpressions.Generated.Utilities.StackPush(System.Int32[]@,System.Int32@,System.Int32,System.Int32)">
+            <summary>Pushes 2 values onto the backtracking stack.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.WordCategoriesMask">
+            <summary>Provides a mask of Unicode categories that combine to form [\w].</summary>
+        </member>
+        <member name="P:System.Text.RegularExpressions.Generated.Utilities.WordCharBitmap">
+            <summary>Gets a bitmap for whether each character 0 through 127 is in [\w]</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfAnyStrings_OrdinalIgnoreCase_EB7D4FA1B1B6882CBC622574A1E38B253800309EBB7ECAD4C347FF348CC02F50">
+            <summary>Supports searching for the specified strings.</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_592C0020733317B4C65EBC4B9FDD8E0FBBC7A104AA4AC6AB0A7737D539A7B395">
+            <summary>Supports searching for the string "dotnet_diagnostic.sr".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_FFE7820B1C78FFC1F45DAA219A14C895D23968AA9773ECC541931CC8A4BB9600">
+            <summary>Supports searching for the string "\"fingerprint\"".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_gh_Ordinal">
+            <summary>Supports searching for the string "gh".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_sr_OrdinalIgnoreCase">
+            <summary>Supports searching for the string "sr".</summary>
+        </member>
+        <member name="F:System.Text.RegularExpressions.Generated.Utilities.s_indexOfString_suppressmessage_OrdinalIgnoreCase">
+            <summary>Supports searching for the string "suppressmessage".</summary>
+        </member>
+    </members>
+</doc>

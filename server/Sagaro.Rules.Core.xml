@@ -1,0 +1,1979 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Sagaro.Rules.Core</name>
+    </assembly>
+    <members>
+        <member name="T:Sagaro.Rules.Core.Authoring.RuleDraft">
+            <summary>A rule that hasn't been given an id or written to disk yet.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Authoring.RuleDraft.ForbidNamespaces">
+            <summary>Layer rule: namespaces the code may not use (written as <c>forbid: namespaces:</c> instead of <c>match</c>).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Authoring.RuleDraft.ScopeProjects">
+            <summary>Assembly-name globs the rule applies to (<c>scope: projects:</c>); empty means every project.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Authoring.RuleDraft.CreatedFrom">
+            <summary>Where the draft came from (written as a comment), e.g. <c>Code.cs: string.IsNullOrWhiteSpace(a)</c>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Authoring.RuleFileWriter">
+            <summary>Renders a draft as a <c>.sagaro/rules/SRxxxx-slug.yaml</c> file and picks its id and location.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Authoring.RuleFileWriter.SchemaModeline">
+            <summary>
+            The first line of every rule file the tools write. Editors without a schema mapping for <c>.sagaro/rules</c>
+            (notably VS 2026's YAML editor, which honours only this modeline) get completion and validation from it.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleFileWriter.Render(System.String,Sagaro.Rules.Core.Authoring.RuleDraft)">
+            <summary>The rule file's contents.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleFileWriter.CreatedByComment(Sagaro.Rules.Core.Authoring.RuleDraft)">
+            <summary><c># Created by Sagaro Rules</c>, plus <c> from ...</c> when the draft says where it came from.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleFileWriter.Render(Sagaro.Rules.Core.Rules.Rule,System.String)">
+            <summary>
+            A rule file for every field of <paramref name="rule"/> in format v1 (docs/rule-format.md); parsing the result gives
+            the same rule. The first line is <see cref="F:Sagaro.Rules.Core.Authoring.RuleFileWriter.SchemaModeline"/>; <paramref name="headerComment"/>
+            (e.g. <c># Created by ...</c>) goes on the second.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleFileWriter.AppendScalar(System.Text.StringBuilder,System.String,System.String)">
+            <summary>Writes <c>key: value</c>: a <c>|</c> block for multi-line text when it round-trips exactly, otherwise double quotes.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleFileWriter.IsPlainSafe(System.String)">
+            <summary>True when <paramref name="value"/> reads back the same without quotes.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleFileWriter.FileName(System.String,System.String)">
+            <summary><c>SR0042-use-isblank-instead-of-string-isnullorwhitespace.yaml</c></summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleFileWriter.NextFreeId(System.Collections.Generic.IEnumerable{System.String})">
+            <summary>The lowest repo id (<c>SR0001</c>-<c>SR3999</c>) not used by any of <paramref name="existingRuleFiles"/> (paths or file names).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleFileWriter.NextFreeId(System.Collections.Generic.IEnumerable{System.String},Sagaro.Rules.Core.Authoring.RuleLayer)">
+            <summary>
+            The lowest id not used by any of <paramref name="existingRuleFiles"/> (paths, file names or ids) in the range for
+            <paramref name="layer"/>: <c>SR0001</c>-<c>SR3999</c> in the repo, <c>SR4000</c>-<c>SR4999</c> in the store.
+            When the range is full, the last id in it (which then fails as a duplicate, with a message saying so).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleFileWriter.FilesOnDisk(System.String)">
+            <summary>Files already on disk in <paramref name="folder"/>; empty when it doesn't exist or can't be read.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleFileWriter.RulesFolder(System.String,System.String,Sagaro.Rules.Core.Authoring.RuleLayer)">
+            <summary>Repo rules go next to the solution (or the nearest Directory.Build.props); project rules go next to the csproj.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Authoring.RuleLayer">
+            <summary>
+            Where a rule file lives, and so how it ranks: a higher layer replaces a rule with the same id (docs/store.md).
+            Lowest to highest: <see cref="F:Sagaro.Rules.Core.Authoring.RuleLayer.Global"/>, <see cref="F:Sagaro.Rules.Core.Authoring.RuleLayer.UserRepo"/>, <see cref="F:Sagaro.Rules.Core.Authoring.RuleLayer.UserProject"/> (the user store,
+            <c>~/.sagaro</c>), then <see cref="F:Sagaro.Rules.Core.Authoring.RuleLayer.Repo"/> and <see cref="F:Sagaro.Rules.Core.Authoring.RuleLayer.Project"/> (<c>.sagaro/rules/</c> in the repo).
+            The numeric values are stable names, not the precedence: use <see cref="M:Sagaro.Rules.Core.Authoring.RuleLayers.Precedence(Sagaro.Rules.Core.Authoring.RuleLayer)"/>.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Authoring.RuleLayer.Repo">
+            <summary>The repo root's <c>.sagaro/rules/</c>: applies to every project.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Authoring.RuleLayer.Project">
+            <summary>Next to the csproj: applies to that project only, and overrides a repo rule with the same id.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Authoring.RuleLayer.Global">
+            <summary><c>~/.sagaro/global/rules/</c>: every repo the store knows.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Authoring.RuleLayer.UserRepo">
+            <summary><c>~/.sagaro/repos/&lt;key&gt;/rules/</c>: every project in one repo.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Authoring.RuleLayer.UserProject">
+            <summary><c>~/.sagaro/repos/&lt;key&gt;/projects/&lt;folder&gt;/rules/</c>: one project in one repo.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Authoring.RuleLayers">
+            <summary>Precedence, names and id ranges of the <see cref="T:Sagaro.Rules.Core.Authoring.RuleLayer"/>s.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Authoring.RuleLayers.All">
+            <summary>Every layer, lowest precedence first.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleLayers.Precedence(Sagaro.Rules.Core.Authoring.RuleLayer)">
+            <summary>0 (global) to 4 (project): a higher number wins for the same id.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleLayers.IsStore(Sagaro.Rules.Core.Authoring.RuleLayer)">
+            <summary>True for the three layers in the user store (<c>~/.sagaro</c>).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleLayers.IsProjectLayer(Sagaro.Rules.Core.Authoring.RuleLayer)">
+            <summary>True for layers scoped to one project (project and user project).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleLayers.ToName(Sagaro.Rules.Core.Authoring.RuleLayer)">
+            <summary>The protocol and metadata name: <c>global</c>, <c>userRepo</c>, <c>userProject</c>, <c>repo</c>, <c>project</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleLayers.ToCliName(Sagaro.Rules.Core.Authoring.RuleLayer)">
+            <summary>The command-line name: <c>global</c>, <c>user-repo</c>, <c>user-project</c>, <c>repo</c>, <c>project</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleLayers.ToLabel(Sagaro.Rules.Core.Authoring.RuleLayer)">
+            <summary>A short label for people: <c>global (store)</c>, <c>user repo (store)</c>, <c>repo</c>, ...</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Authoring.RuleLayers.TryParse(System.String,Sagaro.Rules.Core.Authoring.RuleLayer@)">
+            <summary>Parses a protocol, metadata or command-line name (any case; <c>user-repo</c>, <c>userRepo</c> and <c>user_repo</c> all work).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Baselines.Baseline">
+            <summary>The recorded violations of one rule (<c>.sagaro/baseline/&lt;id&gt;.json</c>): reported as hidden, never at full severity.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Baselines.Baseline.Entries">
+            <summary>Sorted by file, snippet and fingerprint, so the file diffs cleanly.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Baselines.BaselineEntry">
+            <summary>One baselined violation: where it is, its fingerprint (see <see cref="T:Sagaro.Rules.Core.Baselines.BaselineFingerprint"/>) and the code, for humans.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Baselines.BaselineEntry.File">
+            <summary>Relative to the repo root, forward slashes.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Baselines.BaselineEntry.Snippet">
+            <summary>The matched code on one line; not used for matching.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Baselines.BaselineFile">
+            <summary>
+            Reads and writes <c>&lt;root&gt;/.sagaro/baseline/&lt;id&gt;.json</c>:
+            <c>{ "ruleId": "SR0001", "entries": [ { "file": "src/A.cs", "fingerprint": "…", "snippet": "…" } ] }</c>.
+            The root is the folder that holds <c>.sagaro</c>, so a baseline file's own path says what its paths are relative to.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Baselines.BaselineFile.RelativeFolder">
+            <summary>The folder baselines live in, relative to the repo root.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineFile.RootOf(System.String)">
+            <summary>The repo root a baseline file belongs to: <c>C:/repo/.sagaro/baseline/SR0001.json</c> → <c>C:/repo</c> (forward slashes).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineFile.Parse(System.String,System.String)">
+            <summary>
+            Parses a baseline. <paramref name="fallbackRuleId"/> (usually the file name) is used when the file has no
+            <c>ruleId</c>; an empty object or <c>{ "entries": [] }</c> is an empty baseline.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Baselines.BaselineFingerprint">
+            <summary>
+            A violation's identity that survives line shifts. SHA-256 (first 16 bytes, hex) over:
+            <list type="number">
+            <item>the rule id,</item>
+            <item>the file, relative to the repo root with forward slashes,</item>
+            <item>the enclosing member, from syntax (<c>OrderService.Create</c>; types and members, no namespace or signature),</item>
+            <item>the matched code as its tokens joined by one space (whitespace, comments and line breaks don't count),</item>
+            <item>its occurrence index among the identical matches (same rule, member and code) in that file, in source order.</item>
+            </list>
+            Moving code within a file, or editing other code, keeps the fingerprint. A second identical violation in the same
+            member gets the next index, so it is new (not hidden). Moving code to another file or member, or renaming the member,
+            makes it new: baselines only shrink, so that errs towards showing a violation.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineFingerprint.Compute(System.String,System.String,System.String,System.String,System.Int32)">
+            <summary>The fingerprint inputs, hashed.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineFingerprint.NormalizeCode(Microsoft.CodeAnalysis.SyntaxNode)">
+            <summary>The node's tokens joined by single spaces.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineFingerprint.NormalizeCode(Microsoft.CodeAnalysis.SyntaxNode,Microsoft.CodeAnalysis.Text.TextSpan)">
+            <summary>The tokens of <paramref name="node"/> inside <paramref name="span"/> (a finding's reported span) joined by single spaces.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineFingerprint.Snippet(Microsoft.CodeAnalysis.SyntaxNode)">
+            <summary>The node's text on one line, shortened for display.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineFingerprint.Snippet(Microsoft.CodeAnalysis.SyntaxNode,Microsoft.CodeAnalysis.Text.TextSpan)">
+            <summary>The text of <paramref name="span"/> in <paramref name="node"/>'s tree on one line, shortened for display.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineFingerprint.EnclosingMember(Microsoft.CodeAnalysis.SyntaxNode)">
+            <summary>The enclosing types and member, outermost first, e.g. <c>Outer.Inner.Method</c>; empty at the top level.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineFingerprint.ForFile(System.Collections.Generic.IEnumerable{Sagaro.Rules.Core.Evaluation.RuleFinding},System.String)">
+            <summary>
+            Fingerprints every finding in one file (pass all of the file's findings, so occurrence indexes are right).
+            </summary>
+            <param name="findings">The file's findings, any order and any rules.</param>
+            <param name="relativeFile">The file relative to the repo root.</param>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Baselines.BaselineParseResult">
+            <summary>A parsed baseline file, or why it couldn't be read.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Baselines.BaselineSet">
+            <summary>
+            The baselines a project sees (its <c>.sagaro/baseline/*.json</c> AdditionalFiles), ready to tell which findings
+            are baselined: those are reported as hidden, new ones at full severity. A file that can't be read baselines nothing.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Baselines.BaselineSet.Errors">
+            <summary>Baseline files that couldn't be read, as <c>path: reason</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineSet.Create(System.Collections.Generic.IEnumerable{Sagaro.Rules.Core.Rules.RuleFile})">
+            <summary>
+            Builds the set from (path, text) pairs; anything that isn't a baseline file is skipped. A file with a
+            <see cref="P:Sagaro.Rules.Core.Rules.RuleFile.BaseDirectory"/> (a store baseline) is relative to that folder, else to the folder holding its
+            <c>.sagaro</c>. Two baselines for one rule (the repo's and the store's) are merged.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineSet.CreateFromBaselines(System.Collections.Generic.IEnumerable{Sagaro.Rules.Core.Rules.RuleFile})">
+            <summary>Builds the set from files that are all baselines, wherever they are (the store's <c>baseline/</c> isn't under <c>.sagaro</c>).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineSet.FromAdditionalFiles(System.Collections.Immutable.ImmutableArray{Microsoft.CodeAnalysis.AdditionalText},System.Threading.CancellationToken)">
+            <summary>The baselines among a project's AdditionalFiles, parsed once per distinct content (the analyzer calls this per compilation).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineSet.FromAdditionalFiles(System.Collections.Immutable.ImmutableArray{Microsoft.CodeAnalysis.AdditionalText},Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptionsProvider,System.Threading.CancellationToken)">
+            <summary>As above, also taking store baselines (<c>SagaroKind=baseline</c> metadata, <see cref="T:Sagaro.Rules.Core.Rules.SagaroFileMetadata"/>).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineSet.HasBaseline(System.String)">
+            <summary>True when <paramref name="ruleId"/> has a baseline.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.BaselineSet.Baselined(System.Collections.Generic.IReadOnlyList{Sagaro.Rules.Core.Evaluation.RuleFinding},System.String)">
+            <summary>
+            The findings among <paramref name="fileFindings"/> (all findings of one file) that a baseline records.
+            <paramref name="filePath"/> is the file's absolute path; it is made relative to each baseline's repo root.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Baselines.BaselineUpdate">
+            <summary>
+            The burn-down of one baseline against the violations there are now. A baseline only shrinks: <see cref="P:Sagaro.Rules.Core.Baselines.BaselineUpdate.Shrunk"/>
+            keeps the entries that still occur and never adds the new ones.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Baselines.BaselineUpdate.Shrunk">
+            <summary>The previous entries that still occur.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Baselines.BaselineUpdate.Fixed">
+            <summary>Baselined violations that are gone.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Baselines.BaselineUpdate.New">
+            <summary>Violations that are not baselined (they are reported at full severity).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Baselines.BaselineUpdate.Summary">
+            <summary>E.g. <c>SR0001: 42 baselined → 37 (5 fixed). 3 new violations are NOT baselined.</c></summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Baselines.FingerprintedFinding">
+            <summary>A finding with the baseline entry that would record it.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Baselines.MiniJson">
+            <summary>
+            The smallest JSON reader and string writer the baseline files need. The package ships with no dependencies
+            (System.Text.Json isn't in a Roslyn 4.8 host), so this lives here. Objects read as dictionaries, arrays as lists,
+            numbers as doubles. Bad input is a value (<see cref="M:Sagaro.Rules.Core.Baselines.MiniJson.TryParse(System.String,System.Object@,System.String@)"/> returns false with the reason), never an exception.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Baselines.MiniJson.Quote(System.String)">
+            <summary>A JSON string literal, quotes included.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.DiscoveryOptions">
+            <summary>Thresholds and context for <see cref="T:Sagaro.Rules.Core.Discovery.DiscoveryRunner"/>. The defaults are deliberately conservative.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.DiscoveryOptions.InconsistencyMajority">
+            <summary>Inconsistency: the majority form's share of all uses before the minority is flagged (default 0.7).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.DiscoveryOptions.InconsistencyMinimumOccurrences">
+            <summary>Inconsistency: fewer uses than this (both forms together) say nothing (default 5).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.DiscoveryOptions.LayerLeakMaxFiles">
+            <summary>Layer leak: the namespace is used in at most this many of the project's files (default 2).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.DiscoveryOptions.LayerLeakMaxFileShare">
+            <summary>Layer leak: ...and in at most this share of the project's files (default 0.10).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.DiscoveryOptions.CoreLayerSuffixes">
+            <summary>Last name segments that mark a core layer, e.g. <c>Contoso.Orders.Domain</c> (case-insensitive).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.DiscoveryOptions.InfrastructureNamespaces">
+            <summary>Namespace families a core layer shouldn't use (each matches itself and everything below it).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.DiscoveryOptions.SiblingIgnoredNamespaces">
+            <summary>Namespaces the sibling comparison never suggests forbidding (each matches itself and below).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.DiscoveryOptions.MaxEvidenceLocations">
+            <summary>Locations kept per suggestion (counts stay exact).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.DiscoveryOptions.ExistingRules">
+            <summary>Rules that already exist: a suggestion they cover isn't shown.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.DiscoveryOptions.DismissedIds">
+            <summary>Suggestion ids nobody wants (from <c>.sagaro/dismissed.yaml</c>, see <see cref="T:Sagaro.Rules.Core.Discovery.DismissalFile"/>).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.DiscoveryProject">
+            <summary>One project discovery looks at: its assembly name, project file (if any) and compilation.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.DiscoveryProject.Name">
+            <summary>The assembly name; what <c>scope.projects</c> globs match.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.DiscoveryProject.FromProjectAsync(Microsoft.CodeAnalysis.Project,System.Threading.CancellationToken)">
+            <summary>Compiles a workspace project (MSBuildWorkspace in the CLI, the IDE's workspace in an extension).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.DiscoveryReport">
+            <summary>Formats suggestions for the CLI: the plain answer first, then the evidence and the rule to accept.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Discovery.DiscoveryReport.PreviewRuleId">
+            <summary>Placeholder id in a previewed rule; the real id is picked when the rule is written.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.DiscoveryReport.ToText(System.Collections.Generic.IReadOnlyList{Sagaro.Rules.Core.Discovery.Suggestion},System.String)">
+            <summary>Plain text for a terminal. Paths are shown relative to <paramref name="relativeTo"/> when under it.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.DiscoveryReport.ToMarkdown(System.Collections.Generic.IReadOnlyList{Sagaro.Rules.Core.Discovery.Suggestion},System.String)">
+            <summary>Markdown (e.g. for a PR comment or a file): each suggestion with collapsible evidence and the YAML to accept.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.DiscoveryRunner">
+            <summary>
+            Whole-solution discovery ("rules you didn't know you had"), for the CLI's <c>discover</c> command and the IDE
+            extensions. Deterministic: the same code gives the same suggestions, in the same order, with the same ids.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.DiscoveryRunner.RunAsync(Microsoft.CodeAnalysis.Solution,Sagaro.Rules.Core.Discovery.DiscoveryOptions,System.Threading.CancellationToken)">
+            <summary>
+            Runs every heuristic over a workspace solution (C# projects only). Rule files and <c>.sagaro/dismissed.yaml</c>
+            found among the projects' AdditionalFiles are honoured on top of <paramref name="options"/>.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.DiscoveryRunner.RunAsync(System.Collections.Generic.IReadOnlyList{Sagaro.Rules.Core.Discovery.DiscoveryProject},Sagaro.Rules.Core.Discovery.DiscoveryOptions,System.Threading.CancellationToken)">
+            <summary>Runs every heuristic over already-compiled projects.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.DismissalFile">
+            <summary>
+            Reads and writes <c>.sagaro/dismissed.yaml</c> at the repo root: a list of <c>- id: ...</c> entries with a title
+            and optional <c>dismissedBy</c> / <c>reason</c>, sorted by id so diffs stay small. Same YAML subset as rule files.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Discovery.DismissalFile.RelativePath">
+            <summary>Where the file lives, relative to the repo root.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.DismissalFile.Dismiss(System.String,Sagaro.Rules.Core.Discovery.DismissedSuggestion)">
+            <summary>The file's new text with <paramref name="entry"/> added (or replacing an entry with the same id).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.DismissalFile.LoadIds(System.Collections.Immutable.ImmutableArray{Microsoft.CodeAnalysis.AdditionalText},System.Threading.CancellationToken)">
+            <summary>Dismissed ids from a project's AdditionalFiles (how the analyzer sees the file).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.DismissalFile.LoadIds(System.Collections.Immutable.ImmutableArray{Microsoft.CodeAnalysis.AdditionalText},Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptionsProvider,System.Threading.CancellationToken)">
+            <summary>Dismissed ids from a project's AdditionalFiles, the store's <c>dismissed.yaml</c> (<c>SagaroKind=dismissed</c>) included.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.DismissalFile.ReadFromRepo(System.String)">
+            <summary>The entries in <c>&lt;repoRoot&gt;/.sagaro/dismissed.yaml</c>; empty when it doesn't exist (how the CLI reads it).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.DismissedSuggestion">
+            <summary>One entry in <c>.sagaro/dismissed.yaml</c>: a suggestion nobody wants, by its fingerprint.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.DismissedSuggestion.#ctor(System.String,System.String)">
+            <summary>One entry in <c>.sagaro/dismissed.yaml</c>: a suggestion nobody wants, by its fingerprint.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.DismissedSuggestion.Title">
+            <summary>For humans reading the file; matching uses only <see cref="P:Sagaro.Rules.Core.Discovery.DismissedSuggestion.Id"/>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.InconsistencyDiscovery">
+            <summary>
+            "Inconsistency": interchangeable forms counted across the solution. When one side is clearly dominant
+            (<see cref="P:Sagaro.Rules.Core.Discovery.DiscoveryOptions.InconsistencyMajority"/>), each minority form gets a replace rule.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.InconsistencyDiscovery.Form">
+            <summary>
+            One form of a family. <see cref="P:Sagaro.Rules.Core.Discovery.InconsistencyDiscovery.Form.Side"/> groups forms that count together (all the <c>.Count() &gt; 0</c> spellings
+            are one side); <see cref="P:Sagaro.Rules.Core.Discovery.InconsistencyDiscovery.Form.Replacement"/> is null when the form is never suggested away from.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.InconsistencyDiscovery.Form.#ctor(System.String,System.String,System.String,System.String,System.String,System.String)">
+            <summary>
+            One form of a family. <see cref="P:Sagaro.Rules.Core.Discovery.InconsistencyDiscovery.Form.Side"/> groups forms that count together (all the <c>.Count() &gt; 0</c> spellings
+            are one side); <see cref="P:Sagaro.Rules.Core.Discovery.InconsistencyDiscovery.Form.Replacement"/> is null when the form is never suggested away from.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.InconsistencyDiscovery.ClassifyCountComparison(Microsoft.CodeAnalysis.CSharp.Syntax.BinaryExpressionSyntax,System.Func{Microsoft.CodeAnalysis.SemanticModel},System.Threading.CancellationToken)">
+            <summary><c>x.Count() &gt; 0</c>, <c>x.Count() != 0</c>, <c>x.Count() &gt;= 1</c>, each with or without a predicate.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.InconsistencyDiscovery.IsEnumerable(Microsoft.CodeAnalysis.ISymbol,System.String)">
+            <summary>An extension call (<c>x.Any()</c>) to <c>System.Linq.Enumerable</c>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.LayerLeakDiscovery">
+            <summary>
+            "Layer leak": a project that uses a namespace from a referenced assembly in only a few of its files, when
+            (a) it's a core layer (<c>*.Domain</c>, ...) and the namespace is infrastructure (EF Core, ASP.NET Core, ...), or
+            (b) its siblings with the same last name segment never use it (package namespaces only, never <c>System.*</c>).
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.NullabilityGap">
+            <summary>
+            A nullable-flow attribute the wrapped API has and the wrapper doesn't, e.g. <c>[NotNullWhen(false)]</c> on
+            <c>IsBlank</c>'s <c>value</c> parameter. Without it, call sites rewritten to the wrapper get nullable warnings.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.NullabilityGap.#ctor(System.String,System.String,System.String,System.String)">
+            <summary>
+            A nullable-flow attribute the wrapped API has and the wrapper doesn't, e.g. <c>[NotNullWhen(false)]</c> on
+            <c>IsBlank</c>'s <c>value</c> parameter. Without it, call sites rewritten to the wrapper get nullable warnings.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.NullabilityGap.WrapperName">
+            <summary>The wrapper method's name, e.g. <c>IsBlank</c>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.NullabilityGap.ParameterName">
+            <summary>The wrapper parameter that needs the attribute; null for the return value.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.NullabilityGap.AttributeName">
+            <summary>The attribute's short name, e.g. <c>NotNullWhen</c>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.NullabilityGap.AttributeText">
+            <summary>The attribute to copy, e.g. <c>[NotNullWhen(false)]</c> or <c>[return: NotNullIfNotNull("value")]</c>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.NullabilityGap.Target">
+            <summary><c>IsBlank's value parameter</c> or <c>IsBlank's return value</c>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.ProjectUsage">
+            <summary>Which namespaces of referenced assemblies one project uses, and where.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.ProjectUsage.#ctor(System.String)">
+            <summary>Which namespaces of referenced assemblies one project uses, and where.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.ProjectUsage.FileCount">
+            <summary>Hand-written source files (generated ones aren't counted).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.ProjectUsage.PackageRoots">
+            <summary>The first two segments (<c>Newtonsoft.Json</c>) of namespaces that come from packages, not from the solution's own projects.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.ProjectUsage.IsUnder(System.String,System.String)">
+            <summary><paramref name="ns"/> is <paramref name="family"/> or below it.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.ProjectUsage.FilesUsing(System.String)">
+            <summary>Files that use <paramref name="family"/> or a namespace below it, in path order.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.SourceLocations">
+            <summary>Turns syntax into evidence locations, and skips generated files.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.SourceLocations.Ordered(System.Collections.Generic.IEnumerable{Sagaro.Rules.Core.Discovery.SuggestionLocation},System.Int32)">
+            <summary>Evidence in file, line, column order, capped at <paramref name="max"/>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.SourceLocations.IsGenerated(Microsoft.CodeAnalysis.SyntaxTree)">
+            <summary><c>obj/</c>, <c>*.g.cs</c>, <c>*.designer.cs</c>, <c>*.generated.cs</c>: nobody writes these by hand.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.Suggestion">
+            <summary>A rule the codebase already implies. Accept it (write <see cref="P:Sagaro.Rules.Core.Discovery.Suggestion.Draft"/>) or dismiss it by <see cref="P:Sagaro.Rules.Core.Discovery.Suggestion.Id"/>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.Suggestion.#ctor(System.String,Sagaro.Rules.Core.Discovery.SuggestionKind,System.String,System.String,Sagaro.Rules.Core.Discovery.SuggestionEvidence,Sagaro.Rules.Core.Authoring.RuleDraft,System.Collections.Generic.IReadOnlyList{Sagaro.Rules.Core.Discovery.NullabilityGap})">
+            <summary>A rule the codebase already implies. Accept it (write <see cref="P:Sagaro.Rules.Core.Discovery.Suggestion.Draft"/>) or dismiss it by <see cref="P:Sagaro.Rules.Core.Discovery.Suggestion.Id"/>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.Suggestion.Id">
+            <summary>Stable fingerprint (kind + key facts, not counts), so a dismissal sticks while the code changes.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.Suggestion.Title">
+            <summary>The plain answer, e.g. <c>Use string.Empty instead of ""</c>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.Suggestion.Explanation">
+            <summary>One or two sentences: why, with the key numbers.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.Suggestion.Draft">
+            <summary>The rule to write when the suggestion is accepted; null when the fix is a code change (nullability).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.Suggestion.NullabilityGaps">
+            <summary>Attributes to copy onto a wrapper; empty unless <see cref="P:Sagaro.Rules.Core.Discovery.Suggestion.Kind"/> is <see cref="F:Sagaro.Rules.Core.Discovery.SuggestionKind.WrapperNullability"/>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.SuggestionCoverage">
+            <summary>Is a suggestion already covered by a rule the repo has? Then there's nothing to suggest.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.SuggestionCoverage.HasRuleMatching(System.Collections.Generic.IEnumerable{Sagaro.Rules.Core.Rules.Rule},System.String)">
+            <summary>A rule with the same <c>match</c> pattern (whitespace, <c>global::</c> and a leading <c>System.</c> aside).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.SuggestionCoverage.CoversWrapper(System.Collections.Generic.IEnumerable{Sagaro.Rules.Core.Rules.Rule},Sagaro.Rules.Core.Discovery.Wrapper)">
+            <summary>The wrapper's pattern, or any rule that already replaces with a call to the wrapper.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.SuggestionCoverage.HasForbidRule(System.Collections.Generic.IEnumerable{Sagaro.Rules.Core.Rules.Rule},System.String,System.String)">
+            <summary>A <c>forbid</c> rule that already bans <paramref name="ns"/> (or a parent namespace) in <paramref name="project"/>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.SuggestionEvidence">
+            <summary>The numbers and places behind a suggestion: "the evidence one click away".</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.SuggestionEvidence.#ctor(System.Int32,System.Int32,System.String,System.Collections.Generic.IReadOnlyList{Sagaro.Rules.Core.Discovery.SuggestionLocation})">
+            <summary>The numbers and places behind a suggestion: "the evidence one click away".</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.SuggestionEvidence.Count">
+            <summary>How many places the suggested rule would flag (or, for nullability, how many attributes are missing).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.SuggestionEvidence.Total">
+            <summary>What <see cref="P:Sagaro.Rules.Core.Discovery.SuggestionEvidence.Count"/> is out of, e.g. every use of either form for an inconsistency.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.SuggestionEvidence.Summary">
+            <summary>One line, e.g. <c>88% of 16 uses are string.Empty</c>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.SuggestionEvidence.Locations">
+            <summary>The places, in file then line order; capped by <see cref="P:Sagaro.Rules.Core.Discovery.DiscoveryOptions.MaxEvidenceLocations"/>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.SuggestionFingerprint">
+            <summary>
+            Suggestion ids: <c>&lt;kind&gt;-&lt;16 hex&gt;</c>, a SHA-256 of the kind and the facts that identify the finding
+            (symbols, forms, project and namespace), never counts or locations. The analyzer and the CLI share these,
+            so a dismissal in <c>.sagaro/dismissed.yaml</c> applies to both.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.SuggestionFingerprint.Slug(Sagaro.Rules.Core.Discovery.SuggestionKind)">
+            <summary><c>unused-wrapper</c>, <c>wrapper-nullability</c>, <c>inconsistency</c>, <c>layer-leak</c>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.SuggestionKind">
+            <summary>Which discovery heuristic found a suggestion.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Discovery.SuggestionKind.UnusedWrapper">
+            <summary>A wrapper exists, but call sites still call the API it wraps.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Discovery.SuggestionKind.WrapperNullability">
+            <summary>A wrapper lacks the wrapped API's nullable-flow attributes.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Discovery.SuggestionKind.Inconsistency">
+            <summary>Two interchangeable forms, one clearly dominant (<c>string.Empty</c> vs <c>""</c>).</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Discovery.SuggestionKind.LayerLeak">
+            <summary>A core-layer project uses an infrastructure namespace in only a few files.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.SuggestionLocation">
+            <summary>One place in the code that backs a suggestion. Line and column are 1-based.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.SuggestionLocation.#ctor(System.String,System.Int32,System.Int32,System.String)">
+            <summary>One place in the code that backs a suggestion. Line and column are 1-based.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.SuggestionLocation.Snippet">
+            <summary>The source line, trimmed (and shortened when long).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.UnusedWrapperDiscovery">
+            <summary>
+            Solution-wide "unused wrapper" and "wrapper loses nullability": a wrapper declared in one project is checked
+            against direct calls in every project that can see it.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.WrappedParameter">
+            <summary>A wrapper parameter and the parameter of the wrapped API it is passed straight to.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrappedParameter.#ctor(Microsoft.CodeAnalysis.IParameterSymbol,Microsoft.CodeAnalysis.IParameterSymbol)">
+            <summary>A wrapper parameter and the parameter of the wrapped API it is passed straight to.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.Wrapper">
+            <summary>A source extension method that is just a thin wrapper around another API.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.Wrapper.Match">
+            <summary>Pattern for calls to the wrapped API, e.g. <c>string.IsNullOrWhiteSpace($value:string$)</c>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.Wrapper.Replace">
+            <summary>Replacement using the wrapper, e.g. <c>$value$.IsBlank()</c>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Discovery.Wrapper.Parameters">
+            <summary>Which wrapper parameter is passed to which parameter of the wrapped API (an instance receiver has none).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.WrapperDetector">
+            <summary>
+            Discovery heuristic "unused wrapper": an extension method whose body is just a call to some
+            other method with its parameters passed straight through (optionally negated), e.g.
+            <c>public static bool IsBlank(this string? value) => string.IsNullOrWhiteSpace(value);</c>
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrapperDetector.CountDirectCalls(Sagaro.Rules.Core.Discovery.Wrapper,Microsoft.CodeAnalysis.Compilation,System.Threading.CancellationToken)">
+            <summary>Counts call sites that call the wrapped API directly (outside the wrapper itself).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrapperDetector.FindDirectCalls(Sagaro.Rules.Core.Discovery.Wrapper,Microsoft.CodeAnalysis.Compilation,System.Threading.CancellationToken)">
+            <summary>
+            Call sites in <paramref name="compilation"/> that call the wrapped API directly (outside the wrapper itself).
+            The compilation may be another project than the wrapper's: the API is compared by its documentation id.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrapperDetector.FindWrappersOf(Microsoft.CodeAnalysis.IMethodSymbol,Microsoft.CodeAnalysis.Compilation,System.Threading.CancellationToken)">
+            <summary>All wrappers in source that wrap the given API.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrapperDetector.FindWrappers(Microsoft.CodeAnalysis.Compilation,System.Threading.CancellationToken)">
+            <summary>Every wrapper declared in <paramref name="compilation"/>'s source.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrapperDetector.SymbolKey(Microsoft.CodeAnalysis.ISymbol)">
+            <summary>
+            Identifies a symbol across compilations by its documentation id. Not by assembly: <c>string</c> lives in
+            System.Runtime, netstandard or System.Private.CoreLib depending on the project's references.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.WrapperMessages">
+            <summary>The sentences the CLI and the SR9000 analyzer both use for wrapper findings, so they read the same.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrapperMessages.Api(Sagaro.Rules.Core.Discovery.Wrapper)">
+            <summary><c>string.IsNullOrWhiteSpace</c>: the wrapped API without the negation.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrapperMessages.RuleTitle(Sagaro.Rules.Core.Discovery.Wrapper)">
+            <summary><c>Use IsBlank() instead of string.IsNullOrWhiteSpace</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrapperMessages.Bypassed(Sagaro.Rules.Core.Discovery.Wrapper,System.Int32)">
+            <summary><c>IsBlank() wraps string.IsNullOrWhiteSpace(), but 2 call sites</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrapperMessages.Missing(Sagaro.Rules.Core.Discovery.Wrapper,System.Collections.Generic.IReadOnlyList{Sagaro.Rules.Core.Discovery.NullabilityGap})">
+            <summary><c>IsBlank's value parameter is missing [NotNullWhen(false)], which string.IsNullOrWhiteSpace has.</c></summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrapperMessages.Consequence(Sagaro.Rules.Core.Discovery.Wrapper)">
+            <summary><c>Call sites rewritten to IsBlank() would get nullable warnings (CS8604).</c></summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrapperMessages.CopyList(System.Collections.Generic.IReadOnlyList{Sagaro.Rules.Core.Discovery.NullabilityGap})">
+            <summary><c>[NotNullWhen(false)] to IsBlank's value parameter</c> (joined with "and").</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Discovery.WrapperNullability">
+            <summary>
+            Compares a wrapper's nullable-flow attributes with the wrapped API's (design §15: the prototype's <c>IsBlank()</c>
+            lacked <c>[NotNullWhen(false)]</c>, so rewriting <c>string.IsNullOrWhiteSpace</c> calls to it produced CS8604).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrapperNullability.FindGaps(Sagaro.Rules.Core.Discovery.Wrapper)">
+            <summary>The attributes to copy onto the wrapper, in parameter order, then the return value.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Discovery.WrapperNullability.Render(Microsoft.CodeAnalysis.AttributeData,System.String,Sagaro.Rules.Core.Discovery.Wrapper,System.String)">
+            <summary>
+            <c>[NotNullWhen(false)]</c>; the bool is flipped for a negated wrapper (its return is the API's, inverted), and a
+            <c>NotNullIfNotNull</c> parameter name is mapped to the wrapper's own parameter. Null when it can't be mapped.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Docs.RuleDocsRenderer">
+            <summary>
+            Renders one rule as a Markdown docs page: the plain answer (its message) first, then what it looks for, the fix,
+            examples, where it applies, the file it lives in, and how to turn it down or off. A team can publish the pages and
+            point each rule's <c>helpUrl</c> at its own page.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Docs.RuleDocsRenderer.PageName(Sagaro.Rules.Core.Rules.Rule)">
+            <summary>The page's file name: the rule file's name with <c>.md</c>, e.g. <c>SR0002-no-datetime-now.md</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Docs.RuleDocsRenderer.Render(Sagaro.Rules.Core.Rules.Rule,System.String)">
+            <summary>
+            The Markdown page for <paramref name="rule"/>. The rule file's path is shown relative to <paramref name="relativeTo"/>
+            (e.g. the repo root) when it is under it, with forward slashes.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Docs.RuleDocsRenderer.PlainAnswer(Sagaro.Rules.Core.Rules.Rule,System.String)">
+            <summary>The first line of the page: the rule's message with placeholders shown as <c>‹name›</c>, or its title.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Docs.RuleDocsRenderer.Cell(System.String)">
+            <summary>Text for a table cell: inline-escaped, with pipes escaped too.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Docs.RuleDocsRenderer.Inline(System.String)">
+            <summary>Escapes the Markdown characters that would change how running text renders.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Evaluation.CompiledRule">
+            <summary>A loaded rule ready to run: its patterns (for <c>match</c> rules) and its scope.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Evaluation.CompiledRule.Patterns">
+            <summary>One per item of <c>match</c>, in order; empty for <c>require</c> and <c>forbid</c> rules.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Evaluation.CompiledRule.Pattern">
+            <summary>The first (or only) pattern; null for <c>require</c> and <c>forbid</c> rules.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Evaluation.CompiledRuleSet">
+            <summary>
+            The rules a project runs, compiled once and indexed by pattern root (kind + key name) so a syntax node only
+            meets the patterns that could match it. Built from a <see cref="T:Sagaro.Rules.Core.Rules.RuleLoadResult"/>; <see cref="P:Sagaro.Rules.Core.Evaluation.CompiledRuleSet.Errors"/> holds the
+            load problems plus anything wrong with a pattern, so every host reports the same SR9999s.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Evaluation.CompiledRuleSet.Errors">
+            <summary>Every problem (load and compile), each reported as SR9999. Warnings don't stop their rule.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.CompiledRuleSet.ErrorsIn(Microsoft.CodeAnalysis.Compilation)">
+            <summary>
+            Problems that depend on the project: a placeholder type (<c>$task:System.Threading.Tasks.Task$</c>) that doesn't
+            resolve in <paramref name="compilation"/>, once per rule that runs in it. Reported as SR9999 like <see cref="P:Sagaro.Rules.Core.Evaluation.CompiledRuleSet.Errors"/>;
+            such a rule never fires in that project.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.CompiledRuleSet.Compile(Sagaro.Rules.Core.Rules.Rule,System.Collections.Generic.ICollection{Sagaro.Rules.Core.Rules.RuleLoadError})">
+            <summary>Compiles one rule; null (with the reasons in <paramref name="errors"/>) when it can't run.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.CompiledRuleSet.ReplaceProblem(System.String,System.Nullable{Sagaro.Rules.Core.Matching.PatternRootKind})">
+            <summary>Why <paramref name="replace"/> can't replace a match of this kind (an expression, one statement, one attribute), or null.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Evaluation.CompiledRuleSetCache">
+            <summary>
+            Parsed and compiled rule sets, keyed by a hash of the rule files' paths and texts. The analyzer asks for its
+            rules at every compilation start (every keystroke in the IDE), so unchanged rule files cost one hash.
+            Thread-safe and bounded: the least recently used set is dropped past <see cref="F:Sagaro.Rules.Core.Evaluation.CompiledRuleSetCache.Capacity"/>.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.CompiledRuleSetCache.GetOrCreate(System.Collections.Generic.IEnumerable{Sagaro.Rules.Core.Rules.RuleFile})">
+            <summary>The compiled set for these rule files, from the cache when the same files were seen before.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.CompiledRuleSetCache.KeyOf(System.Collections.Generic.IEnumerable{Sagaro.Rules.Core.Rules.RuleFile})">
+            <summary>SHA-256 over every (path, text) pair, independent of file order.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Evaluation.ForbidCheck">
+            <summary>
+            Layer rules (<c>forbid</c>) for one syntax tree. Only name nodes are checked (identifiers and generic names: types,
+            members, namespaces, attributes, <c>using</c> directives, <c>typeof</c>, extension calls), each by its symbol's
+            namespace, cached per namespace. A dotted chain (<c>Microsoft.EntityFrameworkCore.DbContext</c>) is reported once,
+            at its rightmost forbidden name, spanning the type or namespace qualification in front of it.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.ForbidCheck.Visit(Microsoft.CodeAnalysis.CSharp.Syntax.SimpleNameSyntax,System.Threading.CancellationToken)">
+            <summary>Records <paramref name="name"/> when it refers to something in a forbidden namespace.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.ForbidCheck.Findings">
+            <summary>One finding per reported chain, after the whole tree has been visited.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.ForbidCheck.IsDeclaredNamespaceName(Microsoft.CodeAnalysis.CSharp.Syntax.SimpleNameSyntax)">
+            <summary>The name in <c>namespace Microsoft.EntityFrameworkCore.X</c> declares a namespace; it doesn't use one.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.ForbidCheck.HasForbiddenNameToTheRight(Microsoft.CodeAnalysis.CSharp.Syntax.SimpleNameSyntax)">
+            <summary>Is there a forbidden name further right in the same dotted chain (so that one is reported instead)?</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.ForbidCheck.ReportNode(Microsoft.CodeAnalysis.CSharp.Syntax.SimpleNameSyntax)">
+            <summary>The name with the type or namespace qualification in front of it (<c>q.AsNoTracking</c> reports only <c>AsNoTracking</c>).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Evaluation.MessagePlaceholders">
+            <summary>
+            The placeholders a <c>forbid</c> or <c>require</c> rule's own <c>message</c> can use: <c>$symbol$</c>, <c>$namespace$</c>
+            and <c>$project$</c> for <c>forbid</c>; <c>$target$</c> and <c>$attributes$</c> for <c>require</c>.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.MessagePlaceholders.Problem(Sagaro.Rules.Core.Rules.Rule)">
+            <summary>What's wrong with <paramref name="rule"/>'s message placeholders, or null (always null for a match rule).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.MessagePlaceholders.Fill(System.String,System.Collections.Generic.IReadOnlyDictionary{System.String,System.String})">
+            <summary>Fills each <c>$name$</c> that <paramref name="values"/> has; leaves the rest as written.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Evaluation.RequireCheck">
+            <summary>
+            "Must have" rules (<c>require</c>). A class counts its own attributes and those it inherits from base classes
+            (attributes whose <c>[AttributeUsage]</c> says <c>Inherited</c>, the default); a method counts its own, those on
+            the methods it overrides, and those on its class, so <c>[Authorize]</c> on a controller covers its actions.
+            With <c>derivesFrom</c>, abstract classes (and, for <c>on: method</c>, methods of abstract classes) are skipped:
+            their concrete subclasses are checked instead.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RequireCheck.DefaultMessage(System.String,System.Collections.Generic.IList{System.String})">
+            <summary>The message when the rule has none: <c>OrdersController has neither [Authorize] nor [AllowAnonymous]. Add one</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RequireCheck.AttributeList(System.Collections.Generic.IList{System.String})">
+            <summary><c>[Authorize] or [AllowAnonymous]</c>; <c>[A], [B] or [C]</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RequireCheck.IsFirstDeclaration(Microsoft.CodeAnalysis.INamedTypeSymbol,Microsoft.CodeAnalysis.CSharp.Syntax.ClassDeclarationSyntax)">
+            <summary>A partial class is reported once, on its first part.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RequireCheck.AppliesToMethod(Sagaro.Rules.Core.Rules.RequireSpec,Microsoft.CodeAnalysis.IMethodSymbol)">
+            <summary>Public, non-static, ordinary methods with a body (no constructors, operators, accessors or local functions).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RequireCheck.DerivesFrom(Microsoft.CodeAnalysis.INamedTypeSymbol,System.String)">
+            <summary>Through every base class (generic bases by their definition) and interface.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RequireCheck.IsOrDerivesFrom(Microsoft.CodeAnalysis.INamedTypeSymbol,System.String)">
+            <summary>An attribute class counts when it is the named one or derives from it (a custom <c>[Admin]</c> : <c>AuthorizeAttribute</c>).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RequireCheck.IsInherited(Microsoft.CodeAnalysis.INamedTypeSymbol)">
+            <summary><c>[AttributeUsage(Inherited = ...)]</c>, true when not said (the C# default).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Evaluation.RuleEdit">
+            <summary>A replacement to make: the matched span, the code that replaces it, and the usings it may need.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RuleEdit.From(Sagaro.Rules.Core.Evaluation.RuleFinding)">
+            <summary>The edit for a finding, or null when its rule has no <c>replace</c>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Evaluation.RuleEvaluator">
+            <summary>
+            Runs a <see cref="T:Sagaro.Rules.Core.Evaluation.CompiledRuleSet"/> over one syntax tree. The analyzer, CLI, PR bot, preview and examples runner all
+            call this, so they agree on every finding.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RuleEvaluator.Analyze(Sagaro.Rules.Core.Evaluation.CompiledRuleSet,Microsoft.CodeAnalysis.SyntaxTree,Microsoft.CodeAnalysis.SemanticModel,System.String,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Every finding in <paramref name="tree"/>, in source order. Rules whose scope excludes the file or project are skipped.
+            </summary>
+            <param name="rules">The compiled rules.</param>
+            <param name="tree">The tree to analyze.</param>
+            <param name="model">The semantic model for <paramref name="tree"/>.</param>
+            <param name="projectAssemblyName">The project's assembly name, for <c>scope.projects</c>.</param>
+            <param name="filePath">The file's path in the same terms as the rule files' paths (absolute, or relative to the same root); defaults to <see cref="P:Microsoft.CodeAnalysis.SyntaxTree.FilePath"/>.</param>
+            <param name="cancellationToken">Cancels the walk.</param>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RuleEvaluator.AnalyzeIgnoringScope(Sagaro.Rules.Core.Evaluation.CompiledRuleSet,Microsoft.CodeAnalysis.SyntaxTree,Microsoft.CodeAnalysis.SemanticModel,System.Threading.CancellationToken)">
+            <summary>Like <see cref="M:Sagaro.Rules.Core.Evaluation.RuleEvaluator.Analyze(Sagaro.Rules.Core.Evaluation.CompiledRuleSet,Microsoft.CodeAnalysis.SyntaxTree,Microsoft.CodeAnalysis.SemanticModel,System.String,System.String,System.Threading.CancellationToken)"/> but ignores scope (e.g. for rule examples).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RuleEvaluator.CandidateKeys(Sagaro.Rules.Core.Evaluation.CompiledRuleSet,Microsoft.CodeAnalysis.SyntaxNode,Microsoft.CodeAnalysis.SemanticModel,System.Threading.CancellationToken)">
+            <summary>Cheap pre-filter: which (kind, name) index keys could this node match?</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RuleEvaluator.AttributeKeys(Sagaro.Rules.Core.Evaluation.CompiledRuleSet,Microsoft.CodeAnalysis.CSharp.Syntax.AttributeSyntax,Microsoft.CodeAnalysis.SemanticModel,System.Threading.CancellationToken)">
+            <summary>The attribute's name; when no pattern is filed under it (e.g. an alias), the bound attribute type's name.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RuleEvaluator.ReplacementExpression(Microsoft.CodeAnalysis.SyntaxNode,System.String)">
+            <summary>The expression a replacement evaluates (for a statement, the expression statement's expression).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Evaluation.RuleFinding">
+            <summary>One place a rule matched: what to report, and (for a replace rule) the code to put there.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Evaluation.RuleFinding.Node">
+            <summary>The matched node: the expression, statement or attribute; the declaration for a <c>require</c> rule; the name for a <c>forbid</c> rule.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Evaluation.RuleFinding.Span">
+            <summary>What is reported: the node's span, or the declaration's identifier for a <c>require</c> rule.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Evaluation.RuleFinding.Message">
+            <summary>The rule's message (or title) with placeholders filled from the matched code.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Evaluation.RuleFinding.DisplayMessage">
+            <summary>
+            The message with the rule id and file it came from, as diagnostics show it: <c>... (SR0001, SR0001-x.yaml)</c>, or for
+            a store rule <c>... (SR4001, user store: repos/github.com/o/r/rules/SR4001-x.yaml)</c>.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Evaluation.RuleFinding.Replacement">
+            <summary>The filled <c>replace</c> template; null for a ban rule.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Evaluation.RuleFinding.Usings">
+            <summary>Namespaces the replacement needs (added by <see cref="T:Sagaro.Rules.Core.Evaluation.RuleFixer"/> only where it doesn't already bind).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Evaluation.RuleFinding.AttributesToAdd">
+            <summary>For a <c>require</c> rule: the attributes (full type names) any one of which would fix it, each offered as a code fix.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Evaluation.RuleFixer">
+            <summary>
+            Applies rule replacements to a document in one pass: every replacement, then each needed using once.
+            (Roslyn's BatchFixer drops overlapping edits, and every fix wanting the same using overlaps.)
+            Nested matches are skipped and left for the next pass. Used by the code fix (single and Fix All) and the CLI.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RuleFixer.ApplyAsync(Microsoft.CodeAnalysis.Document,System.Collections.Generic.IEnumerable{Sagaro.Rules.Core.Evaluation.RuleFinding},System.Threading.CancellationToken)">
+            <summary>Applies <paramref name="findings"/> that have a replacement, and formats what changed.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RuleFixer.ApplyAsync(Microsoft.CodeAnalysis.Document,System.Collections.Generic.IEnumerable{Sagaro.Rules.Core.Evaluation.RuleEdit},System.Threading.CancellationToken)">
+            <summary>Applies <paramref name="edits"/> and formats what changed.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RuleFixer.Apply(Microsoft.CodeAnalysis.SyntaxNode,Microsoft.CodeAnalysis.SemanticModel,System.Collections.Generic.IEnumerable{Sagaro.Rules.Core.Evaluation.RuleEdit})">
+            <summary>
+            The syntax-level rewrite (no formatting): replaced nodes and added usings carry <see cref="P:Microsoft.CodeAnalysis.Formatting.Formatter.Annotation"/>.
+            An edit replaces the expression, statement or attribute at its span with code of the same kind.
+            With a <paramref name="model"/>, a using is only added when the replacement doesn't already bind (respects global usings).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RuleFixer.AddAttributeAsync(Microsoft.CodeAnalysis.Document,System.Collections.Generic.IEnumerable{Microsoft.CodeAnalysis.Text.TextSpan},System.String,System.Threading.CancellationToken)">
+            <summary>
+            Adds <c>[attribute]</c> to each class or method whose name is at one of <paramref name="identifierSpans"/> (a
+            <c>require</c> finding's span), with a <c>using</c> for its namespace when the short name doesn't already bind to it.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RuleFixer.Binds(Microsoft.CodeAnalysis.SemanticModel,System.Int32,Microsoft.CodeAnalysis.SyntaxNode)">
+            <summary>Does the replacement already bind here (so its usings are in scope)? For a statement, every call and <c>new</c> in it must.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RuleFixer.AddUsings(Microsoft.CodeAnalysis.CSharp.Syntax.CompilationUnitSyntax,System.Collections.Generic.IEnumerable{System.String})">
+            <summary>Adds each missing using, in order among the existing ones (System first, then alphabetical).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.RuleFixer.EndOfLine(Microsoft.CodeAnalysis.SyntaxNode)">
+            <summary>The file's own line ending (LF when it has none yet).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Evaluation.SymbolNames">
+            <summary>How rule files name types: <c>Namespace.Outer.Type</c>, without type arguments or <c>global::</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.SymbolNames.WithoutTypeArguments(System.String)">
+            <summary><c>Contoso.Base&lt;T&gt;</c> and <c>Contoso.Base`1</c> → <c>Contoso.Base</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.SymbolNames.IsAttributeNamed(Microsoft.CodeAnalysis.INamedTypeSymbol,System.String)">
+            <summary>Does the type's full name equal <paramref name="name"/>, with or without the <c>Attribute</c> suffix?</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.SymbolNames.ShortAttributeName(System.String)">
+            <summary><c>Microsoft.AspNetCore.Authorization.AuthorizeAttribute</c> → <c>Authorize</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Evaluation.SymbolNames.NamespaceOf(System.String)">
+            <summary>The namespace part of a full type name (empty for a type in the global namespace).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Examples.RuleExampleFailure">
+            <summary>One failed example check, with the reason in plain words.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Examples.RuleExampleKind">
+            <summary>Which check of a rule's examples failed.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Examples.RuleExampleKind.Rule">
+            <summary>The rule itself can't run.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Examples.RuleExampleKind.Bad">
+            <summary>The bad example must produce exactly one finding.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Examples.RuleExampleKind.Good">
+            <summary>The good example must produce none.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Examples.RuleExampleKind.Fix">
+            <summary>Fixing the bad example must give the good one.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Examples.RuleExampleResult">
+            <summary>The outcome of running one rule's examples.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Examples.RuleExampleResult.SkipReason">
+            <summary>Why nothing was checked (e.g. the rule has no examples); null when the examples ran.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Examples.RuleExampleRunner">
+            <summary>
+            Runs a rule's <c>examples</c> as tests: the bad example must produce exactly one finding, the good one none, and
+            (for a replace rule) fixing the bad example must give the good one, ignoring whitespace.
+            Statements are wrapped in a method of a generated class (with the rule's usings); member declarations in a class;
+            type declarations are used as they are. A name the bad example uses without declaring becomes a parameter of the
+            generated method when the pattern says its type (e.g. <c>name</c> bound to <c>$value:string$</c> is a <c>string</c>).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Examples.RuleExampleRunner.Run(Sagaro.Rules.Core.Rules.Rule,System.Collections.Generic.IEnumerable{Microsoft.CodeAnalysis.MetadataReference},System.Collections.Generic.IEnumerable{System.String},System.Threading.CancellationToken)">
+            <param name="rule">The rule whose examples to run.</param>
+            <param name="references">What the examples compile against (framework and the project's references).</param>
+            <param name="extraSources">More C# files the examples need, e.g. the project's own source so <c>IsBlank()</c> binds.</param>
+            <param name="cancellationToken">Cancels the run.</param>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Examples.RuleExampleRunner.SameCode(Microsoft.CodeAnalysis.SyntaxTree,Microsoft.CodeAnalysis.SyntaxTree)">
+            <summary>
+            Same code, ignoring whitespace and comments (usings aside, since the fix may add one the good example spells differently).
+            Compares tokens, not nodes: <see cref="M:Microsoft.CodeAnalysis.CSharp.SyntaxFactory.AreEquivalent(Microsoft.CodeAnalysis.SyntaxNode,Microsoft.CodeAnalysis.SyntaxNode,System.Boolean)"/> compares green slots,
+            and the parser sometimes stores a one-statement list as a one-element list node where a rewritten tree stores the bare
+            statement, so identical code can compare unequal.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Examples.RuleExampleRunner.Display(Microsoft.CodeAnalysis.SyntaxTree,Sagaro.Rules.Core.Examples.RuleExampleRunner.ExampleShape)">
+            <summary>The example's own code from a wrapped tree, on one line with whitespace collapsed.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Examples.RuleExampleRunner.Wrapped.SnippetLine(Microsoft.CodeAnalysis.Location)">
+            <summary>1-based line in the author's snippet for a location in <see cref="P:Sagaro.Rules.Core.Examples.RuleExampleRunner.Wrapped.Tree"/>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Examples.RuleExampleRunner.Runner.ProblemIn(Microsoft.CodeAnalysis.Compilation)">
+            <summary>Why the rule can't fire in <paramref name="compilation"/> (e.g. a placeholder type that doesn't resolve), or null.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Examples.RuleExampleRunner.Runner.Fix(Sagaro.Rules.Core.Examples.RuleExampleRunner.Analysis)">
+            <summary>Applies the rule's fix until nothing is left to fix (nested matches take more than one pass).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Examples.RuleExampleRunner.Runner.InferParameters(System.String)">
+            <summary>Undeclared names in the bad example that the pattern binds to a typed placeholder, with that type.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.GeneralizedPattern">
+            <summary>A selection turned into a <c>match</c> pattern by <see cref="T:Sagaro.Rules.Core.Inference.SelectionGeneralizer"/>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.GeneralizedPattern.Match">
+            <summary>E.g. <c>string.IsNullOrWhiteSpace($value:string$)</c>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.GeneralizedPattern.Display">
+            <summary>Short text for menus and titles, e.g. <c>string.IsNullOrWhiteSpace(...)</c>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.GeneralizedPattern.Symbol">
+            <summary>The method, constructor, property or field the selection refers to.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.InferenceAlternative">
+            <summary>One way to read an ambiguous before snippet.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.InferenceAmbiguity">
+            <summary>
+            The same code appears more than once in the before snippet, so it isn't clear whether every occurrence
+            must be that code. The inferred rule assumes they must (the first alternative); the others let one
+            occurrence carry the placeholder and the rest match any expression.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.InferenceContext">
+            <summary>
+            Where the snippets come from: they are bound as if written at <see cref="P:Sagaro.Rules.Core.Inference.InferenceContext.Position"/> (inside a method body)
+            of the document behind <see cref="P:Sagaro.Rules.Core.Inference.InferenceContext.Model"/>. That lets inference name placeholders after parameters, add type
+            constraints, fully qualify types in <c>match</c> and work out the <c>usings</c> the replacement needs.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.InferenceResult">
+            <summary>What <see cref="M:Sagaro.Rules.Core.Inference.RuleInference.Infer(System.String,System.String,Sagaro.Rules.Core.Inference.InferenceContext)"/> made of a before/after pair. Failures are values, never exceptions.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.InferenceResult.Error">
+            <summary>Why there is no rule, in plain English (set unless <see cref="P:Sagaro.Rules.Core.Inference.InferenceResult.Status"/> is <see cref="F:Sagaro.Rules.Core.Inference.InferenceStatus.Success"/>).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.InferenceResult.Draft">
+            <summary>A ready rule: title, message, match, replace and usings.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.InferenceResult.Bindings">
+            <summary>Each placeholder and the before/after code it came from, in order of first appearance in before.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.InferenceResult.Ambiguities">
+            <summary>Code that appears more than once in before, with the readings a UI can offer.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.InferenceResult.Notes">
+            <summary>Things worth telling the user about the rule (e.g. the replacement shares no code with the original).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.InferenceResult.CanonicalMatch">
+            <summary><see cref="P:Sagaro.Rules.Core.Inference.InferenceResult.Match"/> with placeholders renamed <c>p1</c>, <c>p2</c>, … and whitespace normalized; equal for equivalent rules.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.InferenceResult.CanonicalReplace">
+            <summary><see cref="P:Sagaro.Rules.Core.Inference.InferenceResult.Replace"/> in the same canonical form as <see cref="P:Sagaro.Rules.Core.Inference.InferenceResult.CanonicalMatch"/>.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Inference.InferenceStatus.Success">
+            <summary>A rule was inferred; see <see cref="P:Sagaro.Rules.Core.Inference.InferenceResult.Draft"/>.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Inference.InferenceStatus.NoChange">
+            <summary>Before and after are the same code, so there is no rule to infer.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Inference.InferenceStatus.Invalid">
+            <summary>The input can't become a rule (it doesn't parse, or before and after are different kinds of code).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.InferredBinding">
+            <summary>One placeholder of an inferred rule and the code it stands for, so a UI can highlight it on both sides.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.InferredBinding.Placeholder">
+            <summary>The placeholder's name, without <c>$</c> (e.g. <c>value</c>).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.InferredBinding.Type">
+            <summary>The type constraint in <c>match</c>, if any (e.g. <c>string</c>).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.InferredBinding.Code">
+            <summary>The code in the before snippet that the placeholder replaced (e.g. <c>customer.Name</c>).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.InferredBinding.BeforeSpans">
+            <summary>Where that code is in the before snippet (offsets into the string passed in).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.InferredBinding.AfterSpans">
+            <summary>Where that code is in the after snippet.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.Inferrer">
+            <summary>One run of <see cref="M:Sagaro.Rules.Core.Inference.RuleInference.Infer(System.String,System.String,Sagaro.Rules.Core.Inference.InferenceContext)"/> over two parsed (and possibly bound) snippets.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.Inferrer.FindShared">
+            <summary>
+            Anti-unification: the maximal expressions of before that also appear in after (top-down, so the
+            largest shared expression wins). When after also uses a part of a shared expression on its own,
+            that expression is split so the part becomes the placeholder instead.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.Inferrer.IsWholeSnippetOrStatement(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)">
+            <summary>A pattern that is only a placeholder (<c>$x$</c> or <c>$x$;</c>) would match everything.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.Inferrer.NamePlaceholders(System.Collections.Generic.List{Sagaro.Rules.Core.Inference.SharedCode})">
+            <summary>
+            With a semantic model: the parameter the code is passed to (in before, then in after), with a type
+            constraint when that parameter's type is exact. Otherwise a name derived from the code, then x, y, z, ….
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.Inferrer.TypeConstraintFor(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax,Microsoft.CodeAnalysis.IParameterSymbol,Microsoft.CodeAnalysis.SemanticModel)">
+            <summary>
+            The parameter's type, when the argument satisfies it as a constraint (identity, reference or boxing conversion).
+            Not for <c>object</c> (it says nothing), <c>dynamic</c>, or types that mention a type parameter.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.Inferrer.Sanitize(System.String)">
+            <summary>camelCase, letters/digits/underscore only; null when nothing usable is left.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.Inferrer.BeforeEdits(System.Collections.Generic.List{Sagaro.Rules.Core.Inference.SharedCode},System.Boolean,Sagaro.Rules.Core.Inference.SharedCode,System.Int32)">
+            <summary>
+            Placeholder text for each before occurrence. With <paramref name="alternativeFor"/>, only occurrence
+            <paramref name="keep"/> of that code keeps the placeholder; its other occurrences get fresh ones.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.Inferrer.Qualifications(System.Collections.Generic.List{Sagaro.Rules.Core.Inference.SharedCode})">
+            <summary>With a semantic model, types and static receivers in before are fully qualified so <c>match</c> works from any file.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.Inferrer.Usings(System.Collections.Generic.List{Sagaro.Rules.Core.Inference.SharedCode})">
+            <summary>
+            Namespaces the replacement needs: of types it names, and of extension methods it calls. A name that doesn't
+            bind at the position (e.g. a wrapper whose namespace isn't imported yet) is looked up in the compilation's source.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.Inferrer.Title(System.Collections.Generic.List{Sagaro.Rules.Core.Inference.SharedCode},System.String)">
+            <summary>"Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace", in the user's own spelling.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.RejectedSuggestion">
+            <summary>A review suggestion that couldn't become a rule, and why.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.ReviewSuggestion">
+            <summary>One merged review suggestion: the code a reviewer commented on and what they suggested instead.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.ReviewSuggestion.Before">
+            <summary>The commented lines (or a smaller snippet).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.ReviewSuggestion.After">
+            <summary>The suggestion block's body.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.ReviewSuggestion.Reviewer">
+            <summary>The reviewer's login.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.RuleCommand">
+            <summary>A reviewer's <c>/rule warn "message"</c> command.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.RuleCommand.Severity">
+            <summary><c>error</c>, <c>warning</c> or <c>info</c>, as written in a rule file.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.RuleCommandParser">
+            <summary>
+            Parses a reviewer's <c>/rule warn|error|info "message"</c> command from a review comment body. Tolerates extra
+            whitespace and curly quotes, and ignores lines inside code fences.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.RuleCommandParser.Quoted(System.String)">
+            <summary>The text between the opening quote and its closing quote (straight or curly), with <c>\"</c> unescaped.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.RuleCommandParseResult">
+            <summary>The command, a parse error, or neither when the comment has no <c>/rule</c> line.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.RuleCommandParseResult.IsCommand">
+            <summary>The comment has a <c>/rule</c> line (valid or not).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.RuleCommandParseResult.Error">
+            <summary>What's wrong with the <c>/rule</c> line, phrased so the bot can reply with it.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.RuleInference">
+            <summary>
+            Before → after inference (design 8.2), deterministic and without an LLM: parse both snippets, find the
+            maximal code they share (anti-unification), and turn it into placeholders.
+            <c>string.IsNullOrWhiteSpace(customer.Name)</c> + <c>customer.Name.IsBlank()</c> gives
+            <c>string.IsNullOrWhiteSpace($value$)</c> → <c>$value$.IsBlank()</c>.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.RuleInference.Infer(System.String,System.String,Sagaro.Rules.Core.Inference.InferenceContext)">
+            <param name="before">An expression, a statement or several statements.</param>
+            <param name="after">The same kind of code as <paramref name="before"/>.</param>
+            <param name="context">Optional: where the code lives, for parameter names, type constraints, qualified types and usings.</param>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.SelectionGeneralizer">
+            <summary>
+            Selection → pattern (design 8.1): arguments become typed placeholders named after the parameters,
+            and the type is fully qualified so the pattern works from any file. A selected statement keeps its shape:
+            the values it uses (locals, parameters, fields and member chains on them) become placeholders and type names are
+            fully qualified. A selected attribute becomes the qualified attribute without arguments (it matches any use).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.SelectionGeneralizer.Generalize(Microsoft.CodeAnalysis.SyntaxNode,Microsoft.CodeAnalysis.SemanticModel,System.Threading.CancellationToken)">
+            <summary>
+            The pattern for a selected call, member access or <c>new</c> (or an expression statement of one, which gives a
+            statement pattern); null when the node doesn't bind to a method, constructor, property or field.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.SelectionGeneralizer.OneLine(System.String)">
+            <summary>The code on one line: comments dropped, each run of whitespace between tokens one space.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.SharedCode">
+            <summary>Code that appears in both snippets and becomes one placeholder.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.SharedCode.Key">
+            <summary>Whitespace-normalized text; equal keys mean equivalent code.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.SharedCode.Before">
+            <summary>Occurrences in the before snippet, in source order.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.SharedCode.After">
+            <summary>Occurrences in the after snippet, in source order.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.Snippet">
+            <summary>
+            A before or after snippet parsed as C#. It is wrapped in one statement (<c>var s = expr;</c> or <c>{ statements }</c>)
+            so that, given a context, the whole snippet can be bound speculatively inside a method body.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.Snippet.Source">
+            <summary>The wrapper's text; node positions are offsets into it.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.Snippet.Offset">
+            <summary>Where the caller's text starts in <see cref="P:Sagaro.Rules.Core.Inference.Snippet.Source"/>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.Snippet.Roots">
+            <summary>The expression, or the statements, the caller wrote.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.Snippet.Model">
+            <summary>A speculative model for <see cref="P:Sagaro.Rules.Core.Inference.Snippet.Wrapper"/>, when a context was given and the snippet could be bound there.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.Snippet.Bind(Sagaro.Rules.Core.Inference.InferenceContext)">
+            <summary>Binds the snippet at the context's position; stays syntax-only when that isn't possible.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.Snippet.ToCallerSpan(Microsoft.CodeAnalysis.Text.TextSpan)">
+            <summary>A span in <see cref="P:Sagaro.Rules.Core.Inference.Snippet.Source"/> as an offset into the caller's text.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.SnippetKind">
+            <summary>What a before/after snippet parsed as.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.SuggestionBlocks">
+            <summary>Reads GitHub <c>```suggestion</c> blocks out of a review comment body.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.SuggestionBlocks.Extract(System.String)">
+            <summary>Each block's body (lines joined with <c>\n</c>), in order. An empty block (a suggested deletion) gives <c>""</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.SuggestionBlocks.LinesOutsideFences(System.String)">
+            <summary>The comment's lines (CRLF or LF) with every fenced block's lines removed, so commands inside code are ignored.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.SuggestionCluster">
+            <summary>Review suggestions that all normalize to the same rule.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.SuggestionCluster.Draft">
+            <summary>The rule, as inferred from the first suggestion in the cluster.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.SuggestionCluster.Reviewers">
+            <summary>Distinct reviewer logins (case-insensitive), sorted.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.SuggestionCluster.Summary">
+            <summary>E.g. "Suggested 7 times by 3 reviewers".</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.SuggestionMiner">
+            <summary>
+            Repetition mining (design 8.4): normalize each review suggestion to a canonical rule and cluster the identical
+            ones, so "this fix was suggested 7 times by 3 reviewers" can become a rule.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.SuggestionMiningResult.Clusters">
+            <summary>Most-suggested first.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.SuggestionPairExtractor">
+            <summary>
+            Turns a review suggestion into the minimal before/after pair: drop the tokens both versions share at the start
+            and end, then widen what's left to the smallest whole expression or statement(s) on both sides.
+            <c>if (string.IsNullOrWhiteSpace(customer.Name)) return;</c> → <c>if (customer.Name.IsBlank()) return;</c>
+            gives <c>string.IsNullOrWhiteSpace(customer.Name)</c> → <c>customer.Name.IsBlank()</c>.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.SuggestionPairExtractor.FromFile(System.String,System.Int32,System.Int32,System.String)">
+            <summary>
+            From what GitHub gives for a review comment: the file, the commented line range (1-based, inclusive; the
+            same line twice for a single-line comment) and the body of its <c>```suggestion</c> block.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.SuggestionPairExtractor.FromSnippets(System.String,System.String)">
+            <summary>From two snippets (whole or partial lines), when the file isn't at hand.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.SuggestionPairExtractor.Cover(Microsoft.CodeAnalysis.SyntaxNode,System.Collections.Generic.List{Microsoft.CodeAnalysis.SyntaxToken},System.Int32,System.Int32)">
+            <summary>The token range of the smallest expression or run of statements that contains tokens [start, end).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.SuggestionPairExtractor.IsStandalone(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)">
+            <summary>An expression a rule could match on its own: not a literal, a bare argument name, a member name or a type.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.SuggestionPairResult">
+            <summary>The minimal before/after pair behind a review suggestion, ready for <see cref="M:Sagaro.Rules.Core.Inference.RuleInference.Infer(System.String,System.String,Sagaro.Rules.Core.Inference.InferenceContext)"/>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.SuggestionPairResult.Before">
+            <summary>The smallest expression or statement(s) of the original code that the suggestion changes.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Inference.SuggestionPairResult.After">
+            <summary>What the suggestion puts in its place.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Inference.SuggestionPairStatus.NoChange">
+            <summary>The suggestion is the same code as the lines it replaces.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Inference.SuggestionPairStatus.Invalid">
+            <summary>The line range is outside the file, or the change isn't inside code that can become a rule.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.SyntaxRoles">
+            <summary>What role an expression plays, which decides whether it can become a placeholder.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.SyntaxRoles.IsValue(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax,Microsoft.CodeAnalysis.SemanticModel,System.Threading.CancellationToken)">
+            <summary>
+            A value a placeholder can stand for: not a literal or constant (those stay literal), not a type or
+            namespace, and not a name that only makes sense where it is (a member name, a method group, a named argument).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.SyntaxRoles.IsNamePart(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)">
+            <summary>The <c>B</c> in <c>a.B</c>, <c>?.B</c> or <c>A.B</c> (a type name): only meaningful together with what's on its left.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.SyntaxRoles.LooksLikeStaticAccess(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)">
+            <summary>
+            Without a semantic model, <c>Console</c> in <c>Console.WriteLine</c> and <c>StringComparison.Ordinal</c>
+            are guessed to be types or static members (an upper-case name on the left of a dot) and stay literal.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Inference.Templates">
+            <summary>Writes <c>match</c>/<c>replace</c> text from a snippet plus edits, and the canonical form used to compare rules.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.Templates.Render(Sagaro.Rules.Core.Inference.Snippet,Microsoft.CodeAnalysis.Text.TextSpan,System.Collections.Generic.IEnumerable{System.ValueTuple{Microsoft.CodeAnalysis.Text.TextSpan,System.String}})">
+            <summary>The snippet's text in <paramref name="span"/>, with each edit's span replaced by its text. Edits must not overlap.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Inference.Templates.Canonicalize(System.String,System.String,Sagaro.Rules.Core.Inference.SnippetKind)">
+            <summary>
+            The same rule however it was spelled: placeholders renamed <c>p1</c>, <c>p2</c>, … in order of first
+            appearance in <paramref name="match"/>, and whitespace normalized.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Inference.TypeNames.Format">
+            <summary>Fully qualified, keywords for special types (<c>string</c>, <c>int</c>), no <c>?</c> on reference types.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Matching.CompiledPattern">
+            <summary>
+            A rule's <c>match</c> pattern parsed as real C#: an expression, one statement, or one attribute in brackets.
+            Placeholders like <c>$value:string$</c> become identifiers (<c>__sr_value</c>) so the pattern is an ordinary syntax tree.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Matching.CompiledPattern.PlaceholderRegex">
+            <summary>Matches <c>$name$</c> and <c>$name:Type$</c>; group 1 is the name, group 2 the type.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Matching.CompiledPattern.Root">
+            <summary>An <see cref="T:Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax"/>, a <see cref="T:Microsoft.CodeAnalysis.CSharp.Syntax.StatementSyntax"/> or an <see cref="T:Microsoft.CodeAnalysis.CSharp.Syntax.AttributeSyntax"/>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Matching.CompiledPattern.Placeholders">
+            <summary>Keyed by the identifier used in <see cref="P:Sagaro.Rules.Core.Matching.CompiledPattern.Root"/> (e.g. <c>__sr_value</c>).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Matching.CompiledPattern.KeyName">
+            <summary>The pre-filter name within <see cref="P:Sagaro.Rules.Core.Matching.CompiledPattern.Kind"/> (method, member or type name; operator and operand name for comparisons).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Matching.CompiledPattern.DeclaredNames">
+            <summary>Names the pattern declares itself (lambda parameters, locals): matched up to renaming, never by symbol.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.CompiledPattern.ConstraintsIn(Microsoft.CodeAnalysis.Compilation)">
+            <summary>The typed placeholders' types resolved in <paramref name="compilation"/> (once per compilation), keyed like <see cref="P:Sagaro.Rules.Core.Matching.CompiledPattern.Placeholders"/>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.CompiledPattern.Compile(Sagaro.Rules.Core.Rules.Rule)">
+            <summary>Compiles the rule's first (or only) pattern.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.CompiledPattern.Compile(Sagaro.Rules.Core.Rules.Rule,System.String)">
+            <summary>Compiles <paramref name="match"/>, one of <paramref name="rule"/>'s patterns.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.CompiledPattern.ParseAttribute(System.String)">
+            <summary>One attribute written in brackets (<c>[System.Obsolete]</c>), or null.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.CompiledPattern.DescribeFirstError(Microsoft.CodeAnalysis.SyntaxNode,Sagaro.Rules.Core.Matching.PlaceholderCode)">
+            <summary>The C# parser's first message and where it is in the author's text, e.g. <c>) expected (column 27)</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.CompiledPattern.RightmostName(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)">
+            <summary>The method or member name an expression ends in (<c>a.B</c> → <c>B</c>), if any.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.CompiledPattern.RightmostTypeName(Microsoft.CodeAnalysis.CSharp.Syntax.TypeSyntax)">
+            <summary>The simple name of a type (<c>System.Net.Http.HttpClient</c> → <c>HttpClient</c>), if any.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Matching.ConstantContexts">
+            <summary>Places where C# needs a compile-time constant, so <c>""</c> can't become <c>string.Empty</c> there.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.ConstantContexts.RequiresConstant(Microsoft.CodeAnalysis.SyntaxNode)">
+            <summary>
+            True inside attribute arguments, const initializers, case labels and patterns, default parameter values and
+            enum member values.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Matching.Matcher">
+            <summary>
+            Matches a pattern against a candidate node in three steps: a structural walk (placeholders bind), type
+            constraints, then a semantic check. The structural walk records each call, member access, <c>new</c> and attribute
+            it pairs up; the semantic check binds each of those speculatively at the candidate's position, with the bound code
+            plugged in, and compares symbols with the candidate's. That is what makes <c>string.</c>, <c>String.</c>,
+            <c>System.String.</c> and <c>using static</c> forms all match the same rule, and lookalikes not match.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.TryMatchStructure(Sagaro.Rules.Core.Matching.CompiledPattern,Microsoft.CodeAnalysis.SyntaxNode)">
+            <summary>The structural step alone (no semantics): placeholder name → bound code, or null when the shapes differ.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.SameSymbol(Microsoft.CodeAnalysis.ISymbol,Microsoft.CodeAnalysis.ISymbol)">
+            <summary>Same declaration, ignoring generic construction and extension-method reduction.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.Parenthesize(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)">
+            <summary>Wraps complex expressions in parentheses so they are safe to splice anywhere.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.Fill(System.String,Sagaro.Rules.Core.Matching.MatchResult)">
+            <summary>
+            Fills a template (<c>replace</c> or <c>message</c>) with bound code. A placeholder that stands alone, or as a
+            whole argument (<c>F($x$)</c>), is filled as is; anywhere else complex code is parenthesised (<c>(a ?? b).IsBlank()</c>).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.MatchToken(Sagaro.Rules.Core.Matching.Matcher.MatchState,Microsoft.CodeAnalysis.SyntaxToken,Microsoft.CodeAnalysis.SyntaxToken)">
+            <summary>
+            Tokens compare by text, except a name the pattern declares (a lambda parameter, a local): any name matches it,
+            and later uses of the pattern's name must use the candidate's (alpha-equivalence).
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.MatchBinary(Sagaro.Rules.Core.Matching.Matcher.MatchState,Microsoft.CodeAnalysis.CSharp.Syntax.BinaryExpressionSyntax,Microsoft.CodeAnalysis.CSharp.Syntax.BinaryExpressionSyntax)">
+            <summary><c>a == b</c> also matches <c>b == a</c>, and <c>a &gt; b</c> matches <c>b &lt; a</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.MatchCallee(Sagaro.Rules.Core.Matching.Matcher.MatchState,Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax,Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)">
+            <summary>
+            Matches the "callee" part (e.g. <c>string.IsNullOrWhiteSpace</c>) by name. Receivers that are type or namespace
+            names are left to the semantic check, so <c>String.X</c>, <c>System.String.X</c> and a bare <c>X</c> under
+            <c>using static</c> all pass here; any other receiver (a placeholder, a call) is matched structurally.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.MatchName(Sagaro.Rules.Core.Matching.Matcher.MatchState,Microsoft.CodeAnalysis.CSharp.Syntax.SimpleNameSyntax,Microsoft.CodeAnalysis.CSharp.Syntax.SimpleNameSyntax)">
+            <summary>Same identifier; a pattern with type arguments needs the same number, each matched (placeholders bind types).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.MatchType(Sagaro.Rules.Core.Matching.Matcher.MatchState,Microsoft.CodeAnalysis.CSharp.Syntax.TypeSyntax,Microsoft.CodeAnalysis.CSharp.Syntax.TypeSyntax)">
+            <summary>Created types: same simple name (spelling is left to the semantic check) and matching type arguments.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.IsStaticQualifier(Sagaro.Rules.Core.Matching.Matcher.MatchState,Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)">
+            <summary>A type or namespace name (<c>string</c>, <c>System.String</c>, <c>Str</c>), with no placeholders: left to the semantic check.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.MatchArguments(Sagaro.Rules.Core.Matching.Matcher.MatchState,Microsoft.CodeAnalysis.SeparatedSyntaxList{Microsoft.CodeAnalysis.CSharp.Syntax.ArgumentSyntax},Microsoft.CodeAnalysis.SeparatedSyntaxList{Microsoft.CodeAnalysis.CSharp.Syntax.ArgumentSyntax},Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)">
+            <summary>
+            Arguments match by parameter, not position: <c>Round(digits: 2, value: x)</c> matches <c>Round($value$, $digits$)</c>.
+            An optional parameter the pattern leaves out matches a call that leaves it out or passes its default value.
+            Without a semantic model (or when the call doesn't bind) arguments match by position.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.ByParameter(Microsoft.CodeAnalysis.IMethodSymbol,Microsoft.CodeAnalysis.SeparatedSyntaxList{Microsoft.CodeAnalysis.CSharp.Syntax.ArgumentSyntax})">
+            <summary>Parameter ordinal → argument, or null when an argument has no single parameter (e.g. expanded <c>params</c>).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.MatchAttribute(Sagaro.Rules.Core.Matching.Matcher.MatchState,Microsoft.CodeAnalysis.CSharp.Syntax.AttributeSyntax,Microsoft.CodeAnalysis.CSharp.Syntax.AttributeSyntax)">
+            <summary>
+            <c>[System.Obsolete]</c> (no argument list) matches the attribute with any arguments; with an argument list
+            (even <c>()</c>) the arguments must match too: positional ones in order, named ones (<c>Prop = x</c>) by name.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.ConditionalReceiver(Microsoft.CodeAnalysis.SyntaxNode)">
+            <summary>The <c>a</c> of <c>a?.M()</c> for the member binding <c>.M</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.SameMeaning(Sagaro.Rules.Core.Matching.Matcher.MatchState,Microsoft.CodeAnalysis.SyntaxNode,Microsoft.CodeAnalysis.SyntaxNode,System.Int32,System.Threading.CancellationToken)">
+            <summary>Does the pattern node, with bound code plugged in, mean the same symbol as the candidate node here?</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.Standalone(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)">
+            <summary>A pattern node that can be bound on its own: <c>.M()</c> inside <c>$x$?.M()</c> becomes <c>$x$.M()</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.Substitute``1(Sagaro.Rules.Core.Matching.Matcher.MatchState,``0)">
+            <summary>The node with each placeholder replaced by the code it bound to.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Matching.Matcher.MatchState.Renames">
+            <summary>Pattern-declared name → the candidate's name for it.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Matching.Matcher.MatchState.Pairs">
+            <summary>Pattern node → candidate node, for the semantic check.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.Matcher.MatchState.Pair(Microsoft.CodeAnalysis.SyntaxNode,Microsoft.CodeAnalysis.SyntaxNode)">
+            <summary>Records a pair for the semantic check (only when there is a model to check with); always true.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Matching.MatchResult">
+            <summary>A successful match: what each placeholder bound to.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Matching.MatchResult.Bindings">
+            <summary>Placeholder name (without prefix, e.g. <c>value</c>) → bound code.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Matching.PatternCompileResult">
+            <summary>Either a compiled pattern or the reason the rule's <c>match</c> can't be used.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Matching.PatternKeys">
+            <summary>
+            The cheap, syntax-only names that index patterns and pre-filter candidates (design §12): a node meets only the
+            patterns filed under one of its keys, so unrelated code costs a dictionary lookup.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.PatternKeys.NameOf(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax,System.Func{Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax,System.Boolean})">
+            <summary>
+            The name an expression is "about": the called or accessed member, the created type, an identifier, or (as
+            <c>#</c> + kind) a literal. Null for anything else, and for a placeholder when <paramref name="isPlaceholder"/> says so.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.PatternKeys.PreferredName(System.Func{Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax,System.Boolean},Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax[])">
+            <summary>A pattern operand's key name, preferring real names over literal kinds.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.PatternKeys.Family(Microsoft.CodeAnalysis.CSharp.SyntaxKind)">
+            <summary><c>a &lt; b</c> and <c>b &gt; a</c> are the same comparison, so they share a family (and an index key).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.PatternKeys.Mirror(Microsoft.CodeAnalysis.CSharp.SyntaxKind)">
+            <summary>The kind that means the same with the operands swapped (<c>&gt;</c> ↔ <c>&lt;</c>, <c>==</c> ↔ <c>==</c>), if any.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.PatternKeys.AttributeKey(System.String)">
+            <summary><c>Obsolete</c> for <c>Obsolete</c>, <c>ObsoleteAttribute</c> and <c>System.Obsolete</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.PatternKeys.ForExpression(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)">
+            <summary>Index keys a candidate expression could match (syntax only; target-typed <c>new()</c> is resolved by the evaluator).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.PatternKeys.ForStatement(Microsoft.CodeAnalysis.CSharp.Syntax.StatementSyntax)">
+            <summary>Index keys a candidate statement could match.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Matching.PatternRootKind">
+            <summary>The kind of node a pattern's root is; part of the analyzer's pre-filter key.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Matching.PatternRootKind.ConditionalAccess">
+            <summary><c>$x$?.M()</c>; keyed by the member name.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Matching.PatternRootKind.Await">
+            <summary><c>await $t$.ConfigureAwait(false)</c>; keyed by the awaited member name.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Matching.PatternRootKind.Binary">
+            <summary><c>$s$.Count() &gt; 0</c>; keyed by operator family and the name (or literal kind) of one operand.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Matching.PatternRootKind.Unary">
+            <summary><c>!string.IsNullOrEmpty($s$)</c>; keyed by operator and the operand's name.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Matching.PatternRootKind.Literal">
+            <summary><c>""</c>; keyed by literal kind.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Matching.PatternRootKind.Statement">
+            <summary>One statement; keyed by statement kind (and the called name for an expression statement).</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Matching.PatternRootKind.Attribute">
+            <summary><c>[System.Obsolete]</c>; keyed by the attribute name without the <c>Attribute</c> suffix.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Matching.Placeholder">
+            <summary><c>$name$</c> or <c>$name:Type$</c> in a pattern.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Matching.Placeholder.Type">
+            <summary>The required type of the bound expression, or null for any expression.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Matching.PlaceholderCode">
+            <summary>
+            Pattern or template text with each <c>$name$</c> swapped for an identifier, plus a map from positions in the
+            swapped code back to the original text (so parser errors can name the column the author sees).
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Matching.PlaceholderCode.Placeholders">
+            <summary>Every placeholder occurrence in the original text, in order.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.PlaceholderCode.OriginalColumn(System.Int32)">
+            <summary>1-based column in the original text for a 0-based position in <see cref="P:Sagaro.Rules.Core.Matching.PlaceholderCode.Code"/>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Matching.TypeConstraint">
+            <summary>
+            A placeholder's type (<c>$task:System.Threading.Tasks.Task$</c>) resolved in one compilation. Bound code satisfies it
+            when its type converts to the constraint by identity, reference or boxing conversion (so derived types, implemented
+            interfaces and <c>Task&lt;T&gt;</c> for <c>Task</c> all count). An open generic (<c>Task&lt;&gt;</c>) is satisfied by
+            any construction of it, directly or through a base type or interface.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Matching.TypeConstraint.Type">
+            <summary>The type, or for an open generic its definition.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.TypeConstraint.Resolve(Microsoft.CodeAnalysis.Compilation,Sagaro.Rules.Core.Matching.Placeholder,System.String@)">
+            <summary>
+            Resolves <paramref name="placeholder"/>'s type by its full name (or keyword) in <paramref name="compilation"/>; null,
+            with what to tell the rule author in <paramref name="problem"/>, when it doesn't resolve.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.TypeConstraint.Lineage(Microsoft.CodeAnalysis.ITypeSymbol)">
+            <summary>The type, its base types and its interfaces (for a type parameter, those of its constraints).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Matching.TypeConstraint.HintFor(Microsoft.CodeAnalysis.Compilation,System.String)">
+            <summary>"Use the full name, e.g. ...", naming a type with the same simple name when there is one.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Matching.TypeConstraint.Resolver.Missing">
+            <summary>The first part of the type that doesn't resolve.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.ForbidSpec">
+            <summary>A layer rule (<c>forbid</c>): no use of types or members in these namespaces (or below).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RequireSpec">
+            <summary>A "must have" rule (<c>require</c>): every matching class or method carries one of <see cref="P:Sagaro.Rules.Core.Rules.RequireSpec.AnyAttribute"/>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RequireSpec.On">
+            <summary><c>class</c> or <c>method</c>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.Rule">
+            <summary>One rule, loaded from a <c>.sagaro/rules/SRxxxx-*.yaml</c> file (format: docs/rule-format.md).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.Rule.Match">
+            <summary>
+            The first (or only) pattern; empty for <c>require</c> and <c>forbid</c> rules. Setting it replaces
+            <see cref="P:Sagaro.Rules.Core.Rules.Rule.Matches"/> with this one pattern.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.Rule.Matches">
+            <summary>Every pattern in <c>match</c> (a single value or a list); they share the rule's id, message, severity and scope.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.Rule.Path">
+            <summary>File the rule came from.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.Rule.Layer">
+            <summary>The layer the rule was loaded from (set by <see cref="T:Sagaro.Rules.Core.Rules.RuleLoader"/>); a higher layer wins for the same id.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.Rule.IsFromStore">
+            <summary>True when the rule comes from the user store (<c>~/.sagaro</c>), not the repo.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.Rule.BaseDirectoryOverride">
+            <summary>Set for store rules: the folder their scope globs are relative to (see <see cref="P:Sagaro.Rules.Core.Rules.RuleFile.BaseDirectory"/>).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.Rule.BaseDirectory">
+            <summary>
+            The folder scope globs are relative to (forward slashes): the folder holding the rule's <c>.sagaro</c> folder
+            (project dir or repo root), or, for a store rule, the repo root or project folder it applies to.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.Rule.KeyLocations">
+            <summary>Where each key (e.g. <c>match</c>, <c>scope.include</c>) is in the file, for pointing problems at it.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.Rule.LocationOf(System.String)">
+            <summary>The location of <paramref name="key"/> in the rule file, or the start of the file when unknown.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RuleExamples">
+            <summary>A rule's <c>examples</c>: docs, and tests (bad → one finding, good → none, fix(bad) == good).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RuleFile">
+            <summary>
+            A rule file's path and contents, from disk, an AdditionalText or a PR diff, with the layer it was loaded from.
+            Without a <see cref="P:Sagaro.Rules.Core.Rules.RuleFile.Layer"/>, the loader works it out from the path (a <c>.sagaro/rules/</c> folder: the
+            shallowest is the repo layer, deeper ones project layers), as before the user store existed.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleFile.Layer">
+            <summary>The layer, when the caller knows it (store files always have one).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleFile.BaseDirectory">
+            <summary>
+            The folder the rule's scope globs are relative to, when it isn't the folder holding the file's <c>.sagaro</c>
+            (store files: the repo root, or the project folder for the user project layer).
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RuleIds">
+            <summary>
+            Roslyn needs every diagnostic id declared before rule files are read, so the engine declares a
+            fixed pool (SR0001..SR4999) that repo and project rules claim ids from. Per-rule ids keep
+            .editorconfig overrides, #pragma and NoWarn working as developers expect.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Rules.RuleIds.RepoPoolLast">
+            <summary>New repo and project rules take ids from <c>SR0001</c>-<c>SR3999</c>.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Rules.RuleIds.StorePoolFirst">
+            <summary>New store rules (<c>~/.sagaro</c>) take ids from <c>SR4000</c>-<c>SR4999</c>, so they never collide with new repo rules.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Rules.RuleIds.SuggestionId">
+            <summary>Discovery: a rule the codebase already implies.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Rules.RuleIds.InvalidRuleId">
+            <summary>A rule file that can't be loaded.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Rules.RuleIds.HelpUrlBase">
+            <summary>The folder that holds the default help pages (see <see cref="M:Sagaro.Rules.Core.Rules.RuleIds.DefaultHelpUrl(System.String)"/>).</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Rules.RuleIds.RuleHelpPage">
+            <summary>The page every rule-file diagnostic shares: what such a diagnostic is and how to read, tune or switch off its rule.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleIds.DefaultHelpUrl(System.String)">
+            <summary>
+            The help link a diagnostic gets when its rule has no <c>helpUrl</c>. <see cref="F:Sagaro.Rules.Core.Rules.RuleIds.SuggestionId"/> and
+            <see cref="F:Sagaro.Rules.Core.Rules.RuleIds.InvalidRuleId"/> have their own pages (<c>.../SR9000.md</c>, <c>.../SR9999.md</c>); every other id
+            comes from a rule file in the repo, so it links to the shared <c>.../rule.md</c>, which explains how to find that file.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleIds.Format(System.Int32)">
+            <summary>Formats a pool number as an id, e.g. <c>42</c> → <c>SR0042</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleIds.TryParse(System.String,System.Int32@)">
+            <summary>Parses <c>SR0042</c> (any case, surrounding whitespace ignored) to <c>42</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleIds.IsInPool(System.String)">
+            <summary>True when <paramref name="id"/> is one of the ids repo and project rules may claim.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleIds.IsInStorePool(System.String)">
+            <summary>True when <paramref name="id"/> is in the range new store rules take (<c>SR4000</c>-<c>SR4999</c>).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleIds.RangeFor(System.Boolean)">
+            <summary>The (first, last) pool numbers a new rule at <paramref name="store"/> layers takes its id from.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleIds.Normalize(System.String)">
+            <summary>Trimmed and upper-cased, the form diagnostics use.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RuleKind">
+            <summary>Which of <c>match</c>, <c>require</c> or <c>forbid</c> a rule uses.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RuleLoader">
+            <summary>
+            Finds rule files and resolves layering. Every file has a layer (<see cref="T:Sagaro.Rules.Core.Authoring.RuleLayer"/>, docs/store.md): global,
+            user repo and user project in the user store, then repo and project in the repo. When two layers define the same
+            id, the higher layer wins, so the repo overrides the store; among in-repo files the deepest <c>.sagaro</c> folder
+            wins (a project's <c>.sagaro/rules/</c> overrides <c>src</c>'s, which overrides the root's). A file loaded without a layer gets one from its path: a <c>.sagaro/rules/</c> folder at the shallowest depth
+            is the repo layer, deeper ones are project layers. A winning file that is broken (or claims an id another file at
+            its layer also claims) switches the id off. A store rule that is the same rule as an in-repo rule is skipped.
+            </summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Rules.RuleLoader.InRepoRankBase">
+            <summary>Above every store layer's precedence: in-repo files rank from here by folder depth.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleLoader.IsYaml(System.String)">
+            <summary>A <c>.yaml</c> or <c>.yml</c> file.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleLoader.ReadRuleFiles(System.Collections.Immutable.ImmutableArray{Microsoft.CodeAnalysis.AdditionalText},System.Threading.CancellationToken)">
+            <summary>The rule files among a project's AdditionalFiles, in order (no metadata: layers come from the paths).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleLoader.ReadRuleFiles(System.Collections.Immutable.ImmutableArray{Microsoft.CodeAnalysis.AdditionalText},Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptionsProvider,System.Threading.CancellationToken)">
+            <summary>
+            The rule files among a project's AdditionalFiles, in order. A file with <c>SagaroLayer</c> metadata (the package
+            and install-local add it; see <see cref="T:Sagaro.Rules.Core.Rules.SagaroFileMetadata"/>) is a rule file at that layer wherever it is;
+            any other <c>.sagaro/rules/*.yaml</c> gets its layer from its path.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleLoader.Load(System.Collections.Immutable.ImmutableArray{Microsoft.CodeAnalysis.AdditionalText},System.Threading.CancellationToken)">
+            <summary>Loads rules from a project's AdditionalFiles; anything that isn't a rule file is skipped.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleLoader.Load(System.Collections.Immutable.ImmutableArray{Microsoft.CodeAnalysis.AdditionalText},Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptionsProvider,System.Threading.CancellationToken)">
+            <summary>Loads rules from a project's AdditionalFiles with their metadata; anything that isn't a rule file is skipped.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleLoader.Load(System.Collections.Generic.IEnumerable{Sagaro.Rules.Core.Rules.RuleFile})">
+            <summary>Loads rules from rule files; a file without a layer that isn't under <c>.sagaro/rules/</c> is skipped.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleLoader.DefinitionKey(Sagaro.Rules.Core.Rules.Rule)">
+            <summary>What makes two rules the same rule: kind, patterns (whitespace ignored), replacement, require/forbid, scope.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleLoader.AssignLayers(System.Collections.Generic.List{Sagaro.Rules.Core.Rules.RuleFile})">
+            <summary>
+            The layer of each file: its own, or (for in-repo files without one) repo for the shallowest <c>.sagaro</c> folder
+            and project for deeper ones, which is how layering worked before the user store.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleLoader.Rank(Sagaro.Rules.Core.Rules.Rule)">
+            <summary>
+            Precedence for the same id: the store's layers by layer, then every in-repo file above them by how deep its
+            <c>.sagaro</c> folder is, so the deepest folder wins whether a file is labelled repo or project (root,
+            <c>src</c> and <c>src/App</c> rank in that order, as they always have). Two in-repo files at one depth clash.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RuleLoadError">
+            <summary>
+            A problem with one rule file, reported as SR9999 by the analyzer. The analyzer reports it in every project that
+            loads the rule (Roslyn has no per-solution diagnostics, and the IDE needs it per project); tools that look at a
+            whole solution (the CLI, IDE panels) should dedupe on <see cref="P:Sagaro.Rules.Core.Rules.RuleLoadError.Key"/>.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleLoadError.Span">
+            <summary>Where in the rule file the problem is (the offending key's line when known, else the start of the file).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleLoadError.Line">
+            <summary>1-based line number of <see cref="P:Sagaro.Rules.Core.Rules.RuleLoadError.LineSpan"/>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleLoadError.IsWarning">
+            <summary>True when the rule still loads (e.g. an unknown key); false when the rule can't run.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleLoadError.Key">
+            <summary>Stable identity for deduping across projects: path, 1-based line and message (<c>path|line|message</c>).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RuleLoadResult">
+            <summary>The effective rules after layering, plus every problem found on the way.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleLoadResult.Shadowed">
+            <summary>Store rules hidden by a repo or project rule (same id, or the same rule).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleLoadResult.All">
+            <summary>Every rule file that parsed, effective or not, with its <see cref="P:Sagaro.Rules.Core.Rules.Rule.Layer"/> set.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RuleParser">
+            <summary>
+            Parses a rule file (format v1, docs/rule-format.md) into a <see cref="T:Sagaro.Rules.Core.Rules.Rule"/>, collecting every problem with
+            the line it is on. Unknown keys are warnings; everything else that's wrong stops the rule from running.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleParser.Severities">
+            <summary>The severities a rule file may use.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleParser.Quote(System.String)">
+            <summary>Quotes a value for writing to a rule file (YAML double quotes).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RuleParser.Distance(System.String,System.String)">
+            <summary>Levenshtein distance, for "did you mean".</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RuleParseResult">
+            <summary>The outcome of parsing one rule file: the rule (when it has an id) and any problems found.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleParseResult.Rule">
+            <summary>Null when the file has no <c>id</c>; otherwise set even if <see cref="P:Sagaro.Rules.Core.Rules.RuleParseResult.Errors"/> is not empty.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleParseResult.Errors">
+            <summary>Every problem, including warnings (<see cref="P:Sagaro.Rules.Core.Rules.RuleLoadError.IsWarning"/>) that don't stop the rule loading.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleParseResult.HasFatalErrors">
+            <summary>True when there is a problem that stops the rule from running.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RulePaths">
+            <summary>Path helpers shared by the loader and scope matching. Paths may use either slash.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RulePaths.BaseDirectoryOf(System.String)">
+            <summary>
+            The folder that holds the <c>.sagaro</c> folder a rule file lives in (forward slashes, no trailing slash):
+            <c>C:/repo/src/App/.sagaro/rules/SR0001.yaml</c> → <c>C:/repo/src/App</c>. Empty for a relative <c>.sagaro/rules/x.yaml</c>.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RulePaths.RelativeTo(System.String,System.String)">
+            <summary>
+            <paramref name="filePath"/> relative to <paramref name="baseDirectory"/> with forward slashes, or null when it isn't under it.
+            An empty base means the path is already relative to it.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RulePaths.StoreDisplayPath(System.String)">
+            <summary>
+            A store file's path from the store folder on (<c>global/rules/SR4001-x.yaml</c>,
+            <c>repos/github.com/o/r/rules/SR4001-x.yaml</c>); the file name when it isn't laid out like the store.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RulePaths.FileName(System.String)">
+            <summary>The file name after the last <c>/</c> or <c>\</c>, whatever OS the path came from.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RulePaths.FileNameWithoutExtension(System.String)">
+            <summary><see cref="M:Sagaro.Rules.Core.Rules.RulePaths.FileName(System.String)"/> without its extension.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.RulePaths.Normalize(System.String)">
+            <summary>Forward slashes, and no leading <c>./</c>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RuleScope">
+            <summary>
+            A rule's <c>scope</c>. File globs are relative to the folder that holds the rule's <c>.sagaro/</c> folder;
+            <see cref="P:Sagaro.Rules.Core.Rules.RuleScope.Projects"/> are assembly-name globs.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RuleShadowKind">
+            <summary>Why a store rule doesn't run: a repo rule has its id, or is the same rule.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Rules.RuleShadowKind.SameId">
+            <summary>A rule in a higher layer claims the same id.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Rules.RuleShadowKind.Duplicate">
+            <summary>A rule in the repo is the same rule (same kind, patterns, replacement, require/forbid).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.RuleShadowing">
+            <summary>A store rule that an in-repo rule hides (docs/store.md, "Shadowing").</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleShadowing.Shadowed">
+            <summary>The store rule that doesn't run.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Rules.RuleShadowing.By">
+            <summary>The repo or project rule that runs instead.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.SagaroFileKind">
+            <summary>What a <c>.sagaro</c> file is, when the build says so.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.SagaroFileMetadata">
+            <summary>
+            The <c>AdditionalFiles</c> metadata the package and install-local put on store files (docs/store.md), read through
+            <c>CompilerVisibleItemMetadata</c>: <c>SagaroKind</c> (<c>rule</c>, <c>baseline</c>, <c>dismissed</c>),
+            <c>SagaroLayer</c> (<see cref="M:Sagaro.Rules.Core.Authoring.RuleLayers.ToName(Sagaro.Rules.Core.Authoring.RuleLayer)"/>) and <c>SagaroBaseDirectory</c> (the repo root or project folder
+            the file applies to). Files without metadata are classified by their path, as before.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.SagaroFileMetadata.Of(Microsoft.CodeAnalysis.AdditionalText,Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptionsProvider)">
+            <summary>The metadata on <paramref name="file"/>; all null without <paramref name="options"/> or metadata.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Rules.SagaroRoot">
+            <summary>
+            Finds the folder whose <c>.sagaro/</c> applies to every project (the repo root), with the same rule the package's
+            <c>buildTransitive</c> targets use (docs/packaging.md): the nearest folder that has a <c>.sagaro</c> folder,
+            never above the folder that holds <c>.git</c>, at most <see cref="F:Sagaro.Rules.Core.Rules.SagaroRoot.MaxLevels"/> levels up.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.SagaroRoot.Find(System.String)">
+            <summary>The root for a solution or working folder: <paramref name="startDirectory"/> itself, then its ancestors.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.SagaroRoot.ForProject(System.String)">
+            <summary>
+            The root a project gets from the package: walk up from the project's parent folder (a project next to <c>.git</c>
+            never looks above itself); if nothing is found, a project folder with its own <c>.sagaro</c> is its own root.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Rules.SagaroRoot.HasGit(System.String)">
+            <summary>A <c>.git</c> folder, or a <c>.git</c> file in a worktree or submodule.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Scoping.CompiledScope">
+            <summary>
+            A rule's <c>scope</c>, ready to test files and projects against. File globs are relative to the rule's
+            <see cref="P:Sagaro.Rules.Core.Rules.Rule.BaseDirectory"/>; a file outside that folder is never included by an <c>include</c> glob.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Scoping.CompiledScope.Create(Sagaro.Rules.Core.Rules.Rule)">
+            <summary>Compiles the rule's scope. Globs that don't parse are skipped (the parser has already reported them).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Scoping.CompiledScope.AppliesTo(System.String,System.String)">
+            <summary>True when the rule runs on <paramref name="filePath"/> in the project <paramref name="assemblyName"/>.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Scoping.Glob">
+            <summary>
+            A path or name glob: <c>*</c> is any characters within one path segment, <c>**</c> (a whole segment) is any number
+            of folders, and <c>?</c> is one character. Matching ignores case and treats <c>\</c> as <c>/</c>.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Scoping.Glob.TryParse(System.String,Sagaro.Rules.Core.Scoping.Glob@,System.String@)">
+            <summary>Parses <paramref name="pattern"/>; on failure <paramref name="error"/> says why in plain words.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Store.RepoIndex">
+            <summary>
+            <c>~/.sagaro/repos.yaml</c>: the repos the store knows, by key, with a friendly name and the clone paths seen
+            (schema: <c>schema/sagaro-repos.schema.json</c>). The tools keep it up to date; it is only an index, so a missing
+            or broken file loses nothing but names and paths.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.RepoIndex.Record(System.String,System.String)">
+            <summary>Records <paramref name="path"/> as a clone of <paramref name="key"/>; false when it was already there.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Store.RepoIndex.Entry">
+            <summary>One repo: its key, a friendly name and the clone paths seen (forward slashes).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.RepoIndex.Entry.#ctor(System.String,System.String,System.Collections.Generic.IReadOnlyList{System.String})">
+            <summary>One repo: its key, a friendly name and the clone paths seen (forward slashes).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Store.RepoKey">
+            <summary>
+            The key a repo's store rules are filed under (docs/store.md, "Repo key"): the normalized <c>origin</c> URL, so every
+            clone and worktree shares them, or <c>local/&lt;16 hex&gt;</c> from the root path for a repo without a remote.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.RepoKey.FromRemoteUrl(System.String)">
+            <summary>
+            <c>git@github.com:Owner/Repo.git</c>, <c>https://user@github.com/owner/repo</c> and
+            <c>ssh://git@github.com:22/Owner/Repo</c> all become <c>github.com/owner/repo</c>; null for an empty or unusable URL.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.RepoKey.ForLocalPath(System.String)">
+            <summary><c>local/</c> and the first 16 hex characters of the SHA-256 of the root path (lower case, forward slashes, no trailing slash).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.RepoKey.NameOf(System.String)">
+            <summary>A friendly name: the last part of the key (<c>repo</c> for <c>github.com/owner/repo</c>).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.RepoKey.IsValid(System.String)">
+            <summary>True for a key the tools could have made (safe to use as a relative folder path).</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Store.StoreLayout">
+            <summary>Where everything lives in the user store (docs/store.md). Pure path arithmetic; nothing here touches the disk.</summary>
+        </member>
+        <member name="F:Sagaro.Rules.Core.Store.StoreLayout.RootProjectFolder">
+            <summary>The project folder name used for a project at the repo root.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreLayout.ProjectRules(System.String,System.String)">
+            <summary>The user project layer's folder for the project in <paramref name="projectFolder"/> (relative to the repo root, see <see cref="M:Sagaro.Rules.Core.Store.StoreLayout.ProjectFolderKey(System.String,System.String)"/>).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreLayout.RulesFolder(Sagaro.Rules.Core.Authoring.RuleLayer,System.String,System.String)">
+            <summary>The rules folder of <paramref name="layer"/> (a store layer); <paramref name="projectFolder"/> for the user project layer.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreLayout.LinkFile(System.String)">
+            <summary>The link file MSBuild looks for (see <see cref="M:Sagaro.Rules.Core.Store.StoreLayout.LinkName(System.String)"/>).</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreLayout.ProjectFolderKey(System.String,System.String)">
+            <summary>
+            The folder of a project relative to the repo root, forward slashes (<c>src/Shop.Web</c>), or <see cref="F:Sagaro.Rules.Core.Store.StoreLayout.RootProjectFolder"/>
+            for a project at the root; null when the project isn't under the root.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreLayout.LinkName(System.String)">
+            <summary>
+            A clone path as a file name, the way the MSBuild wiring computes it: drive colons dropped, slashes and backslashes
+            as <c>-</c> (<c>C:\src\shop</c> → <c>C-src-shop</c>, <c>/home/me/shop</c> → <c>-home-me-shop</c>).
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Store.StoreSettings">
+            <summary>
+            The user's settings (docs/store.md, "Settings"): <c>~/.sagaro/config.yaml</c>, overridden key by key by
+            <c>~/.sagaro/repos/&lt;key&gt;/config.yaml</c>. Every key has a default, so a missing or empty file is fine.
+            Schema: <c>schema/sagaro-store-config.schema.json</c>.
+            </summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Store.StoreSettings.Known">
+            <summary>Every setting: <c>section.key</c>, its allowed values (the first is the default), and what it does.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Store.StoreSettings.Defaults">
+            <summary>Every default.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Store.StoreSettings.Problems">
+            <summary>Unknown keys and values that aren't allowed (they fall back to the default), as sentences.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Store.StoreSettings.Explicit">
+            <summary>Only the keys this file sets (canonical spelling).</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Store.StoreSettings.ClaudeRules">
+            <summary><c>sessionStart</c>, <c>mcpOnly</c> or <c>off</c>.</summary>
+        </member>
+        <member name="P:Sagaro.Rules.Core.Store.StoreSettings.PrePr">
+            <summary><c>report</c>, <c>blockErrors</c>, <c>blockNew</c> or <c>off</c>.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreSettings.Get(System.String)">
+            <summary>The effective value of <paramref name="key"/> (<c>section.key</c>): this file's, else the default.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreSettings.Find(System.String)">
+            <summary>The known setting named <paramref name="key"/> (any case), or null.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreSettings.Parse(System.String)">
+            <summary>Reads a <c>config.yaml</c>. Values are matched case-insensitively; <c>true</c>/<c>false</c> and <c>on</c>/<c>off</c> are interchangeable.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreSettings.Merge(Sagaro.Rules.Core.Store.StoreSettings,Sagaro.Rules.Core.Store.StoreSettings)">
+            <summary>The user's settings with a repo's on top, key by key.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreSettings.With(System.String,System.String)">
+            <summary>This file's settings with <paramref name="key"/> set (or removed, for null), or the reason it can't be.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreSettings.Render">
+            <summary>The file for the keys this instance sets, sorted, each with a comment saying what it does.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreSettings.LostOnRewrite(System.String)">
+            <summary>
+            What rewriting <paramref name="text"/> with <see cref="M:Sagaro.Rules.Core.Store.StoreSettings.Render"/> loses: comments it doesn't write itself, and
+            keys or values that aren't settings (<see cref="P:Sagaro.Rules.Core.Store.StoreSettings.Problems"/>). Empty when the file round-trips.
+            </summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Store.StoreSettings.Setting">
+            <summary>One setting: <c>section.name</c>, its allowed values (the first is the default) and a description.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreSettings.Setting.#ctor(System.String,System.Collections.Generic.IReadOnlyList{System.String},System.String)">
+            <summary>One setting: <c>section.name</c>, its allowed values (the first is the default) and a description.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Store.StoreSettings.Setting.Normalize(System.String)">
+            <summary>The allowed value <paramref name="value"/> means (case-insensitive, true/on and false/off interchangeable), or null.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Yaml.YamlEntry">
+            <summary><c>key: value</c>, with where the key's line is in the file.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Yaml.YamlEntry.#ctor(System.String,Microsoft.CodeAnalysis.Text.TextSpan,Microsoft.CodeAnalysis.Text.LinePositionSpan,Sagaro.Rules.Core.Yaml.YamlValue)">
+            <summary><c>key: value</c>, with where the key's line is in the file.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Yaml.YamlReader">
+            <summary>
+            Reads the YAML subset rule files use (docs/rule-format.md): <c>key: value</c> scalars (plain, double- or
+            single-quoted), <c>|</c> block scalars, <c>- item</c> and <c>[a, b]</c> lists, one level of nested maps, and
+            <c>#</c> comments. Hand-rolled so the analyzer ships with zero dependencies.
+            </summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Yaml.YamlReader.ReadQuoted(System.String,System.Int32,System.String@)">
+            <summary>Parses a quoted scalar at the start of <paramref name="s"/>; null (and a problem) when it isn't closed.</summary>
+        </member>
+        <member name="M:Sagaro.Rules.Core.Yaml.YamlReader.KeyEnd(System.String)">
+            <summary>Index of the colon that ends a key (<c>key:</c> followed by a space or the end of the line), or -1.</summary>
+        </member>
+        <member name="T:Sagaro.Rules.Core.Yaml.YamlValue">
+            <summary>A value in the rule-file YAML subset: nothing, a scalar, a list of scalars, or a map (one level).</summary>
+        </member>
+    </members>
+</doc>

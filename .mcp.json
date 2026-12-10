@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sagaro-rules": {
+      "command": "dotnet",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/sagaro-rules.dll", "mcp", "--workspace", "${CLAUDE_PROJECT_DIR}"]
+    }
+  }
+}

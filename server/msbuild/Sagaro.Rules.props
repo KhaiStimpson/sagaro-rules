@@ -1,0 +1,27 @@
+<Project>
+  <!--
+    Sagaro.Rules: settings you can override in your project or Directory.Build.props.
+    The rule files themselves are wired in by Sagaro.Rules.targets, after your project has set these.
+
+      SagaroRulesRoot          The repo root whose .sagaro/ applies to every project. Default: found automatically
+                               (the nearest ancestor folder of the project with a .sagaro folder, not looking above
+                               the folder that holds .git; see docs/packaging.md).
+      SagaroRulesAutoInclude   false = add no .sagaro files at all (wire AdditionalFiles yourself).
+      SagaroRulesUseStore      false = leave out the user rule store (~/.sagaro) in local builds (docs/store.md).
+                               The SAGARO_NO_STORE environment variable does the same; CI has no store anyway.
+  -->
+  <PropertyGroup>
+    <SagaroRulesAutoInclude Condition="'$(SagaroRulesAutoInclude)' == ''">true</SagaroRulesAutoInclude>
+    <!-- Lets install-local (sagaro-rules install-local) skip projects that get the analyzer from the package. -->
+    <SagaroRulesPackageImported Condition="'$(_SagaroLocalActive)' != 'true'">true</SagaroRulesPackageImported>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Lets the engine find the repo root (build_property.SagaroRulesRoot) even when it has no rule files yet. -->
+    <CompilerVisibleProperty Include="SagaroRulesRoot" />
+    <!-- Each .sagaro file's layer, folder and kind, so store rules rank below the repo's (docs/store.md). -->
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="SagaroKind" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="SagaroLayer" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="SagaroBaseDirectory" />
+  </ItemGroup>
+</Project>
