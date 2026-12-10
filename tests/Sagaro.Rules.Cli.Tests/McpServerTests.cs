@@ -116,6 +116,27 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         (await HookPipe.CheckAsync(Path.Combine(root, "nowhere"), [], TimeSpan.FromSeconds(1), Ct)).ShouldBeNull();
     }
 
+    [Fact]
+    public async Task Given_a_running_server_When_a_hook_asks_for_the_changes_since_a_ref_Then_it_answers()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        await repo.InitGitAsync();
+        (await repo.GitAsync("update-ref", "refs/remotes/origin/main", "HEAD")).ExitCode.ShouldBe(0);
+        repo.Write("src/Shop.Web/Added.cs", "namespace Shop.Web;\n\npublic static class Added\n{\n    public static System.DateTime When() => System.DateTime.Now;\n}\n");
+        using StoreHome store = new();
+        using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
+        using CancellationTokenSource stop = new();
+        string root = Sagaro.Rules.Cli.Store.RepoIdentity.Resolve(repo.Root).Root;
+        Task serving = HookPipe.ServeAsync(HookPipe.NameFor(root), tools, TextWriter.Null, stop.Token);
+
+        JsonObject? answer = await HookPipe.CheckAsync(root, new JsonObject { ["changedSince"] = "origin/main" }, TimeSpan.FromSeconds(60), Ct);
+        await stop.CancelAsync();
+        await serving;
+
+        answer.ShouldNotBeNull();
+        answer["report"]!["findings"]!.AsArray().Select(f => f!["ruleId"]!.GetValue<string>()).ShouldBe(["SR0002"]);
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static CliEnvironment Env(string directory, string storeHome) => new(new StringWriter(), new StringWriter(), directory, storeHome: storeHome);

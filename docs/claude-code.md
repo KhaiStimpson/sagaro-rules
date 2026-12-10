@@ -14,7 +14,7 @@ The plugin is in [`extensions/claude`](../extensions/claude); this repo is also 
 |---|---|---|
 | MCP server `sagaro-rules` | `dotnet server/sagaro-rules.dll mcp`: the tools below, over the same handlers the IDE server uses, with the solution kept loaded | `claude.mcp` (`on`) |
 | SessionStart hook | Adds a compact summary of the active rules (every layer; the same text as `export --format claude-md`) to the session | `claude.rules` (`sessionStart`; `mcpOnly` leaves Claude to call `list_rules`) |
-| Pre-PR hook | Before `gh pr create` or an MCP PR-creation tool: checks the changes since the base branch and reports them, or blocks | `claude.prePr` (`report`; `blockErrors`, `blockNew`, `off`) |
+| Pre-PR hook | Before `gh pr create` (in Claude's Bash or PowerShell tool) or an MCP PR-creation tool: checks the changes since the base branch and reports them, or blocks | `claude.prePr` (`report`; `blockErrors`, `blockNew`, `off`) |
 | Silencing hook | Before an Edit/Write that adds `#pragma warning disable SR…`, `[SuppressMessage]` for an SR id, SR ids in `NoWarn`, `dotnet_diagnostic.SR….severity = none/silent`, or grows a baseline: asks you (a permission prompt) | `claude.silencing` (`ask`; `off`) |
 | Post-edit hook | After an edit to a `.cs` file: checks it through the running MCP server and tells Claude what it found | `claude.postEdit` (`off`) |
 | `/sagaro-from-reviews` | PR review comments (via `gh`, or pasted) → grouped → rules, checked by the engine, into your store | `claude.fromReviews` (`on`) |

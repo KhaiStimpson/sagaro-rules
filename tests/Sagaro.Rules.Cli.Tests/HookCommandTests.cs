@@ -10,6 +10,7 @@ public sealed class HookCommandTests
     [Theory]
     [InlineData("Bash", "gh pr create --fill", true)]
     [InlineData("Bash", "git push && gh  pr create -B main --title x", true)]
+    [InlineData("PowerShell", "git push; gh pr create --base main --title 'x'", true)]
     [InlineData("Bash", "gh pr view 12", false)]
     [InlineData("Bash", "echo gh pr creator", false)]
     [InlineData("mcp__github__create_pull_request", null, true)]

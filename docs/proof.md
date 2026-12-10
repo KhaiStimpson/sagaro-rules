@@ -102,6 +102,26 @@ The brief: rules outside the repo in a user store (`~/.sagaro`), managed per rep
 | Creating rules in the store; store baselines and dismissals | `discover --accept --layer user-repo`, `discover --dismiss --store`, `pr-scan --create --layer`, `baseline --store`; analyzer and `check` merge store baselines | Cli: `StoreConfigAndDiscoverTests`, `CheckCommandTests`; Engine: `StoreRuleTests` | [store-cli-discover-baseline-config.png](screenshots/store-cli-discover-baseline-config.png) |
 | Serve protocol v2 | Store layers in `listRules`/`createRule`/`readRule`, `shadowedBy`, `store` in `workspaceLoaded`; v1 clients unchanged ([protocol.md](protocol.md)) | Cli: `ServeStoreTests`, `ServeTests` | (IDE shots in 7.4) |
 
+### 7.2 MCP server, plugin and hooks (PR 2)
+
+The Claude Code screenshots are a real interactive Claude Code 2.1.341 session (Windows console) in the demo repo. The plugin was installed from this repo's marketplace with `claude plugin marketplace add <repo> --scope local` and `claude plugin install sagaro-rules@sagaro --scope local`, and Claude ran in its default auto mode.
+
+| Item | What was built | Tests | Screenshots |
+|---|---|---|---|
+| MCP server (`sagaro-rules mcp`, stdio), a thin layer over serve's handlers, workspace kept warm | `McpServer` (MCP JSON-RPC), `McpTools` (check, list_rules, explain_rule, preview_matches, infer_rule, create_rule, validate_rule, run_examples, discover, fix_all, promote, mine_reviews) over a headless `SagaroServer` | Cli: `McpServerTests` (the tool list, answers from the warm handlers, review mining, `claude.mcp: off`) | Tools used by Claude in 7.3 |
+| `create_rule` writes only what the engine checked | Refuses a draft that wasn't previewed in the session, has no `bad`/`good` examples, or has examples that fail. Writes to `claude.newRuleLayer` and returns the offer to promote | Cli: `McpServerTests` | 7.3 |
+| SessionStart rules summary (default), or MCP only | `hook session-start` → `additionalContext` with `RulesSummary` | Cli: `HookRepoTests` | [claude-session-rules-injected.png](screenshots/claude-session-rules-injected.png): asked not to use tools, Claude lists every rule and which store layer it comes from |
+| Pre-PR check: report (default), or block on errors or on any new finding | `hook pre-pr` on `gh pr create` (Bash **and PowerShell** tools) and on MCP PR-creation tools. It goes through the warm server's named pipe, or falls back to a fresh `check` | Cli: `HookCommandTests`, `HookRepoTests` (report, blockErrors, off), `McpServerTests` (the pipe, including `changedSince`) | [claude-pre-pr-report.png](screenshots/claude-pre-pr-report.png) (report: the store rule's error is named, the PR goes ahead), [claude-pre-pr-blocked.png](screenshots/claude-pre-pr-blocked.png) (`blockErrors`: denied) |
+| Silencing asks the user | `hook silencing`: compares the file before and after an Edit, MultiEdit or Write, looking for `#pragma`, `[SuppressMessage]`, `NoWarn`, `.editorconfig`/`.globalconfig` none/silent, or a baseline that grows → `permissionDecision: ask` | Cli: `HookCommandTests` | [claude-silencing-prompt.png](screenshots/claude-silencing-prompt.png): Claude Code's permission prompt shows the hook's reason |
+| Optional post-edit check through the warm server | `hook post-edit` (off by default) | Cli: `HookCommandTests`, `McpServerTests` (the pipe) | |
+| Plugin in `extensions/claude`, repo as marketplace, bundles the CLI, built in CI | `plugin.json`, `.mcp.json`, `hooks/hooks.json`, `build.ps1`, `.claude-plugin/marketplace.json`. CI job *Claude Code plugin*: build, smoke test, `claude plugin validate`, zip artifact | Cli: `PluginFilesTests` | `claude plugin validate` passes for both manifests (CI) |
+| Every hook and feature reads the settings and can be off | Each hook command reads `StoreSettings` for the repo | Cli: `HookCommandTests`, `HookRepoTests`, `McpServerTests` | |
+
+The real session found two bugs, each fixed with a test:
+
+- **`gh pr create` went through Claude's PowerShell tool on Windows**, so a `Bash` matcher never fired. The hook now matches `Bash|PowerShell`, and `IsPullRequestCreation` accepts both.
+- **The warm server hung on a `changedSince` check** in the process Claude Code started. The `git` child processes inherited the MCP server's stdin (the protocol pipe). `ProcessRunner` now gives every child its own, closed, stdin. The pre-PR check went from a two-minute timeout and fallback to about 0.5 s.
+
 ## Not done yet
 
 - **Rule packs**: deferred (Decisions table).

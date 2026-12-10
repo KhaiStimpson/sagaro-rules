@@ -92,11 +92,14 @@ internal static partial class HookCommand
 
     // ---- pre-PR --------------------------------------------------------------------------------------------------
 
-    /// <summary>True for a PR being created: <c>gh pr create</c> in a Bash command, or a PR-creation tool (any MCP server).</summary>
+    /// <summary>
+    /// True for a PR being created: <c>gh pr create</c> in a shell command (Claude Code's Bash tool, or its PowerShell tool
+    /// on Windows), or a PR-creation tool (any MCP server).
+    /// </summary>
     public static bool IsPullRequestCreation(JsonObject hook)
     {
         string tool = hook["tool_name"]?.GetValue<string>() ?? "";
-        if (tool == "Bash")
+        if (tool is "Bash" or "PowerShell")
         {
             return GhPrCreate().IsMatch(hook["tool_input"]?["command"]?.GetValue<string>() ?? "");
         }

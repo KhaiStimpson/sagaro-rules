@@ -77,6 +77,8 @@ internal static class HookPipe
                 using StreamReader reader = new(pipe, new UTF8Encoding(false), leaveOpen: true);
                 StreamWriter writer = new(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
                 string? line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+                System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+                await log.WriteLineAsync($"mcp: hook pipe request {line}").ConfigureAwait(false);
                 JsonObject response;
                 try
                 {
@@ -92,6 +94,7 @@ internal static class HookPipe
 
                 await writer.WriteLineAsync(response.ToJsonString().AsMemory(), cancellationToken).ConfigureAwait(false);
                 await writer.DisposeAsync().ConfigureAwait(false);
+                await log.WriteLineAsync($"mcp: hook pipe answered in {watch.ElapsedMilliseconds} ms").ConfigureAwait(false);
             }
             catch (Exception e) when (e is IOException or OperationCanceledException)
             {
