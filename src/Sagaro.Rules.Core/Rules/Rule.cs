@@ -59,7 +59,7 @@ public sealed class Rule
     /// <summary>The folder that holds the rule's <c>.sagaro</c> folder (project dir or repo root); scope globs are relative to it.</summary>
     public string BaseDirectory => RulePaths.BaseDirectoryOf(Path);
 
-    public string FileName => System.IO.Path.GetFileName(Path);
+    public string FileName => RulePaths.FileName(Path);
 
     public RuleKind Kind => Require is not null ? RuleKind.Require : Forbid is not null ? RuleKind.Forbid : RuleKind.Match;
 

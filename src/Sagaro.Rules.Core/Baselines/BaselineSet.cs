@@ -37,7 +37,7 @@ public sealed class BaselineSet
         ImmutableArray<string>.Builder errors = ImmutableArray.CreateBuilder<string>();
         foreach (RuleFile file in files.Where(f => BaselineFile.IsBaselineFile(f.Path)))
         {
-            BaselineParseResult parsed = BaselineFile.Parse(file.Text, Path.GetFileNameWithoutExtension(file.Path));
+            BaselineParseResult parsed = BaselineFile.Parse(file.Text, RulePaths.FileNameWithoutExtension(file.Path));
             if (parsed.Baseline is not { } baseline)
             {
                 errors.Add(file.Path + ": " + parsed.Error);

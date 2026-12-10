@@ -69,7 +69,7 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
                 foreach (RuleLoadError e in errors)
                 {
                     Location location = Location.Create(e.Path, e.Span, e.LineSpan);
-                    end.ReportDiagnostic(Diagnostic.Create(Descriptors.ConfigError, location, Path.GetFileName(e.Path), e.Message));
+                    end.ReportDiagnostic(Diagnostic.Create(Descriptors.ConfigError, location, RulePaths.FileName(e.Path), e.Message));
                 }
             });
         }

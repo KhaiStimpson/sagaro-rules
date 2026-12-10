@@ -41,5 +41,5 @@ public sealed class RuleLoadError
     /// <summary>Stable identity for deduping across projects: path, 1-based line and message (<c>path|line|message</c>).</summary>
     public string Key => $"{Path}|{Line}|{Message}";
 
-    public override string ToString() => $"{System.IO.Path.GetFileName(Path)}({Line}): {Message}";
+    public override string ToString() => $"{RulePaths.FileName(Path)}({Line}): {Message}";
 }

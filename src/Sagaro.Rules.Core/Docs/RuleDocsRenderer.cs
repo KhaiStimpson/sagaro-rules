@@ -17,7 +17,7 @@ public static class RuleDocsRenderer
     /// <summary>The page's file name: the rule file's name with <c>.md</c>, e.g. <c>SR0002-no-datetime-now.md</c>.</summary>
     public static string PageName(Rule rule)
     {
-        string name = Path.GetFileNameWithoutExtension(rule.FileName);
+        string name = RulePaths.FileNameWithoutExtension(rule.FileName);
         return (name.Length == 0 ? RuleIds.Normalize(rule.Id) : name) + ".md";
     }
 
@@ -220,7 +220,7 @@ public static class RuleDocsRenderer
         sb.Append("- **Severity for a folder:** in `.editorconfig`, `dotnet_diagnostic.").Append(id).Append(".severity = suggestion` (or `error`, `warning`, `silent`, `none`).\n");
         sb.Append("- **One occurrence:** `#pragma warning disable ").Append(id).Append("` with a comment saying why, then `#pragma warning restore ").Append(id).Append("`.\n");
         sb.Append("- **One project:** add a file with `id: ").Append(id).Append("` and `enabled: false` to that project's `.sagaro/rules/` folder.\n");
-        sb.Append("- **Everywhere:** change `severity` or set `enabled: false` in `").Append(Path.GetFileName(file)).Append("`, in a pull request.\n\n");
+        sb.Append("- **Everywhere:** change `severity` or set `enabled: false` in `").Append(RulePaths.FileName(file)).Append("`, in a pull request.\n\n");
         sb.Append("How rule diagnostics work: [SR0001–SR4999](").Append(RuleIds.HelpUrlBase).Append(RuleIds.RuleHelpPage).Append(").\n");
     }
 

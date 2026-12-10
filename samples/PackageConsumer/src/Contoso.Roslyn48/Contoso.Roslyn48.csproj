@@ -11,6 +11,9 @@
     <!-- .NET 9+ SDKs point the build at their own compiler (RoslynCompilerType=Core) and so override the toolset
          package's paths. Any other value is left alone, which lets Microsoft.Net.Compilers.Toolset's props win. -->
     <RoslynCompilerType>ToolsetPackage</RoslynCompilerType>
+    <!-- The SDK's own .NET analyzers need a newer compiler than 4.8 (CS9057 on any SDK that ships them for 4.14+);
+         this project only proves Sagaro.Rules loads on 4.8, so leave them out. -->
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,5 +1,6 @@
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Discovery;
+using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Core.Tests.Discovery;
 
@@ -23,7 +24,7 @@ public sealed class UnusedWrapperDiscoveryTests
 
         Suggestion suggestion = suggestions.Single(s => s.Kind == SuggestionKind.UnusedWrapper);
         suggestion.Evidence.Count.ShouldBe(3);
-        suggestion.Evidence.Locations.Select(l => Path.GetFileName(l.FilePath)).ShouldBe(["Invoice.cs", "OrdersController.cs", "Order.cs"], ignoreOrder: true);
+        suggestion.Evidence.Locations.Select(l => RulePaths.FileName(l.FilePath)).ShouldBe(["Invoice.cs", "OrdersController.cs", "Order.cs"], ignoreOrder: true);
     }
 
     [Fact]

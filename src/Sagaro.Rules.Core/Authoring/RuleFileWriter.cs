@@ -215,7 +215,7 @@ public static class RuleFileWriter
         HashSet<int> used = [];
         foreach (string file in existingRuleFiles)
         {
-            Match m = IdRegex.Match(Path.GetFileName(file));
+            Match m = IdRegex.Match(RulePaths.FileName(file));
             if (m.Success)
             {
                 used.Add(int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture));

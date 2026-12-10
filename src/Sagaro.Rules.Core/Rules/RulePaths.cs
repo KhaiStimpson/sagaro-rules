@@ -37,6 +37,21 @@ public static class RulePaths
         return file.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase) ? file.Substring(root.Length + 1) : null;
     }
 
+    /// <summary>The file name after the last <c>/</c> or <c>\</c>, whatever OS the path came from.</summary>
+    public static string FileName(string path)
+    {
+        int i = path.LastIndexOfAny(['/', '\\']);
+        return i >= 0 ? path.Substring(i + 1) : path;
+    }
+
+    /// <summary><see cref="FileName"/> without its extension.</summary>
+    public static string FileNameWithoutExtension(string path)
+    {
+        string name = FileName(path);
+        int dot = name.LastIndexOf('.');
+        return dot > 0 ? name.Substring(0, dot) : name;
+    }
+
     /// <summary>Forward slashes, and no leading <c>./</c>.</summary>
     public static string Normalize(string path)
     {
