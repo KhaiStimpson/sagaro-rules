@@ -29,6 +29,25 @@ public sealed class StoreConfigAndDiscoverTests
     }
 
     [Fact]
+    public async Task Given_a_hand_written_config_When_a_setting_is_set_Then_it_warns_about_the_comments_and_keys_it_drops()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop", restore: false);
+        await repo.InitGitAsync();
+        using StoreHome store = new();
+        store.Write("config.yaml", "# mine\nclaude:\n  postEdit: on\n  colour: blue\n");
+
+        CliResult result = await SagaroCli.RunWithStoreAsync(repo.Root, store.Home, "config", "set", "claude.prePr", "off");
+        CliResult again = await SagaroCli.RunWithStoreAsync(repo.Root, store.Home, "config", "set", "claude.prePr", "report");
+
+        result.ExitCode.ShouldBe(ExitCodes.Ok, result.ToString());
+        result.Error.ShouldContain("is rewritten from its settings, which drops these:");
+        result.Error.ShouldContain("the comment '# mine'");
+        result.Error.ShouldContain("'claude.colour' isn't a setting");
+        store.Read("config.yaml").ShouldContain("postEdit: on");
+        again.Error.ShouldNotContain("Warning");
+    }
+
+    [Fact]
     public async Task Given_the_store_disabled_in_its_config_When_listing_Then_store_rules_are_ignored()
     {
         await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop", restore: false);

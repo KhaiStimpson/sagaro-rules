@@ -331,7 +331,8 @@ SessionStart hook injects the same summary, so the export is optional.
 Your settings ([store.md](store.md#settings)): `sagaro-rules config` shows the effective value of every setting for the
 current repo and where it comes from (default, user, repo); `config get <key>`, `config set <key> <value> [--repo]` and
 `config unset <key> [--repo]` read and change `~/.sagaro/config.yaml` or the repo's `~/.sagaro/repos/<key>/config.yaml`.
-Unknown keys and values are refused with the allowed ones.
+Unknown keys and values are refused with the allowed ones. `set` and `unset` rewrite the file from its settings; if it
+holds anything that wouldn't survive (your own comments, keys that aren't settings), they warn and name each one.
 
 ```text
 > sagaro-rules config set claude.prePr blockErrors --repo
