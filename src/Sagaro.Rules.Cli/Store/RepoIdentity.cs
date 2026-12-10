@@ -19,11 +19,17 @@ internal sealed record RepoIdentity(string Root, string Key, string? RemoteUrl, 
     {
         string? gitRoot = FindGitRoot(directory);
         string root = Path.GetFullPath(gitRoot ?? fallbackRoot ?? directory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        return Cache.GetOrAdd(root + "|" + (gitRoot is not null), _ =>
+        string cacheKey = root + "|" + (gitRoot is not null);
+        if (Cache.TryGetValue(cacheKey, out RepoIdentity? known))
         {
-            string? url = gitRoot is null ? null : OriginUrl(root);
-            return new RepoIdentity(root, RepoKey.FromRemoteUrl(url) ?? RepoKey.ForLocalPath(root), url, gitRoot is not null);
-        });
+            return known;
+        }
+
+        (string? url, bool answered) = gitRoot is null ? (null, true) : OriginUrl(root);
+        RepoIdentity identity = new(root, RepoKey.FromRemoteUrl(url) ?? RepoKey.ForLocalPath(root), url, gitRoot is not null);
+
+        // A git that didn't answer in time (a busy machine) isn't "no remote": don't remember that answer.
+        return answered ? Cache.GetOrAdd(cacheKey, identity) : identity;
     }
 
     /// <summary>The nearest folder at or above <paramref name="directory"/> that holds <c>.git</c> (a folder, or a file in a worktree).</summary>
@@ -41,7 +47,8 @@ internal sealed record RepoIdentity(string Root, string Key, string? RemoteUrl, 
         return null;
     }
 
-    private static string? OriginUrl(string root)
+    /// <summary>The origin URL (null when there is none), and whether git answered at all.</summary>
+    private static (string? Url, bool Answered) OriginUrl(string root)
     {
         try
         {
@@ -57,23 +64,24 @@ internal sealed record RepoIdentity(string Root, string Key, string? RemoteUrl, 
             using Process? process = Process.Start(start);
             if (process is null)
             {
-                return null;
+                return (null, false);
             }
 
             process.StandardInput.Close();
             Task<string> output = process.StandardOutput.ReadToEndAsync();
             Task<string> error = process.StandardError.ReadToEndAsync();
-            if (!process.WaitForExit(10_000))
+            if (!process.WaitForExit(30_000))
             {
                 process.Kill(entireProcessTree: true);
-                return null;
+                return (null, false);
             }
 
-            return process.ExitCode == 0 && output.Wait(1_000) && error.Wait(1_000) ? output.Result.Trim() : null;
+            bool read = output.Wait(5_000) && error.Wait(5_000);
+            return (process.ExitCode == 0 && read ? output.Result.Trim() : null, read);
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            return null; // no git on PATH: key by path
+            return (null, true); // no git on PATH: key by path
         }
     }
 }
