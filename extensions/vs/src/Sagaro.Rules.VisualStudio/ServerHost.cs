@@ -2,8 +2,8 @@ using Microsoft.VisualStudio.Shell;
 using Newtonsoft.Json.Linq;
 using Sagaro.Rules.VisualStudio.Host.Bridge;
 using Sagaro.Rules.VisualStudio.Host.Editor;
-using Sagaro.Rules.VisualStudio.Host.Protocol;
 using Sagaro.Rules.VisualStudio.Host.Projects;
+using Sagaro.Rules.VisualStudio.Host.Protocol;
 using Sagaro.Rules.VisualStudio.Host.Server;
 using Sagaro.Rules.VisualStudio.Ide;
 

@@ -65,10 +65,10 @@ public sealed class ServerLocatorTests
     [Fact]
     public void Given_no_bundled_server_Then_a_tool_on_PATH_is_used()
     {
-        const string tool = @"C:\Users\me\.dotnet\tools\sagaro-rules.exe";
-        ServerLaunchResult result = ServerLocator.Resolve(Inputs(path: @"C:\Windows;C:\Users\me\.dotnet\tools"), Existing(tool));
+        const string Tool = @"C:\Users\me\.dotnet\tools\sagaro-rules.exe";
+        ServerLaunchResult result = ServerLocator.Resolve(Inputs(path: @"C:\Windows;C:\Users\me\.dotnet\tools"), Existing(Tool));
 
-        result.Spec!.FileName.ShouldBe(tool);
+        result.Spec!.FileName.ShouldBe(Tool);
         result.Spec.Source.ShouldBe(ServerSource.Path);
     }
 
