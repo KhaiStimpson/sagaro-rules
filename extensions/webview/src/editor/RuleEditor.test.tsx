@@ -137,6 +137,26 @@ describe("RuleEditor inference", () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>("Replace with…").value).toBe("$value$.IsBlank()");
   });
 
+  it("starts from a seeded example (Create Rule from Selection) and sends its context", async () => {
+    const context = { path: "C:/src/OrderService.cs", position: { line: 4, character: 8 } };
+    const { host } = renderWithHost(
+      <RuleEditor
+        view={{ ...CREATE, example: { before: "string.IsNullOrWhiteSpace(customer.Name)", context } }}
+      />,
+    );
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Before").value).toBe(
+      "string.IsNullOrWhiteSpace(customer.Name)",
+    );
+    expect(document.activeElement).toBe(screen.getByLabelText("After"));
+    type("After", "customer.Name.IsBlank()");
+    await advance(300);
+    expect(host.requests("inferRule")[0]?.params).toMatchObject({ context });
+
+    type("Before", "string.IsNullOrEmpty(customer.Name)");
+    await advance(300);
+    expect(host.requests("inferRule").at(-1)?.params).not.toHaveProperty("context");
+  });
+
   it("offers ambiguities as choices and uses the chosen one", async () => {
     renderWithHost(<RuleEditor view={CREATE} />);
     type("Before", "Math.Max(order.Total, order.Total)");

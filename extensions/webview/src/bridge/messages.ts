@@ -5,7 +5,14 @@
  * itself. README.md describes the contract for host authors.
  */
 import type { ServerMethods, ServerNotifications } from "../protocol/methods";
-import type { ProgressParams, Range, RuleDraft, RuleLayer, WorkspaceLoadedParams } from "../protocol/types";
+import type {
+  Position,
+  ProgressParams,
+  Range,
+  RuleDraft,
+  RuleLayer,
+  WorkspaceLoadedParams,
+} from "../protocol/types";
 
 export type Theme = "dark" | "light";
 
@@ -25,6 +32,17 @@ export type RuleEditorView = {
   projectPath?: string | null;
   /** The rule file being edited (edit mode). */
   rulePath?: string;
+  /**
+   * Seeds "From an example" (e.g. Create Rule from Selection: the selected code as `before`,
+   * focus lands on After). `context` is passed to `inferRule` so placeholders get real names.
+   */
+  example?: RuleExample;
+};
+
+export type RuleExample = {
+  before?: string;
+  after?: string;
+  context?: { path: string; position: Position };
 };
 
 export type DiscoveryView = {

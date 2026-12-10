@@ -100,11 +100,12 @@ The host picks the view with `InitialState.view` (and can switch with `host/navi
 
 ```ts
 { view: "ruleEditor", mode: "create" | "edit", draft?: RuleDraft, layer?: "repo" | "project",
-  projectPath?: string | null, rulePath?: string }
+  projectPath?: string | null, rulePath?: string,
+  example?: { before?: string, after?: string, context?: { path, position } } }
 { view: "discovery" }
 ```
 
-- *Create rule from selection*: `{ view: "ruleEditor", mode: "create", draft: <from the refactoring's inferred pattern> }`.
+- *Create rule from selection*: `{ view: "ruleEditor", mode: "create", draft: <from generalizeSelection, if the server has it>, example: { before: <the selected code>, context: { path, position } } }`. `example` prefills "From an example" (focus lands on After) and `context` goes with `inferRule` while Before is unchanged, so placeholders get real names and types.
 - *Edit rule*: `mode: "edit"`, `draft` = the parsed rule file (id becomes read-only), `rulePath` = its file.
 - Discovery's **Create rule…** opens the editor inside the same page (with a way back); no host round trip.
 

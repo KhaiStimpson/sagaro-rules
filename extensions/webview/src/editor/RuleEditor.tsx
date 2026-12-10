@@ -496,7 +496,13 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack }: RuleEditor
       </form>
 
       <aside class="editor-side" aria-label="Infer a rule from an example">
-        <InferencePanel onUse={useInferred} />
+        <InferencePanel
+          onUse={useInferred}
+          initialBefore={view.example?.before}
+          initialAfter={view.example?.after}
+          context={view.example?.context}
+          focusAfter={view.example?.before !== undefined && !view.example.after}
+        />
       </aside>
     </div>
   );

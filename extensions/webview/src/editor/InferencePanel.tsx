@@ -1,4 +1,4 @@
-import { useId, useState } from "preact/hooks";
+import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { useHost } from "../app/hostContext";
 import type { InferRuleParams, InferRuleResult, InferredPlaceholder, RuleDraft } from "../protocol/types";
 import { ErrorCallout } from "../ui/ErrorCallout";
@@ -11,8 +11,12 @@ import { useDebouncedRequest } from "../ui/useDebouncedRequest";
 export type InferencePanelProps = {
   /** Fill the editor from the inferred draft. */
   onUse: (draft: RuleDraft) => void;
-  initialBefore?: string;
-  initialAfter?: string;
+  initialBefore?: string | undefined;
+  initialAfter?: string | undefined;
+  /** Where the example came from; lets the server name and type the placeholders. */
+  context?: InferRuleParams["context"] | undefined;
+  /** Put the cursor in After on mount (Before was prefilled from a selection). */
+  focusAfter?: boolean;
 };
 
 type Choice = { ambiguity: number; option: number };
@@ -36,14 +40,31 @@ function effective(result: InferRuleResult, choice: Choice | undefined) {
 }
 
 /** "From an example": infer a rule from a before and after snippet (no LLM: anti-unification). */
-export function InferencePanel({ onUse, initialBefore = "", initialAfter = "" }: InferencePanelProps) {
+export function InferencePanel({
+  onUse,
+  initialBefore = "",
+  initialAfter = "",
+  context,
+  focusAfter = false,
+}: InferencePanelProps) {
   const { client } = useHost();
   const id = useId();
   const [before, setBefore] = useState(initialBefore);
   const [after, setAfter] = useState(initialAfter);
   const [choice, setChoice] = useState<Choice | undefined>(undefined);
+  const afterRef = useRef<HTMLTextAreaElement>(null);
 
-  const params: InferRuleParams | undefined = before.trim() && after.trim() ? { before, after } : undefined;
+  useEffect(() => {
+    if (focusAfter) afterRef.current?.focus();
+  }, [focusAfter]);
+
+  // The context only fits the code it came from.
+  const params: InferRuleParams | undefined =
+    before.trim() && after.trim()
+      ? context && before === initialBefore
+        ? { before, after, context }
+        : { before, after }
+      : undefined;
   const state = useDebouncedRequest(params, (p, signal) => {
     setChoice(undefined);
     return client.request("inferRule", p, { signal });
@@ -76,6 +97,7 @@ export function InferencePanel({ onUse, initialBefore = "", initialAfter = "" }:
           <label for={`${id}-after`}>After</label>
           <textarea
             id={`${id}-after`}
+            ref={afterRef}
             class="g-field g-mono code-input"
             rows={3}
             spellcheck={false}
