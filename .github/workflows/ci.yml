@@ -62,11 +62,13 @@ jobs:
         run: ./tools/pack-and-verify.ps1
 
       # Every sample rule's examples (bad -> one finding, good -> none, fix(bad) == good) and rule file checks, via the CLI.
-      # (samples/Bookings is left out until its known engine findings, F7 in its README, are fixed.)
       - name: Test rule examples
         run: |
           dotnet restore samples/Contoso.Orders.Api/Contoso.Orders.Api.csproj
+          dotnet restore samples/Bookings/Bookings.slnx
           dotnet run --project src/Sagaro.Rules.Cli -c Release --no-restore -- test samples/Contoso.Orders.Api/Contoso.Orders.Api.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project src/Sagaro.Rules.Cli -c Release --no-restore -- test samples/Bookings/Bookings.slnx
 
       - name: Upload package
         if: matrix.os == 'ubuntu-latest'
