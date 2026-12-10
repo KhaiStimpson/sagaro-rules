@@ -57,26 +57,24 @@ internal sealed class ServerHost : IServerSessionListener, IDisposable
         set => _persistedState = value?.DeepClone();
     }
 
-    /// <summary>Solution opened (or already open when the package loaded): start if the option says so.</summary>
+    /// <summary>A solution finished loading (or was already loaded when the package loaded): start if the option says so.</summary>
     public async Task OnSolutionOpenedAsync()
     {
         string? workspace = await VsSolution.GetWorkspaceAsync();
-        if (workspace is null)
-        {
-            return;
-        }
-
         AutoStartMode mode = _package.Options.AutoStart;
-        string? folder = Directory.Exists(workspace) ? workspace : Path.GetDirectoryName(workspace);
-        if (!AutoStartPolicy.ShouldStart(mode, folder, new DiskDirectoryProbe()))
+        string? running = _session.IsRunning ? _session.Workspace : null;
+        SolutionStartAction action = AutoStartPolicy.Decide(workspace, running, mode, new DiskDirectoryProbe());
+        _log.WriteLine($"Solution loaded: {workspace ?? "(none)"}; start the server: {mode} → {action}");
+        if (action == SolutionStartAction.SkippedByPolicy)
         {
-            _log.WriteLine($"Not starting the server for {workspace} (Start the server: {mode}). Any Sagaro Rules command starts it.");
-            return;
+            await VsStatusBar.SetTextAsync("Sagaro Rules: no .sagaro folder here; the server starts when you use a Sagaro Rules command.");
         }
 
-        await StartAsync(workspace);
+        if (action == SolutionStartAction.Start)
+        {
+            await StartAsync(workspace!);
+        }
     }
-
     /// <summary>Starts the server for the open solution unless it is already running (or starting) for it.</summary>
     public async Task EnsureStartedAsync()
     {

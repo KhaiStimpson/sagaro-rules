@@ -19,12 +19,13 @@ namespace Sagaro.Rules.VisualStudio;
 [ProvideMenuResource("Menus.ctmenu", 1)]
 [ProvideToolWindow(typeof(SagaroToolWindow), Style = VsDockStyle.Tabbed, Window = ToolWindowGuids80.SolutionExplorer, Orientation = ToolWindowOrientation.Right)]
 [ProvideOptionPage(typeof(SagaroOptionsPage), "Sagaro Rules", "General", 0, 0, supportsAutomation: true)]
-[ProvideAutoLoad(VSConstants.UICONTEXT.SolutionExists_string, PackageAutoLoadFlags.BackgroundLoad)]
+[ProvideAutoLoad(VSConstants.UICONTEXT.SolutionExistsAndFullyLoaded_string, PackageAutoLoadFlags.BackgroundLoad)]
 [Guid(PackageGuids.PackageString)]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "Package is IDisposable through its base; _server is disposed in Dispose(bool).")]
 public sealed class SagaroRulesPackage : AsyncPackage
 {
     private ServerHost? _server;
+    private UIContext? _solutionLoaded;
     private JObject _requestedView = Views.Discovery();
 
     /// <summary>The folder the extension is installed in (holds server/, webview/, schema/).</summary>
@@ -72,12 +73,13 @@ public sealed class SagaroRulesPackage : AsyncPackage
 
         await SagaroCommands.InitializeAsync(this);
 
-        SolutionEvents.OnAfterOpenSolution += OnAfterOpenSolution;
+        // Start on "solution exists and fully loaded", the context this package auto-loads on. The package loads in the
+        // background after that context activates, so a solution-opened event has usually fired already: check the
+        // context now, then follow it for later solutions. (Listening only to OnAfterOpenSolution missed the first one.)
+        _solutionLoaded = KnownUIContexts.SolutionExistsAndFullyLoadedContext;
+        _solutionLoaded.UIContextChanged += OnSolutionLoadedChanged;
         SolutionEvents.OnBeforeCloseSolution += OnBeforeCloseSolution;
-
-        if (await GetServiceAsync(typeof(SVsSolution)) is IVsSolution solution
-            && ErrorHandler.Succeeded(solution.GetProperty((int)__VSPROPID.VSPROPID_IsSolutionOpen, out object open))
-            && open is true)
+        if (_solutionLoaded.IsActive)
         {
             JoinableTaskFactory.RunAsync(Server.OnSolutionOpenedAsync).Task.FileAndForget("SagaroRules/StartOnLoad");
         }
@@ -87,7 +89,11 @@ public sealed class SagaroRulesPackage : AsyncPackage
     {
         if (disposing)
         {
-            SolutionEvents.OnAfterOpenSolution -= OnAfterOpenSolution;
+            if (_solutionLoaded is not null)
+            {
+                _solutionLoaded.UIContextChanged -= OnSolutionLoadedChanged;
+            }
+
             SolutionEvents.OnBeforeCloseSolution -= OnBeforeCloseSolution;
             _server?.Dispose(); // kills the process; the job object covers a crash of VS itself
         }
@@ -95,8 +101,13 @@ public sealed class SagaroRulesPackage : AsyncPackage
         base.Dispose(disposing);
     }
 
-    private void OnAfterOpenSolution(object? sender, Microsoft.VisualStudio.Shell.Events.OpenSolutionEventArgs e) =>
-        JoinableTaskFactory.RunAsync(Server.OnSolutionOpenedAsync).Task.FileAndForget("SagaroRules/StartOnOpen");
+    private void OnSolutionLoadedChanged(object? sender, UIContextChangedEventArgs e)
+    {
+        if (e.Activated)
+        {
+            JoinableTaskFactory.RunAsync(Server.OnSolutionOpenedAsync).Task.FileAndForget("SagaroRules/StartOnOpen");
+        }
+    }
 
     private void OnBeforeCloseSolution(object? sender, EventArgs e) =>
         JoinableTaskFactory.RunAsync(Server.StopAsync).Task.FileAndForget("SagaroRules/StopOnClose");

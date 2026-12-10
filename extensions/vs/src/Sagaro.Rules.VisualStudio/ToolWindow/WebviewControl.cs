@@ -15,8 +15,9 @@ using Drawing = System.Drawing;
 namespace Sagaro.Rules.VisualStudio.ToolWindow;
 
 /// <summary>
-/// WebView2 hosting the shared Gauge webview (extensions/webview/README.md, "Hosting it"): the VSIX's webview/ folder
-/// is mapped to https://sagaro-rules.local/, the page itself is generated (theme and CSP nonce baked in), and
+/// WebView2 hosting the shared Gauge webview (extensions/webview/README.md, "Hosting it"): everything on
+/// https://sagaro-rules.local/ is served from WebResourceRequested (see WebviewResources): the generated page (theme and
+/// CSP nonce baked in) and webview.js/css from the VSIX's webview/ folder; and
 /// <see cref="BridgeRouter"/> carries messages between the page and the server.
 /// </summary>
 internal sealed class WebviewControl : UserControl, IBridgeHost, IDisposable
@@ -142,8 +143,9 @@ internal sealed class WebviewControl : UserControl, IBridgeHost, IDisposable
         settings.AreDevToolsEnabled = false;
 #endif
 
-        core.SetVirtualHostNameToFolderMapping(WebviewPage.HostName, WebviewFolder, CoreWebView2HostResourceAccessKind.Deny);
-        core.AddWebResourceRequestedFilter(WebviewPage.PageUrl, CoreWebView2WebResourceContext.Document);
+        // Everything on the origin is served from WebResourceRequested (no SetVirtualHostNameToFolderMapping: requests
+        // to a folder-mapped host are answered from the folder and never reach the event, so the page 404'd).
+        core.AddWebResourceRequestedFilter(WebviewResources.RequestFilter, CoreWebView2WebResourceContext.All);
         core.WebResourceRequested += OnWebResourceRequested;
         core.NavigationStarting += OnNavigationStarting;
         core.NewWindowRequested += (_, e) => e.Handled = true;
@@ -155,17 +157,32 @@ internal sealed class WebviewControl : UserControl, IBridgeHost, IDisposable
     private void OnWebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (!string.Equals(e.Request.Uri, WebviewPage.PageUrl, StringComparison.OrdinalIgnoreCase))
+        CoreWebView2Environment environment = _webView.CoreWebView2.Environment;
+        WebviewResource resource = WebviewResources.Resolve(e.Request.Uri, WebviewFolder);
+        Stream? body = null;
+        try
         {
+            body = resource.Kind switch
+            {
+                WebviewResourceKind.Page => new MemoryStream(Encoding.UTF8.GetBytes(WebviewPage.Build(_theme, WebviewPage.NewNonce()))),
+                WebviewResourceKind.File when File.Exists(resource.FilePath) => new MemoryStream(File.ReadAllBytes(resource.FilePath)),
+                _ => null,
+            };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _package.Log.WriteLine($"Couldn't read {resource.FilePath}: {ex.Message}");
+        }
+
+        if (body is null)
+        {
+            _package.Log.WriteLine($"Webview asked for {e.Request.Uri}: not found (webview folder: {WebviewFolder}).");
+            e.Response = environment.CreateWebResourceResponse(null, 404, "Not Found", "Cache-Control: no-store");
             return;
         }
 
-        string html = WebviewPage.Build(_theme, WebviewPage.NewNonce());
-        MemoryStream body = new(Encoding.UTF8.GetBytes(html));
-        e.Response = _webView.CoreWebView2.Environment.CreateWebResourceResponse(
-            body, 200, "OK", "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
+        e.Response = environment.CreateWebResourceResponse(body, 200, "OK", $"Content-Type: {resource.ContentType}\r\nCache-Control: no-store");
     }
-
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         if (!e.Uri.StartsWith(WebviewPage.Origin + "/", StringComparison.OrdinalIgnoreCase))

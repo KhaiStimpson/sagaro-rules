@@ -13,6 +13,22 @@ public enum AutoStartMode
     OnDemand,
 }
 
+/// <summary>What to do when a solution has finished loading.</summary>
+public enum SolutionStartAction
+{
+    /// <summary>Nothing is open (no solution file or folder).</summary>
+    NoWorkspace,
+
+    /// <summary>The server already runs for this workspace (the load event and the package's own check both fired).</summary>
+    AlreadyRunning,
+
+    /// <summary>The option says not to start for this solution; commands still start it.</summary>
+    SkippedByPolicy,
+
+    /// <summary>Start the server.</summary>
+    Start,
+}
+
 /// <summary>Directory queries <see cref="AutoStartPolicy"/> makes (real disk, or a fake in tests).</summary>
 public interface IDirectoryProbe
 {
@@ -58,6 +74,26 @@ public static class AutoStartPolicy
     {
         "bin", "obj", "node_modules", ".git", ".vs", "packages", "artifacts",
     };
+
+    /// <summary>
+    /// The decision for a solution that has finished loading: <paramref name="workspace"/> is the .sln/.slnx (or the
+    /// folder in Open Folder mode); <paramref name="runningWorkspace"/> is what the server runs for now, if anything.
+    /// </summary>
+    public static SolutionStartAction Decide(string? workspace, string? runningWorkspace, AutoStartMode mode, IDirectoryProbe probe)
+    {
+        if (string.IsNullOrEmpty(workspace))
+        {
+            return SolutionStartAction.NoWorkspace;
+        }
+
+        if (runningWorkspace is not null && string.Equals(runningWorkspace, workspace, StringComparison.OrdinalIgnoreCase))
+        {
+            return SolutionStartAction.AlreadyRunning;
+        }
+
+        string? folder = probe.DirectoryExists(workspace!) ? workspace : Path.GetDirectoryName(workspace);
+        return ShouldStart(mode, folder, probe) ? SolutionStartAction.Start : SolutionStartAction.SkippedByPolicy;
+    }
 
     public static bool ShouldStart(AutoStartMode mode, string? solutionDirectory, IDirectoryProbe probe) => mode switch
     {

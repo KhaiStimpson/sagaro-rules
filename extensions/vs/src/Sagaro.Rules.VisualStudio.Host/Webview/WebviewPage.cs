@@ -5,12 +5,12 @@ namespace Sagaro.Rules.VisualStudio.Host.Webview;
 
 /// <summary>
 /// The HTML page the tool window serves at <see cref="PageUrl"/> (webview README, "Hosting it"). The bundle and its
-/// stylesheet come from the VSIX's <c>webview/</c> folder, mapped to <see cref="Origin"/> with
-/// <c>SetVirtualHostNameToFolderMapping</c>. Strict CSP: the nonce'd bundle is the only script, no inline styles, no network.
+/// stylesheet come from the VSIX's <c>webview/</c> folder; <see cref="WebviewResources"/> serves all three on
+/// <see cref="Origin"/>. Strict CSP: the nonce'd bundle is the only script, no inline styles, no network.
 /// </summary>
 public static class WebviewPage
 {
-    /// <summary>The virtual host the <c>webview/</c> folder is mapped to.</summary>
+    /// <summary>The virtual host the webview is served on (WebResourceRequested; no folder mapping).</summary>
     public const string HostName = "sagaro-rules.local";
 
     public const string Origin = "https://" + HostName;
