@@ -2,6 +2,13 @@
 
 A thin VSIX over the `sagaro-rules serve` JSON-RPC server. It adds the **rule editor** and the **discovery panel** (the shared Gauge webview from [`extensions/webview`](../webview), hosted in WebView2), starts and stops the server with the solution, and makes Visual Studio pick up new rule files. The analyzers, code fixes and Ctrl+. "create rule" live in the `Sagaro.Rules` NuGet package and work without this extension.
 
+| | |
+|---|---|
+| The rule editor with a live preview, docked beside the code | ![Rule editor tool window](../../docs/screenshots/vs-rule-editor-live-preview.png) |
+| A rule created from the selection, in the Error List seconds later | ![New rule in the Error List](../../docs/screenshots/vs-new-rule-fires-without-reload.png) |
+| A `require` rule's lightbulb (from the package, not the extension) | ![Lightbulb adding Authorize](../../docs/screenshots/vs-require-rule-lightbulb.png) |
+| The *Extensions > Sagaro Rules* menu, and the status bar once the server is ready | ![Menu](../../docs/screenshots/vs-menu.png) ![Status bar](../../docs/screenshots/vs-status-bar-server-ready.png) |
+
 ## What it does
 
 | Where | What |
@@ -24,7 +31,7 @@ A thin VSIX over the `sagaro-rules serve` JSON-RPC server. It adds the **rule ed
 
 ### New rules in VS
 
-After `createRule` succeeds (not a dry run), the extension touches each `.csproj` in `projectsToReload` (timestamp only, batched over 300 ms, each project once) so the project system re-evaluates the `.sagaro/rules/**` glob. CPS may already pick the file up by itself; touching is harmless either way. **Reload Projects** touches every project in the solution and restarts the server.
+After `createRule` succeeds (not a dry run), the extension touches each `.csproj` in `projectsToReload` (timestamp only, batched over 300 ms, each project once) so the project system re-evaluates the `.sagaro/rules/**` glob. Verified in VS 2026: a new repo-layer rule shows in the Error List within seconds of the touch ([screenshot](../../docs/screenshots/vs-new-rule-fires-without-reload.png)). **Reload Projects** touches every project in the solution and restarts the server.
 
 ### Create Rule from Selection
 
