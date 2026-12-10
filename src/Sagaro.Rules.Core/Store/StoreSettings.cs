@@ -17,9 +17,9 @@ public sealed class StoreSettings
     public static IReadOnlyList<Setting> Known { get; } =
     [
         new("store.enabled", ["true", "false"], "false: no tool reads the store (same as --no-store everywhere)"),
-        new("claude.rules", ["sessionStart", "mcpOnly", "off"], "how the active rules reach Claude"),
+        new("claude.rules", ["mcpOnly", "sessionStart", "off"], "how the active rules reach Claude"),
         new("claude.prePr", ["report", "blockErrors", "blockNew", "off"], "the check before a PR is created"),
-        new("claude.postEdit", ["off", "on"], "check each edited .cs file through the running MCP server"),
+        new("claude.postEdit", ["on", "off"], "check each edited .cs file through the running MCP server"),
         new("claude.silencing", ["ask", "off"], "ask before #pragma, NoWarn, .editorconfig none or a baseline silences an SR rule"),
         new("claude.mcp", ["on", "off"], "off: the MCP server offers no tools"),
         new("claude.fromReviews", ["on", "off"], "off: /sagaro-from-reviews stops at once"),
