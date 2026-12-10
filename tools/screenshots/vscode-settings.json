@@ -10,7 +10,7 @@
   "window.zoomLevel": 0,
   "chat.disableAIFeatures": true,
   "workbench.secondarySideBar.defaultVisibility": "hidden",
-  "dotnet.defaultSolution": "HouseRules.sln",
+  "dotnet.defaultSolution": "SagaroRules.sln",
   "update.mode": "none",
   "extensions.autoUpdate": "off"
 ,
