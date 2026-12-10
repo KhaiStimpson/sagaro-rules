@@ -2,7 +2,7 @@
 
 # Sagaro Rules
 
-<p align="center"><a href="https://github.com/KhaiStimpson/sagaro-rules/actions/workflows/ci.yml"><img src="https://github.com/KhaiStimpson/sagaro-rules/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a></p>
+<p align="center"><a href="https://github.com/KhaiStimpson/sagaro-rules/actions/workflows/ci.yml"><img src="https://github.com/KhaiStimpson/sagaro-rules/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a> <a href="https://vibecoded.fyi/"><img src="https://vibecoded.fyi/badges/terminal/main/proudly-vibe-coded-midnight-glow.svg" alt="Proudly Vibe Coded - Midnight Glow"></a></p>
 
 **Sagaro Rules turns your team's unwritten coding rules into Roslyn analyzers and code fixes, without writing analyzer code.** A rule is a small YAML file in the repo. It shows up as a squiggle with a fix in Visual Studio 2026 and VS Code, and it fails the build in CI. Each finding says what to do and names the rule file it came from.
 
