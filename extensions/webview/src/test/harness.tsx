@@ -2,18 +2,32 @@ import { act, render } from "@testing-library/preact";
 import axe from "axe-core";
 import type { ComponentChildren } from "preact";
 import { vi } from "vitest";
+import { CapabilitiesContext, V1_CAPABILITIES } from "../app/capabilities";
 import { HostContext } from "../app/hostContext";
 import { HostClient } from "../bridge/client";
+import type { HostCapabilities } from "../bridge/messages";
 import { PROJECTS, ROOT } from "../dev/fixtures";
 import type { MockHost, MockHostOptions } from "../dev/mockHost";
 import { createMockHost } from "../dev/mockHost";
+import { RULE_LAYERS } from "../protocol/types";
 
-export function renderWithHost(ui: ComponentChildren, options: MockHostOptions = {}) {
-  const host: MockHost = createMockHost({ latencyMs: 10, ...options });
+/** A v2 server with the user store on. */
+export const STORE_CAPABILITIES: HostCapabilities = { storeLayers: true, layers: [...RULE_LAYERS] };
+
+export type RenderOptions = MockHostOptions & {
+  /** What the host says the server offers (default: v1, repo and project only). */
+  capabilities?: HostCapabilities;
+};
+
+export function renderWithHost(ui: ComponentChildren, options: RenderOptions = {}) {
+  const { capabilities, ...hostOptions } = options;
+  const host: MockHost = createMockHost({ latencyMs: 10, ...hostOptions });
   const client = new HostClient(host);
   const result = render(
     <HostContext.Provider value={{ client, projects: PROJECTS, workspaceRoot: ROOT }}>
-      {ui}
+      <CapabilitiesContext.Provider value={capabilities ?? V1_CAPABILITIES}>
+        {ui}
+      </CapabilitiesContext.Provider>
     </HostContext.Provider>,
   );
   return { ...result, host, client };

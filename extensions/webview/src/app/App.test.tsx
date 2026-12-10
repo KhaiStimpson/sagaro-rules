@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/preact"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HostClient } from "../bridge/client";
 import type { InitialState } from "../bridge/messages";
-import { PROJECTS, ROOT, WORKSPACE_LOADED } from "../dev/fixtures";
+import { PROJECTS, ROOT, RULES, WORKSPACE_LOADED } from "../dev/fixtures";
 import type { MockHostOptions } from "../dev/mockHost";
 import { createMockHost, defaultInitialState } from "../dev/mockHost";
 import { advance, axeViolations, setTheme, THEMES } from "../test/harness";
@@ -77,6 +77,63 @@ describe("App", () => {
     });
     expect(screen.getByLabelText<HTMLTextAreaElement>("Match pattern").value).toBe("System.DateTime.Now");
     expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Kept");
+  });
+});
+
+describe("App with the user store", () => {
+  it("offers the store layers the host reports, and follows host/capabilities", () => {
+    const { host } = renderApp({ capabilities: { storeLayers: false, layers: ["repo", "project"] } });
+    expect(screen.queryByRole("radio", { name: "Global" })).toBeNull();
+    act(() =>
+      host.emit("host/capabilities", {
+        storeLayers: true,
+        layers: ["global", "userRepo", "userProject", "repo", "project"],
+      }),
+    );
+    expect(screen.getByRole("radio", { name: "Global" })).toBeTruthy();
+    act(() => host.emit("host/capabilities", { storeLayers: false, layers: ["repo", "project"] }));
+    expect(screen.queryByRole("radio", { name: "Global" })).toBeNull();
+  });
+
+  it("shows the rules view, opens a new rule from it and goes back", async () => {
+    renderApp({ view: { view: "rules" } });
+    await advance(20);
+    expect(screen.getByRole("heading", { name: "Rules" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "New rule…" }));
+    expect(screen.getByRole("heading", { name: "New rule" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to rules" }));
+    await advance(20);
+    expect(screen.getByRole("heading", { name: "Rules" })).toBeTruthy();
+  });
+
+  it("edits a store rule from the rules view through readRule", async () => {
+    const { host } = renderApp({ view: { view: "rules" } });
+    await advance(20);
+    const item = screen.getByRole("listitem", { name: /^SR4001 / });
+    fireEvent.click(within(item).getByRole("button", { name: "Edit" }));
+    await advance(20);
+    expect(host.requests("readRule")[0]?.params).toEqual({ path: RULES[2]?.path });
+    expect(screen.getByRole("heading", { name: "Edit SR4001" })).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "This repo" }).checked).toBe(true);
+  });
+
+  it("lists the rules again after a rule is created (the server sends rulesChanged)", async () => {
+    const { host } = renderApp({ view: { view: "rules", focus: "SR4002" } });
+    await advance(20);
+    expect(screen.getByRole("listitem", { name: /^SR4002 / }).getAttribute("aria-current")).toBe("true");
+    act(() =>
+      host.emit("sagaro/rulesChanged", { paths: ["C:/Users/dev/.sagaro/global/rules/SR4005-x.yaml"] }),
+    );
+    await advance(20);
+    expect(host.requests("listRules")).toHaveLength(2);
+  });
+
+  it("restores the rules view and a store layer after a reload", () => {
+    renderApp({
+      capabilities: { storeLayers: true, layers: ["global", "userRepo", "userProject", "repo", "project"] },
+      persisted: { view: { view: "ruleEditor", mode: "create" }, form: { layer: "global", match: "x" } },
+    });
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Global" }).checked).toBe(true);
   });
 });
 

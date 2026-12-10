@@ -1,5 +1,5 @@
 import type { RuleDraft, RuleLayer, Severity } from "../protocol/types";
-import { SEVERITIES } from "../protocol/types";
+import { isProjectLayer, SEVERITIES } from "../protocol/types";
 
 /** The rule editor's fields, all as the user typed them. Lists are one entry per line. */
 export type RuleForm = {
@@ -133,7 +133,7 @@ export function validateForm(form: RuleForm, kept: KeptFields = {}): Partial<Rec
     problems.match = "Enter a pattern to match, for example System.DateTime.Now.";
   const id = form.id.trim();
   if (id && !/^SR\d{4}$/.test(id)) problems.id = "Use SR followed by four digits, for example SR0042.";
-  if (form.layer === "project" && !form.projectPath)
+  if (isProjectLayer(form.layer) && !form.projectPath)
     problems.projectPath = "Choose the project the rule is for.";
   const url = form.helpUrl.trim();
   if (url && !/^https?:\/\//i.test(url)) problems.helpUrl = "Use a full http:// or https:// address.";

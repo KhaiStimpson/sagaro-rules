@@ -1,6 +1,7 @@
 import type { ViewState } from "../bridge/messages";
 import type { RuleForm } from "../editor/ruleForm";
 import { EMPTY_FORM, isSeverity } from "../editor/ruleForm";
+import { isRuleLayer } from "../protocol/types";
 
 /** What the UI saves with `setState` so a reloaded webview comes back as it was. */
 export type PersistedState = {
@@ -15,6 +16,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function parseView(value: unknown): ViewState | undefined {
   if (!isRecord(value)) return undefined;
   if (value["view"] === "discovery") return { view: "discovery" };
+  if (value["view"] === "rules") return { view: "rules" };
   if (value["view"] === "ruleEditor") {
     const mode = value["mode"] === "edit" ? "edit" : "create";
     const rulePath = value["rulePath"];
@@ -47,7 +49,7 @@ function parseForm(value: unknown): RuleForm | undefined {
     helpUrl: text("helpUrl"),
     bad: text("bad"),
     good: text("good"),
-    layer: layer === "project" ? "project" : "repo",
+    layer: isRuleLayer(layer) ? layer : "repo",
     projectPath: text("projectPath"),
   };
 }

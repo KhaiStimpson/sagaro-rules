@@ -1,15 +1,18 @@
 import type { JSX } from "preact";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
+import { useCapabilities } from "../app/capabilities";
 import { useHost } from "../app/hostContext";
 import { RpcError } from "../bridge/client";
 import type { RuleEditorView } from "../bridge/messages";
 import type { CreateRuleResult, RuleDraft } from "../protocol/types";
-import { SEVERITIES } from "../protocol/types";
+import { isProjectLayer, SEVERITIES } from "../protocol/types";
 import { describeError } from "../ui/describeError";
 import { ErrorCallout } from "../ui/ErrorCallout";
 import { describedBy, FormField } from "../ui/FormField";
+import { layerFolder } from "../ui/layers";
 import { splitPath } from "../ui/paths";
 import { InferencePanel } from "./InferencePanel";
+import { LayerPicker } from "./LayerPicker";
 import { LivePreview } from "./LivePreview";
 import type { RuleForm } from "./ruleForm";
 import {
@@ -27,8 +30,10 @@ export type RuleEditorProps = {
   /** A form saved earlier (webview reload); wins over the view's draft. */
   savedForm?: RuleForm;
   onFormChange?: (form: RuleForm) => void;
-  /** Shown as "Back to suggestions" when the editor was opened from discovery. */
+  /** A way back to the view the editor was opened from (suggestions, the rules list). */
   onBack?: () => void;
+  /** The back button's text. */
+  backLabel?: string;
 };
 
 type Problems = Partial<Record<keyof RuleForm, string>>;
@@ -107,8 +112,9 @@ function inferredText(current: string, edited: boolean, inferred: string | undef
 }
 
 /** Create or edit a rule, with a live preview under the pattern and inference from an example. */
-export function RuleEditor({ view, savedForm, onFormChange, onBack }: RuleEditorProps) {
+export function RuleEditor({ view, savedForm, onFormChange, onBack, backLabel }: RuleEditorProps) {
   const { client, projects, workspaceRoot } = useHost();
+  const capabilities = useCapabilities();
   const id = useId();
   // Once created, the rule exists: the editor carries on as an edit of it.
   const [createdPath, setCreatedPath] = useState<string | undefined>(undefined);
@@ -120,7 +126,7 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack }: RuleEditor
       formFromDraft(
         view.draft,
         view.layer ?? "repo",
-        view.projectPath ?? (view.layer === "project" ? (projects[0]?.path ?? null) : null),
+        view.projectPath ?? (view.layer && isProjectLayer(view.layer) ? (projects[0]?.path ?? null) : null),
       ),
   );
   // Title and message the user typed themselves survive "Use this rule"; generated ones are replaced.
@@ -161,7 +167,7 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack }: RuleEditor
   const kept = keptFields(view.draft);
   const structural = isStructuralRule(kept);
   const project = projects.find((p) => p.path === form.projectPath);
-  const previewProjects = form.layer === "project" && project ? [project.name] : undefined;
+  const previewProjects = isProjectLayer(form.layer) && project ? [project.name] : undefined;
 
   const submit = async (e: Event) => {
     e.preventDefault();
@@ -177,7 +183,7 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack }: RuleEditor
       const result = await client.request("createRule", {
         draft: draftFromForm(form, kept),
         layer: form.layer,
-        projectPath: form.layer === "project" ? form.projectPath : null,
+        projectPath: isProjectLayer(form.layer) ? form.projectPath : null,
       });
       setSave({ status: "saved", result, created: !editing });
       if (!editing) {
@@ -194,6 +200,19 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack }: RuleEditor
   const field = (key: keyof RuleForm) => `${id}-${key}`;
   const invalid = (key: keyof RuleForm) => (problems[key] ? true : undefined);
   const heading = editing ? `Edit ${form.id || "rule"}` : "New rule";
+  const picker = (
+    <LayerPicker
+      id={id}
+      layer={form.layer}
+      projectPath={form.projectPath}
+      projects={projects}
+      layers={capabilities.layers}
+      storeLayers={capabilities.storeLayers}
+      projectError={problems.projectPath}
+      onLayer={set("layer")}
+      onProject={set("projectPath")}
+    />
+  );
 
   return (
     <div class="editor">
@@ -201,12 +220,12 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack }: RuleEditor
         <div class="g-pane-h">
           <h1 id={`${id}-heading`}>{heading}</h1>
           <span class="g-facts">
-            {rulePath ? splitPath(rulePath, workspaceRoot).name : "Rule file in .sagaro/rules"}
+            {rulePath ? splitPath(rulePath, workspaceRoot).name : layerFolder(form.layer)}
           </span>
           {onBack ? (
             <div class="g-actions">
               <button type="button" class="g-btn g-btn--ghost" onClick={onBack}>
-                Back to suggestions
+                {backLabel ?? "Back to suggestions"}
               </button>
             </div>
           ) : null}
@@ -320,59 +339,9 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack }: RuleEditor
                 ))}
               </select>
             </FormField>
-            <div class="field grow">
-              <span class="label" id={`${id}-layer`}>
-                Applies to
-              </span>
-              <div class="layer-row">
-                <div class="g-seg" role="group" aria-labelledby={`${id}-layer`}>
-                  <button
-                    type="button"
-                    aria-pressed={form.layer === "repo"}
-                    onClick={() => set("layer")("repo")}
-                  >
-                    Whole repo
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={form.layer === "project"}
-                    onClick={() => {
-                      set("layer")("project");
-                      if (!form.projectPath && projects[0]) set("projectPath")(projects[0].path);
-                    }}
-                  >
-                    One project
-                  </button>
-                </div>
-                {form.layer === "project" ? (
-                  <>
-                    <label class="g-sr-only" for={field("projectPath")}>
-                      Project
-                    </label>
-                    <select
-                      id={field("projectPath")}
-                      class="g-field"
-                      value={form.projectPath}
-                      onChange={(e) => set("projectPath")(e.currentTarget.value)}
-                      aria-invalid={invalid("projectPath")}
-                    >
-                      {projects.length === 0 ? <option value="">No projects loaded</option> : null}
-                      {projects.map((p) => (
-                        <option key={p.path} value={p.path}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                ) : null}
-              </div>
-              {problems.projectPath ? (
-                <p class="field-error">
-                  <span class="g-sev g-sev--crit">Error</span> {problems.projectPath}
-                </p>
-              ) : null}
-            </div>
+            {capabilities.storeLayers ? null : picker}
           </div>
+          {capabilities.storeLayers ? picker : null}
 
           <FormField
             id={field("message")}

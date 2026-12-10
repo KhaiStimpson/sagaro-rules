@@ -1,7 +1,14 @@
 import { fireEvent, screen, within } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuleEditorView } from "../bridge/messages";
-import { advance, axeViolations, renderWithHost, setTheme, THEMES } from "../test/harness";
+import {
+  advance,
+  axeViolations,
+  renderWithHost,
+  STORE_CAPABILITIES,
+  setTheme,
+  THEMES,
+} from "../test/harness";
 import { RuleEditor } from "./RuleEditor";
 import { formFromDraft } from "./ruleForm";
 
@@ -278,7 +285,105 @@ describe("RuleEditor saving", () => {
   });
 });
 
+describe("RuleEditor layers", () => {
+  const BILLING = "C:/src/contoso/Contoso.Billing/Contoso.Billing.csproj";
+
+  it("offers only repo and project against a v1 server", () => {
+    renderWithHost(<RuleEditor view={CREATE} />);
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Whole repo" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "One project" })).toBeTruthy();
+  });
+
+  it("offers every layer with a hint when the server has the user store, repo first", () => {
+    renderWithHost(<RuleEditor view={CREATE} />, { capabilities: STORE_CAPABILITIES });
+    const radios = screen.getAllByRole<HTMLInputElement>("radio");
+    expect(radios.map((r) => r.labels?.[0]?.textContent)).toEqual([
+      "Repo",
+      "Project",
+      "This repo",
+      "This project",
+      "Global",
+    ]);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Repo" }).checked).toBe(true);
+    const global = screen.getByRole("radio", { name: "Global" });
+    expect(document.getElementById(global.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Your store, every repo",
+    );
+    expect(screen.getByText("Rule file in .sagaro/rules")).toBeTruthy();
+  });
+
+  it("creates a user project rule with its project", async () => {
+    const { host } = renderWithHost(<RuleEditor view={CREATE} />, { capabilities: STORE_CAPABILITIES });
+    type("Match pattern", "System.DateTime.Now");
+    fireEvent.click(screen.getByRole("radio", { name: "This project" }));
+    expect(screen.getByText("Rule file in your store (~/.sagaro)")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Project" }), { target: { value: BILLING } });
+    fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
+    await advance(20);
+    expect(host.requests("createRule")[0]?.params).toMatchObject({
+      layer: "userProject",
+      projectPath: BILLING,
+    });
+    expect(screen.getByRole("heading", { name: "Edit SR4005" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "SR4005-sr4005.yaml" })).toBeTruthy();
+  });
+
+  it("creates a global rule without a project, and the preview runs over every project", async () => {
+    const { host } = renderWithHost(<RuleEditor view={CREATE} />, { capabilities: STORE_CAPABILITIES });
+    fireEvent.click(screen.getByRole("radio", { name: "Project" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Global" }));
+    expect(screen.queryByRole("combobox", { name: "Project" })).toBeNull();
+    type("Match pattern", "System.DateTime.Now");
+    await advance(300);
+    expect(host.requests("previewMatches").at(-1)?.params).not.toHaveProperty("projects");
+    fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
+    await advance(20);
+    expect(host.requests("createRule")[0]?.params).toMatchObject({ layer: "global", projectPath: null });
+  });
+
+  it("keeps an edited store rule on its layer", () => {
+    renderWithHost(
+      <RuleEditor
+        view={{
+          view: "ruleEditor",
+          mode: "edit",
+          layer: "userRepo",
+          draft: { id: "SR4001", match: "System.DateTime.UtcNow" },
+          rulePath: "C:/Users/dev/.sagaro/repos/github.com/contoso/orders/rules/SR4001-use-iclock-now.yaml",
+        }}
+      />,
+      { capabilities: STORE_CAPABILITIES },
+    );
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "This repo" }).checked).toBe(true);
+    expect(screen.getByText("SR4001-use-iclock-now.yaml")).toBeTruthy();
+  });
+
+  it("asks for a project before creating a user project rule without one", async () => {
+    const { host } = renderWithHost(
+      <RuleEditor view={{ ...CREATE, layer: "userProject", projectPath: null, draft: { match: "x" } }} />,
+      { capabilities: STORE_CAPABILITIES },
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: "Project" }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
+    await advance(1);
+    expect(host.requests("createRule")).toHaveLength(0);
+    expect(screen.getByText("Choose the project the rule is for.")).toBeTruthy();
+  });
+});
+
 describe("RuleEditor accessibility", () => {
+  for (const theme of THEMES) {
+    it(`has no axe violations with the store layers (${theme})`, async () => {
+      setTheme(theme);
+      const { container } = renderWithHost(<RuleEditor view={CREATE} />, {
+        capabilities: STORE_CAPABILITIES,
+      });
+      fireEvent.click(screen.getByRole("radio", { name: "This project" }));
+      expect(await axeViolations(container)).toEqual([]);
+    });
+  }
+
   for (const theme of THEMES) {
     it(`has no axe violations with results and inference (${theme})`, async () => {
       setTheme(theme);

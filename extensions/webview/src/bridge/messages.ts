@@ -49,7 +49,25 @@ export type DiscoveryView = {
   view: "discovery";
 };
 
-export type ViewState = RuleEditorView | DiscoveryView;
+/** Every rule the projects load, with its layer and whether it runs. */
+export type RulesView = {
+  view: "rules";
+  /** A rule id (e.g. from a diagnostic) to scroll to and highlight. */
+  focus?: string;
+};
+
+export type ViewState = RuleEditorView | DiscoveryView | RulesView;
+
+/**
+ * What the server can do, as far as the UI cares. Hosts derive it from `initialize`
+ * (`capabilities.storeLayers` and `capabilities.layers`); absent means a v1 server: repo and project only.
+ */
+export type HostCapabilities = {
+  /** True when the server offers the user store's layers (protocol v2, store on). */
+  storeLayers: boolean;
+  /** The layers `createRule` accepts, lowest precedence first. */
+  layers: RuleLayer[];
+};
 
 /**
  * Where the server is. `starting`: process launched, not initialized. `loading`: initialized,
@@ -78,6 +96,8 @@ export type InitialState = {
   /** Projects in the workspace, for the project layer and scope pickers. */
   projects?: ProjectInfo[];
   server?: ServerSnapshot;
+  /** The server's layers; omit until it has initialized (the UI then offers repo and project). */
+  capabilities?: HostCapabilities;
   /** Whatever the UI last saved with `setState` (hosts without their own state store). */
   persisted?: unknown;
 };
@@ -115,6 +135,8 @@ export type HostNotifications = {
   "host/themeChanged": { theme: Theme };
   /** Switch view, e.g. "Create rule from selection" while the panel is already open. */
   "host/navigate": ViewState;
+  /** The server (re)initialized: the layers it offers. */
+  "host/capabilities": HostCapabilities;
 };
 
 export type IncomingNotifications = ServerNotifications & HostNotifications;

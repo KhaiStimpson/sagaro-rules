@@ -13,6 +13,7 @@ import type {
   RuleDraft,
   TextSpan,
 } from "../protocol/types";
+import { isProjectLayer, isStoreLayer } from "../protocol/types";
 import type { Site } from "./fixtures";
 import {
   DATETIME_NOW,
@@ -20,6 +21,7 @@ import {
   NEW_HTTP_CLIENT,
   PROJECTS,
   ROOT,
+  STORE,
   TO_STRING,
   toMatch,
 } from "./fixtures";
@@ -179,6 +181,7 @@ export function inferRule({ before, after }: InferRuleParams): InferRuleResult {
 }
 
 let nextId = 4;
+let nextStoreId = 5;
 
 function slug(title: string): string {
   return (
@@ -191,10 +194,19 @@ function slug(title: string): string {
 }
 
 export function createRule({ draft, layer, projectPath }: CreateRuleParams): CreateRuleResult {
-  const id = draft.id ?? `SR${String(nextId++).padStart(4, "0")}`;
+  const store = isStoreLayer(layer);
+  const id = draft.id ?? (store ? `SR${4000 + nextStoreId++}` : `SR${String(nextId++).padStart(4, "0")}`);
   const project = PROJECTS.find((p) => p.path === projectPath);
-  const folder = layer === "project" && project ? `${ROOT}/${project.name}` : ROOT;
-  const path = `${folder}/.sagaro/rules/${id}-${slug(draft.title ?? id)}.yaml`;
+  const repoStore = `${STORE.home}/repos/${STORE.repoKey}`;
+  const folder =
+    layer === "global"
+      ? `${STORE.home}/global/rules`
+      : layer === "userRepo"
+        ? `${repoStore}/rules`
+        : layer === "userProject"
+          ? `${repoStore}/projects/${project?.name ?? ".root"}/rules`
+          : `${layer === "project" && project ? `${ROOT}/${project.name}` : ROOT}/.sagaro/rules`;
+  const path = `${folder}/${id}-${slug(draft.title ?? id)}.yaml`;
   const lines = [`id: ${id}`];
   if (draft.title) lines.push(`title: ${JSON.stringify(draft.title)}`);
   lines.push(`severity: ${draft.severity ?? "warning"}`);
@@ -205,6 +217,6 @@ export function createRule({ draft, layer, projectPath }: CreateRuleParams): Cre
     id,
     path,
     content: `${lines.join("\n")}\n`,
-    projectsToReload: layer === "project" && project ? [project.path] : PROJECTS.map((p) => p.path),
+    projectsToReload: isProjectLayer(layer) && project ? [project.path] : PROJECTS.map((p) => p.path),
   };
 }
