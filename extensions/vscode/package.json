@@ -1,0 +1,199 @@
+{
+  "name": "sagaro-rules",
+  "displayName": "Sagaro Rules",
+  "description": "Turn your team's unwritten C# rules into real analyzers and code fixes: a rule editor with live preview, and suggestions for rules your code already follows.",
+  "version": "0.1.0",
+  "publisher": "sagaro",
+  "private": true,
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "homepage": "https://github.com/KhaiStimpson/sagaro-rules",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KhaiStimpson/sagaro-rules.git",
+    "directory": "extensions/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/KhaiStimpson/sagaro-rules/issues"
+  },
+  "engines": {
+    "vscode": "^1.95.0",
+    "node": ">=20.14"
+  },
+  "categories": [
+    "Linters",
+    "Other"
+  ],
+  "keywords": [
+    "C#",
+    "Roslyn",
+    "analyzer",
+    "code fix",
+    "rules"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/.sagaro/rules/*.yaml",
+    "workspaceContains:**/.sagaro/rules/*.yml",
+    "workspaceContains:**/*.sln",
+    "workspaceContains:**/*.slnx",
+    "workspaceContains:**/*.csproj"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Sagaro Rules loads your solution with MSBuild, which can run code from the repository."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "sagaroRules.createRuleFromSelection",
+        "title": "Create Rule from Selection",
+        "category": "Sagaro Rules"
+      },
+      {
+        "command": "sagaroRules.createRule",
+        "title": "Create Rule…",
+        "category": "Sagaro Rules"
+      },
+      {
+        "command": "sagaroRules.editRule",
+        "title": "Edit Rule",
+        "category": "Sagaro Rules",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "sagaroRules.previewMatches",
+        "title": "Preview Matches",
+        "category": "Sagaro Rules",
+        "icon": "$(search)"
+      },
+      {
+        "command": "sagaroRules.showSuggestions",
+        "title": "Show Suggestions",
+        "category": "Sagaro Rules"
+      },
+      {
+        "command": "sagaroRules.restartServer",
+        "title": "Restart Server",
+        "category": "Sagaro Rules"
+      },
+      {
+        "command": "sagaroRules.reloadProjects",
+        "title": "Reload Projects",
+        "category": "Sagaro Rules"
+      },
+      {
+        "command": "sagaroRules.showOutput",
+        "title": "Show Output",
+        "category": "Sagaro Rules"
+      },
+      {
+        "command": "sagaroRules.showMenu",
+        "title": "Show Commands",
+        "category": "Sagaro Rules"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "sagaroRules.createRuleFromSelection",
+          "when": "editorLangId == csharp && editorHasSelection"
+        },
+        {
+          "command": "sagaroRules.previewMatches",
+          "when": "resourcePath =~ /[\\\\/]\\.sagaro[\\\\/]rules[\\\\/][^\\\\/]+\\.ya?ml$/"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "sagaroRules.createRuleFromSelection",
+          "when": "editorLangId == csharp && editorHasSelection",
+          "group": "1_modification@90"
+        },
+        {
+          "command": "sagaroRules.editRule",
+          "when": "resourcePath =~ /[\\\\/]\\.sagaro[\\\\/]rules[\\\\/][^\\\\/]+\\.ya?ml$/",
+          "group": "1_modification@90"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "sagaroRules.editRule",
+          "when": "resourcePath =~ /[\\\\/]\\.sagaro[\\\\/]rules[\\\\/][^\\\\/]+\\.ya?ml$/",
+          "group": "navigation@90"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Sagaro Rules",
+      "properties": {
+        "sagaroRules.serverPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "Path to the `sagaro-rules` server: a `sagaro-rules.dll` (run with `dotnet`) or an executable. Empty uses the server bundled with the extension, then `sagaro-rules` on `PATH`."
+        },
+        "sagaroRules.trace": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Log the JSON-RPC messages between VS Code and the Sagaro Rules server to the output channel."
+        },
+        "sagaroRules.preview.maxResults": {
+          "type": "integer",
+          "default": 200,
+          "minimum": 1,
+          "maximum": 5000,
+          "description": "Most matches the live preview lists (the total is always counted)."
+        },
+        "sagaroRules.reloadProjectsAfterCreate": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "After a rule file is created, touch the `.csproj` files it applies to (content unchanged) so the C# extension reloads them and the new rule runs right away."
+        }
+      }
+    },
+    "yamlValidation": [
+      {
+        "fileMatch": "**/.sagaro/rules/*.yaml",
+        "url": "./schema/sagaro-rule.schema.json"
+      },
+      {
+        "fileMatch": "**/.sagaro/rules/*.yml",
+        "url": "./schema/sagaro-rule.schema.json"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "assets": "node scripts/assets.mjs",
+    "vscode:prepublish": "node scripts/assets.mjs && node scripts/build.mjs --production",
+    "package": "node scripts/assets.mjs --require-server && vsce package",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:integration": "node scripts/assets.mjs && node scripts/build.mjs && node scripts/run-integration.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.2.6",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.19.0",
+    "@types/vscode": "~1.95.0",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.6.2",
+    "esbuild": "^0.25.11",
+    "mocha": "^11.7.4",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "vscode-jsonrpc": "^8.2.1",
+    "yaml": "^2.8.1"
+  }
+}

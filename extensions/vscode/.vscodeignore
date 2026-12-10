@@ -1,0 +1,10 @@
+# Ship only the bundled extension, the copied assets and the docs.
+**
+!dist/extension.js
+!media/**
+!schema/**
+!server/**
+!images/icon.png
+!package.json
+!README.md
+!CHANGELOG.md

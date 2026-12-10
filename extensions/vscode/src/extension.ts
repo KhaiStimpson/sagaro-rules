@@ -1,0 +1,30 @@
+import type * as vscode from "vscode";
+import { SagaroController } from "./controller";
+
+let controller: SagaroController | undefined;
+
+/** The API this extension exposes to others (and to the integration tests). */
+export type SagaroRulesApi = {
+  /** Starts the server if needed; true once it answered `initialize`. */
+  start(): Promise<boolean>;
+  request(method: string, params: unknown): Promise<unknown>;
+  status(): string;
+};
+
+export function activate(context: vscode.ExtensionContext): SagaroRulesApi {
+  const created = new SagaroController(context);
+  controller = created;
+  created.activate();
+  return {
+    start: () => created.manager.start(),
+    request: (method, params) => created.manager.request(method, params),
+    status: () => created.manager.snapshot().status,
+  };
+}
+
+/** Shuts the server down cleanly (shutdown, exit, then kill if it lingers). */
+export async function deactivate(): Promise<void> {
+  const current = controller;
+  controller = undefined;
+  await current?.dispose();
+}
