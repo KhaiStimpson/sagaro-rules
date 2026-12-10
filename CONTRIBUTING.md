@@ -9,7 +9,7 @@ Thanks for helping. Bug reports, rule-format ideas and pull requests are all wel
 
 ## Build and test
 
-You need the .NET SDK pinned in [`global.json`](global.json), and Node 20 for the extensions.
+You need the .NET SDK pinned in [`global.json`](global.json), and Node 24 for the extensions (20.14 or later works).
 
 ```powershell
 dotnet test                                    # everything
