@@ -156,21 +156,32 @@ store, so CI never sees store rules.
   `AdditionalFiles` (with `SagaroLayer` metadata), so a local build reports them too. Opt out with
   `<SagaroRulesUseStore>false</SagaroRulesUseStore>` (or `-p:SagaroRulesUseStore=false`).
 - **`sagaro-rules install-local`** (repos without the package): drops `Sagaro.Rules.Store.props` into MSBuild's
-  per-user `ImportBefore` folder (`%LOCALAPPDATA%\Microsoft\MSBuild\Current\Microsoft.Common.props\ImportBefore\` on
-  Windows, `~/.local/share/Microsoft/MSBuild/Current/Microsoft.Common.props/ImportBefore/` on Linux and macOS). It
-  references a copy of the analyzer in `~/.sagaro/msbuild/analyzers/<version>/` and adds the store rules, so store rules
-  squiggle in the IDE and fail a local build without touching the repo. `uninstall-local` removes both.
+  per-user `ImportBefore` folder (`%LOCALAPPDATA%\Microsoft\MSBuild\Current\Imports\Microsoft.Common.props\ImportBefore\`
+  on Windows, `~/.local/share/Microsoft/MSBuild/Current/Imports/Microsoft.Common.props/ImportBefore/` on Linux and macOS:
+  `$(MSBuildUserExtensionsPath)\Current\Imports\...`, which `Microsoft.Common.props` imports after `Directory.Build.props`
+  and the NuGet props). That props file only hooks `Sagaro.Rules.Local.targets` into the targets phase (through
+  `CustomAfterMicrosoftCSharpTargets`, still importing whatever that pointed at before), so the wiring sees the project's
+  own `SagaroRulesRoot`, `SagaroRulesAutoInclude` and `SagaroRulesUseStore`, and runs after the SDK's default items. It
+  references a copy of the analyzer in `~/.sagaro/msbuild/local/` and adds the store rules, so store rules squiggle in
+  the IDE and fail a local build without touching the repo. `uninstall-local` removes both; `sagaro-rules list` warns
+  when that copy is from another sagaro-rules version (run `install-local` again).
 
 The import is written to be safe for every other build on the machine:
 
 - It does nothing unless the project's repo is **linked**: the tools write `~/.sagaro/msbuild/links/<path>.props`
   (the clone path made into a file name; it holds the repo key) for each clone that has store entries, and remove it
-  when the last one goes. MSBuild can't run git, so this file is how a build finds its key. Global rules alone don't
-  make a repo act.
+  when the last one goes. MSBuild can't run git, so this file is how a build finds its key; the build reads the key out
+  of it as text, so a damaged link can't break the build. Global rules alone don't make a repo act. While git doesn't
+  answer (a busy machine), the tools don't touch the link, and refuse to write store rules, baselines or settings
+  under the repo's key until it does.
+- Every path in the files it writes is escaped for MSBuild and XML, so an apostrophe or `--` in a user or folder name
+  can't break a build. (A `%` in the store's path still stops MSBuild's wildcards from finding rule files there.)
 - It skips projects that already get the analyzer from the package (`SagaroRulesPackageImported`), so there is never a
   second copy of the analyzer.
 - At evaluation time it costs one unrolled walk to `.git` (at most 16 `Exists` checks) and one more `Exists`; nothing
-  runs, and no file is read.
+  runs, and no file is read except the small link file in a linked repo.
+- Only C# projects (`.csproj`) are touched; in a linked repo it adds the analyzer, the repo's own `.sagaro` rules (the
+  package's wiring, copied next to the analyzer) and the store's rules.
 - `SagaroRulesUseStore=false` or `SAGARO_NO_STORE=1` switches it off for one build; `store.enabled: false` isn't read by
   MSBuild (no YAML at evaluation time), so `uninstall-local` is the way to switch it off for good.
 

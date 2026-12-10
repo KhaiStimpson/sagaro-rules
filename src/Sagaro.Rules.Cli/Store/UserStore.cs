@@ -1,4 +1,5 @@
 using System.Text;
+using Sagaro.Rules.Cli.LocalBuild;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Rules;
 using Sagaro.Rules.Core.Store;
@@ -105,10 +106,16 @@ internal sealed class UserStore
     /// <summary>
     /// Records the clone in <c>repos.yaml</c> and writes (or removes) its MSBuild link: the link exists only while the
     /// store has entries for the repo, so a build elsewhere never acts on it. Cheap and idempotent; every command that
-    /// touches the store calls it.
+    /// touches the store calls it. Does nothing while the repo's key isn't known (git didn't answer): the fallback key
+    /// has no entries, and acting on it would delete the clone's link.
     /// </summary>
     public void Remember(RepoIdentity repo)
     {
+        if (!repo.KeyKnown)
+        {
+            return;
+        }
+
         bool hasEntries = HasEntries(repo.Key);
         if (hasEntries || File.Exists(Layout.IndexFile))
         {
@@ -134,12 +141,16 @@ internal sealed class UserStore
         }
     }
 
-    /// <summary>The link file's text: which key this clone has (MSBuild can't run git, so this is how a build finds it).</summary>
+    /// <summary>
+    /// The link file's text: which key this clone has (MSBuild can't run git, so this is how a build finds it). Every
+    /// build of the clone reads it, so no path or key goes into its comment (a <c>--</c> there is invalid XML) and every
+    /// value is escaped. The build reads the key with a pattern (Sagaro.Rules.Store.targets), so keep it on one line.
+    /// </summary>
     public static string LinkProps(RepoIdentity repo) => new StringBuilder()
         .Append("<Project>\n")
-        .Append("  <!-- Written by sagaro-rules (docs/store.md): ").Append(System.Security.SecurityElement.Escape(repo.Root)).Append(" is ").Append(repo.Key).Append(" in the user store. -->\n")
+        .Append("  <!-- Written by sagaro-rules (docs/store.md): this clone's key in the user store. -->\n")
         .Append("  <PropertyGroup>\n")
-        .Append("    <SagaroStoreRepoKey>").Append(System.Security.SecurityElement.Escape(repo.Key)).Append("</SagaroStoreRepoKey>\n")
+        .Append("    <SagaroStoreRepoKey>").Append(MsBuildText.Escape(repo.Key)).Append("</SagaroStoreRepoKey>\n")
         .Append("  </PropertyGroup>\n")
         .Append("</Project>\n")
         .ToString();

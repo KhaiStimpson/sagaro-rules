@@ -1,12 +1,16 @@
 namespace Sagaro.Rules.VisualStudio.Host.Protocol;
 
 /// <summary>
-/// Method and notification names of the <c>sagaro-rules serve</c> protocol v1 and of the webview bridge.
+/// Method and notification names of the <c>sagaro-rules serve</c> protocol v2 and of the webview bridge.
 /// Mirrors <c>extensions/webview/src/protocol/methods.ts</c> and <c>extensions/webview/src/bridge/messages.ts</c>.
 /// </summary>
 public static class ProtocolNames
 {
-    public const int ProtocolVersion = 1;
+    /// <summary>
+    /// What the host sends in <c>initialize</c>. The server answers <c>min(ours, its own)</c>; a server that answers 1 has
+    /// no user store, so the UI offers the repo and project layers only.
+    /// </summary>
+    public const int ProtocolVersion = 2;
 
     public const string ClientName = "vs";
 
@@ -48,6 +52,7 @@ public static class ProtocolNames
     public const string HostServerStatus = "host/serverStatus";
     public const string HostThemeChanged = "host/themeChanged";
     public const string HostNavigate = "host/navigate";
+    public const string HostCapabilities = "host/capabilities";
 
     /// <summary>Requests forwarded to the server unchanged.</summary>
     public static IReadOnlyList<string> ServerMethods { get; } =

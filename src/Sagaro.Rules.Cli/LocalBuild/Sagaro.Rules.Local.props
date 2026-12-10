@@ -1,0 +1,25 @@
+<Project>
+  <!--
+    sagaro-rules install-local (docs/store.md, "Local builds"): Sagaro Rules for repos that don't use the package.
+    Imported for every project on this machine by MSBuild's per-user ImportBefore folder (the props phase, before the
+    project's own properties), so it only arranges for Sagaro.Rules.Local.targets to be imported in the targets phase,
+    after the project and the SDK's default items: that file sees the project's SagaroRulesRoot, SagaroRulesAutoInclude
+    and SagaroRulesUseStore, and its None Remove runs after the SDK's None glob.
+
+    It chains CustomAfterMicrosoftCSharpTargets (only C# projects import it): whatever was there before (a
+    Directory.Build.props may set it; else MSBuild's default Custom.After.Microsoft.CSharp.targets) is still imported,
+    by Sagaro.Rules.Local.targets. A project that sets CustomAfterMicrosoftCSharpTargets in its own file replaces this,
+    and then gets no store rules.
+  -->
+  <PropertyGroup>
+    <!-- Imported once per project, even with two installs (two stores) on one machine. -->
+    <_SagaroLocalImported>true</_SagaroLocalImported>
+    <!-- Set (escaped) by the ImportBefore file: MSBuildThisFileDirectory isn't escaped, so a % or ; in it would go wrong. -->
+    <_SagaroLocalDir Condition="'$(_SagaroLocalDir)' == ''">$(MSBuildThisFileDirectory)</_SagaroLocalDir>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' and Exists('$(_SagaroLocalDir)Sagaro.Rules.Local.targets')">
+    <_SagaroLocalPreviousCSharpTargets>$(CustomAfterMicrosoftCSharpTargets)</_SagaroLocalPreviousCSharpTargets>
+    <CustomAfterMicrosoftCSharpTargets>$(_SagaroLocalDir)Sagaro.Rules.Local.targets</CustomAfterMicrosoftCSharpTargets>
+  </PropertyGroup>
+</Project>

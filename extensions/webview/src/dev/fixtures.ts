@@ -8,6 +8,7 @@ import type {
   Evidence,
   PreviewMatch,
   RuleSummary,
+  StoreInfo,
   Suggestion,
   WorkspaceLoadedParams,
 } from "../protocol/types";
@@ -253,6 +254,16 @@ export const SUGGESTIONS: Suggestion[] = [
   },
 ];
 
+/** The user store (`~/.sagaro`) the mock host reports, and this repo's key in it. */
+export const STORE: StoreInfo = {
+  home: "C:/Users/dev/.sagaro",
+  repoKey: "github.com/contoso/orders",
+  repoRoot: ROOT,
+};
+
+const STORE_REPO = `${STORE.home}/repos/${STORE.repoKey}`;
+const ALL_PROJECTS = PROJECTS.map((p) => p.name);
+
 export const RULES: RuleSummary[] = [
   {
     id: "SR0002",
@@ -261,6 +272,9 @@ export const RULES: RuleSummary[] = [
     path: `${ROOT}/.sagaro/rules/SR0002-no-datetime-now.yaml`,
     layer: "repo",
     enabled: true,
+    kind: "match",
+    projects: ALL_PROJECTS,
+    overriddenBy: [],
   },
   {
     id: "SR0003",
@@ -269,8 +283,59 @@ export const RULES: RuleSummary[] = [
     path: `${ROOT}/Contoso.Orders/.sagaro/rules/SR0003-no-new-httpclient.yaml`,
     layer: "project",
     enabled: true,
+    kind: "match",
+    projects: ["Contoso.Orders"],
+    overriddenBy: [],
+  },
+  {
+    id: "SR4001",
+    title: "Use IClock.Now instead of DateTime.UtcNow",
+    severity: "warning",
+    path: `${STORE_REPO}/rules/SR4001-use-iclock-now.yaml`,
+    layer: "userRepo",
+    enabled: true,
+    kind: "match",
+    projects: ALL_PROJECTS,
+    overriddenBy: [],
+  },
+  {
+    id: "SR4002",
+    title: "Don't use Thread.Sleep",
+    severity: "info",
+    path: `${STORE.home}/global/rules/SR4002-no-thread-sleep.yaml`,
+    layer: "global",
+    enabled: true,
+    kind: "match",
+    projects: ALL_PROJECTS,
+    overriddenBy: [],
+  },
+  {
+    id: "SR4003",
+    title: "Don't new up HttpClient",
+    severity: "error",
+    path: `${STORE.home}/global/rules/SR4003-no-new-httpclient.yaml`,
+    layer: "global",
+    enabled: true,
+    kind: "match",
+    projects: [],
+    overriddenBy: [],
+    shadowedBy: `${ROOT}/Contoso.Orders/.sagaro/rules/SR0003-no-new-httpclient.yaml`,
+  },
+  {
+    id: "SR4004",
+    title: "Invoices take an IClock",
+    severity: "warning",
+    path: `${STORE_REPO}/projects/Contoso.Billing/rules/SR4004-invoices-take-iclock.yaml`,
+    layer: "userProject",
+    enabled: true,
+    kind: "require",
+    projects: ["Contoso.Billing"],
+    overriddenBy: [],
   },
 ];
+
+/** What a v1 server lists: no store rules. */
+export const REPO_RULES: RuleSummary[] = RULES.filter((r) => r.layer === "repo" || r.layer === "project");
 
 export const WORKSPACE_LOADED: WorkspaceLoadedParams = {
   workspace: `${ROOT}/Contoso.sln`,
@@ -278,4 +343,5 @@ export const WORKSPACE_LOADED: WorkspaceLoadedParams = {
   documentCount: 64,
   loadMs: 1250,
   diagnostics: [],
+  store: STORE,
 };

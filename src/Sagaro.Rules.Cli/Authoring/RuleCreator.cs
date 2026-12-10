@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Sagaro.Rules.Cli.Serve.Protocol;
+using Sagaro.Rules.Cli.Store;
 using Sagaro.Rules.Cli.Workspace;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Rules;
@@ -35,6 +36,12 @@ internal static class RuleCreator
         if (store && (sources?.Store is null || sources.Repo is null))
         {
             return RuleCreation.Failure("The user rule store is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false), so a store rule can't be written. Pick the repo or project layer.");
+        }
+
+        // The user repo and project layers live under the repo's key: never under a guess (git didn't answer in time).
+        if (store && layer != RuleLayer.Global && sources!.KnownRepo() is { KeyKnown: false })
+        {
+            return RuleCreation.Failure(RepoIdentity.UnknownKeyMessage);
         }
 
         string? projectDirectory = projectPath is null ? null : Path.GetDirectoryName(Path.GetFullPath(projectPath));

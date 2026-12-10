@@ -10,8 +10,25 @@ public static class Views
 
     public const string SuggestionsCaption = "Sagaro Rules: Suggestions";
 
+    public const string RulesCaption = "Sagaro Rules: Rules";
+
     /// <summary><c>{ view: "discovery" }</c>.</summary>
     public static JObject Discovery() => new() { ["view"] = "discovery" };
+
+    /// <summary>
+    /// <c>{ view: "rules", focus? }</c>: every rule with its layer and whether it runs, highlighting <paramref name="focus"/>
+    /// (a rule id, e.g. from the Error List) when given.
+    /// </summary>
+    public static JObject Rules(string? focus = null)
+    {
+        JObject view = new() { ["view"] = "rules" };
+        if (!string.IsNullOrWhiteSpace(focus))
+        {
+            view["focus"] = focus!.Trim();
+        }
+
+        return view;
+    }
 
     /// <summary><c>{ view: "ruleEditor", mode: "create" }</c>: a blank rule.</summary>
     public static JObject CreateRule() => new() { ["view"] = "ruleEditor", ["mode"] = "create" };
@@ -49,8 +66,12 @@ public static class Views
         return view;
     }
     /// <summary>The tool window caption for a view.</summary>
-    public static string CaptionOf(JObject view) =>
-        (string?)view["view"] == "discovery" ? SuggestionsCaption : RuleEditorCaption;
+    public static string CaptionOf(JObject view) => (string?)view["view"] switch
+    {
+        "discovery" => SuggestionsCaption,
+        "rules" => RulesCaption,
+        _ => RuleEditorCaption,
+    };
 
     /// <summary>Drops trailing whitespace and the common indentation, so a selected block reads as written.</summary>
     public static string TrimSelection(string selection)

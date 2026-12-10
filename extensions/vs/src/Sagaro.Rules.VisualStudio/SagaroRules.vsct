@@ -39,6 +39,10 @@
       <Group guid="guidSagaroRulesCmdSet" id="ContextSubMenuGroup" priority="0x0100">
         <Parent guid="guidSagaroRulesCmdSet" id="SagaroContextMenu" />
       </Group>
+      <!-- Error List context menu: Show Sagaro Rule (only for Sagaro rule diagnostics). -->
+      <Group guid="guidSagaroRulesCmdSet" id="ErrorListMenuGroup" priority="0x0700">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_ERRORLIST" />
+      </Group>
     </Groups>
 
     <Buttons>
@@ -71,6 +75,28 @@
           <ButtonText>Show Suggestions</ButtonText>
           <CanonicalName>SagaroRules.ShowSuggestions</CanonicalName>
           <LocCanonicalName>SagaroRules.ShowSuggestions</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidSagaroRulesCmdSet" id="ShowRules" priority="0x0350" type="Button">
+        <Parent guid="guidSagaroRulesCmdSet" id="SagaroAuthoringGroup" />
+        <Icon guid="ImageCatalogGuid" id="BulletList" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Show Rules</ButtonText>
+          <CanonicalName>SagaroRules.ShowRules</CanonicalName>
+          <LocCanonicalName>SagaroRules.ShowRules</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidSagaroRulesCmdSet" id="ShowRuleFromErrorList" priority="0x0100" type="Button">
+        <Parent guid="guidSagaroRulesCmdSet" id="ErrorListMenuGroup" />
+        <Icon guid="ImageCatalogGuid" id="CodeInformationRule" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings>
+          <ButtonText>Show Sagaro Rule</ButtonText>
+          <CanonicalName>SagaroRules.ShowRuleFromErrorList</CanonicalName>
+          <LocCanonicalName>SagaroRules.ShowRuleFromErrorList</LocCanonicalName>
         </Strings>
       </Button>
       <Button guid="guidSagaroRulesCmdSet" id="AddSchemaLines" priority="0x0400" type="Button">
@@ -131,6 +157,7 @@
       <IDSymbol name="SagaroServerGroup" value="0x1102" />
       <IDSymbol name="ContextMenuGroup" value="0x1103" />
       <IDSymbol name="ContextSubMenuGroup" value="0x1104" />
+      <IDSymbol name="ErrorListMenuGroup" value="0x1105" />
       <IDSymbol name="CreateRuleFromSelection" value="0x0100" />
       <IDSymbol name="CreateRule" value="0x0101" />
       <IDSymbol name="ShowSuggestions" value="0x0102" />
@@ -138,6 +165,8 @@
       <IDSymbol name="ReloadProjects" value="0x0104" />
       <IDSymbol name="AddSchemaLines" value="0x0105" />
       <IDSymbol name="ShowOutput" value="0x0106" />
+      <IDSymbol name="ShowRules" value="0x0107" />
+      <IDSymbol name="ShowRuleFromErrorList" value="0x0108" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

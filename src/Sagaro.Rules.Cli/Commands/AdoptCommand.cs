@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Sagaro.Rules.Cli.Store;
 using Sagaro.Rules.Cli.Workspace;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Rules;
@@ -52,6 +53,12 @@ internal static class AdoptCommand
         {
             env.Output.WriteLine("The repo has no repo-layer rules to adopt. Name project rules with --rule <id>.");
             return ExitCodes.Ok;
+        }
+
+        if (layer != RuleLayer.Global && !inventory.Repo!.KeyKnown)
+        {
+            env.Error.WriteLine(RepoIdentity.UnknownKeyMessage);
+            return ExitCodes.Failed;
         }
 
         string folder = store.Layout.RulesFolder(layer, inventory.Repo!.Key, null);

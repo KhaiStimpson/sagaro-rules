@@ -19,6 +19,7 @@ public sealed class PackageContentsTests(PackageFixture fixture)
             "build/Sagaro.Rules.props",
             "build/Sagaro.Rules.targets",
             "buildTransitive/Sagaro.Rules.props",
+            "buildTransitive/Sagaro.Rules.Store.targets",
             "buildTransitive/Sagaro.Rules.targets",
             "package/services/metadata/core-properties/*.psmdcp",
             "README.md",

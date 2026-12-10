@@ -11,12 +11,17 @@ import type {
   RequestMethod,
   UiToHostMessage,
 } from "../bridge/messages";
-import type { Suggestion } from "../protocol/types";
-import { PROJECTS, ROOT, RULES, SUGGESTIONS, WORKSPACE_LOADED } from "./fixtures";
+import type { ReadRuleResult, RuleSummary, Suggestion } from "../protocol/types";
+import { isProjectLayer, REPO_LAYERS, RULE_LAYERS } from "../protocol/types";
+import { PROJECTS, REPO_RULES, ROOT, RULES, SUGGESTIONS, WORKSPACE_LOADED } from "./fixtures";
 import { createRule, inferRule, previewMatches } from "./mockEngine";
 
 export type MockHostOptions = {
   initial?: Partial<InitialState>;
+  /** The server speaks v2 with the user store on (default): store layers and store rules. */
+  store?: boolean;
+  /** What `listRules` answers instead of the fixtures. */
+  rules?: RuleSummary[];
   /** Simulated round trip for every request, in ms. */
   latencyMs?: number;
   /** Per-method latency overrides. */
@@ -38,12 +43,28 @@ export type MockHost = HostTransport & {
   configure(options: Partial<MockHostOptions>): void;
 };
 
-export function defaultInitialState(): InitialState {
+export function defaultInitialState(store = true): InitialState {
   return {
     view: { view: "ruleEditor", mode: "create" },
     workspaceRoot: ROOT,
     projects: PROJECTS,
     server: { status: "ready", workspaceLoaded: WORKSPACE_LOADED },
+    capabilities: store
+      ? { storeLayers: true, layers: [...RULE_LAYERS] }
+      : { storeLayers: false, layers: [...REPO_LAYERS] },
+  };
+}
+
+/** `readRule` against the fixtures: the listed rule as a draft. */
+function readRule(rules: RuleSummary[], path: string): ReadRuleResult | undefined {
+  const rule = rules.find((r) => r.path === path);
+  if (!rule) return undefined;
+  const project = PROJECTS.find((p) => rule.projects?.length === 1 && rule.projects[0] === p.name);
+  return {
+    draft: { id: rule.id, title: rule.title, severity: rule.severity, match: "System.DateTime.Now" },
+    layer: rule.layer,
+    projectPath: isProjectLayer(rule.layer) ? (project?.path ?? null) : null,
+    errors: [],
   };
 }
 
@@ -59,10 +80,15 @@ export function createMockHost(options: MockHostOptions = {}): MockHost {
     for (const l of [...listeners]) l(message);
   };
 
+  const rules = () => opts.rules ?? (opts.store === false ? REPO_RULES : RULES);
   const answer = (request: RequestMessage): unknown => {
     switch (request.method) {
       case "getInitialState":
-        return { ...defaultInitialState(), ...opts.initial, persisted: state ?? opts.initial?.persisted };
+        return {
+          ...defaultInitialState(opts.store !== false),
+          ...opts.initial,
+          persisted: state ?? opts.initial?.persisted,
+        };
       case "previewMatches":
         return previewMatches(request.params as Parameters<typeof previewMatches>[0]);
       case "inferRule":
@@ -77,7 +103,11 @@ export function createMockHost(options: MockHostOptions = {}): MockHost {
       case "createRule":
         return createRule(request.params as Parameters<typeof createRule>[0]);
       case "listRules":
-        return { rules: RULES, errors: [] };
+        return { rules: rules(), errors: [] };
+      case "readRule": {
+        const { path } = request.params as { path: string };
+        return readRule(rules(), path) ?? null;
+      }
       case "restartServer":
         simulateLoad();
         return null;

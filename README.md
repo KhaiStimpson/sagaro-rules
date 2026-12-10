@@ -37,7 +37,7 @@ Matching follows symbols, not text: `string.`, `String.`, `System.String.`, `usi
 | **Discovery** | Rules your code already implies: a wrapper that call sites bypass (`SR9000` in the IDE), inconsistencies such as `""` vs `string.Empty`, and layer leaks. Accept one as a rule, or dismiss it to `.sagaro/dismissed.yaml`. |
 | **Before → after inference** | Paste the code before and after a change, and the rule is worked out from the difference. No LLM: the same input always gives the same rule. |
 | **IDE extensions** | VS Code and Visual Studio 2026 add a rule editor with a live "matches N places" preview, inference and a discovery panel. The analyzers, fixes and Ctrl+. *create rule* work without them. |
-| **CLI** | `sagaro-rules test` (CI), `check` (findings, or only what changed since a ref), `list`, `discover`, `fix-all`, `baseline`, `pr-scan`, `promote`, `adopt`, `export`, `config`, and `serve` for the extensions. ([cli](docs/cli.md)) |
+| **CLI** | `sagaro-rules test` (CI), `check` (findings, or only what changed since a ref), `list`, `discover`, `fix-all`, `baseline`, `pr-scan`, `promote`, `adopt`, `export`, `config`, `install-local`, and `serve` for the extensions. ([cli](docs/cli.md)) |
 | **Claude Code** | A plugin (this repo is its marketplace): the active rules at session start, a check before `gh pr create`, a prompt before a rule is silenced, an MCP server over the same engine, and skills that turn PR review comments and your corrections into rules. ([claude-code](docs/claude-code.md)) |
 | **PR bot** | A GitHub App: `/rule warn "..."` on a review comment, or a suggestion block with `/rule replace`, opens a PR that adds the rule. Fixes reviewers keep suggesting become rule PRs too. ([pr-bot](docs/pr-bot.md)) |
 

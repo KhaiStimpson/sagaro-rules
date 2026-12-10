@@ -328,7 +328,8 @@ Updated for 0.1.0. Settled earlier: the PR platform (GitHub) and the name.
 3. **Authoring UI** *(done)*: VS 2026 and VS Code extensions over a shared webview, with live preview, replacement prompt, before/after inference and the discovery panel.
 4. **Before/after inference + PR bot** *(done, not deployed)*: inference in Core; the GitHub App handles `/rule` commands, suggestion blocks and repetition mining; `sagaro-rules pr-scan` mines from the command line. The App isn't registered or hosted.
 5. **More pattern kinds** *(done)*: expression gaps (`?.`, `await`, operators, literals), statements, attributes, `require` ("must have") and `forbid` (layer rules), `match` lists.
-6. **Next** *(open)*: a feed and a publisher, the GitHub App live on one repo, dogfood on a team repo, the open Bookings findings (F3, F5, F8–F10), rule packs.
+6. **User store and Claude Code** *(done)*: the `~/.sagaro` store with explicit layers, the store-aware CLI, the MCP server, Claude Code plugin, hooks and skills, store rules in local builds (package and install-local) and in both IDEs. Four stacked PRs.
+7. **Next** *(open)*: a feed and a publisher, the GitHub App live on one repo, dogfood on a team repo, the open Bookings findings (F3, F5, F8–F10), rule packs.
 
 ## 15. What the prototype taught us (2026-12-10)
 
@@ -368,6 +369,8 @@ What the prototype had, before the MVP work; section 17 is what's built now.
 | PR bot | GitHub App: `/rule` commands, suggestion blocks, mining; replay tool; contract-tested GitHub port | [pr-bot.md](pr-bot.md) |
 | Rule docs | A generated docs page per rule, and a static docs site with the Sagaro look | [rules/](rules/README.md), [site/](site/README.md) |
 | Samples | Contoso.Orders(.Api), the Bookings dogfood app (10 team rules, 38 pinned diagnostics, CLI output), a package-only consumer | [samples/](../samples/README.md), [Bookings](../samples/Bookings/README.md), [FINDINGS](../samples/Bookings/FINDINGS.md) |
+| User rule store | `~/.sagaro`: global, user repo and user project layers under the repo's, keyed by the origin URL; settings with per-repo overrides; `check`, `list`, `promote`, `adopt`, `export`, `config`, `install-local`; the package and install-local add store rules to local builds; serve protocol v2 | [store.md](store.md), [cli.md](cli.md) |
+| Claude Code | A plugin (this repo is its marketplace) bundling the CLI: `sagaro-rules mcp`, hooks (session rules, pre-PR check, silencing guard, post-edit check), `/sagaro-from-reviews` and `/sagaro-rule` | [claude-code.md](claude-code.md) |
 | Brand | Product icon (set square on heather), Marketplace copy | [icon](../assets/icon/README.md), [`extensions/marketplace/`](../extensions/marketplace) |
 
 What's left is in section 13 and milestone 6.

@@ -109,7 +109,7 @@ public static class RuleLoader
             Rule.KeyLocation location = rule.LocationOf("id");
             errors.Add(new RuleLoadError(rule.Path,
                 $"{rule.Id} is a store rule with an id from the repo range. Store rules use {RuleIds.StorePoolFirstId}-{RuleIds.PoolLastId} so they never collide with the repo's own rules; "
-                + $"{NextFree(usedIds, store: true)} is free.",
+                + "give it an unused id from that range (sagaro-rules list shows the ids in use).",
                 location.Span, location.LineSpan, isWarning: true));
         }
 

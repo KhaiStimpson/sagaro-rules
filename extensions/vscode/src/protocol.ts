@@ -1,10 +1,11 @@
 /*
- * Protocol v1 types (docs/protocol.md), shared with the webview (extensions/webview/src/protocol
- * and bridge) so the host and the UI can't drift apart. Types only, except the two constants.
+ * Protocol v2 types (docs/protocol.md), shared with the webview (extensions/webview/src/protocol
+ * and bridge) so the host and the UI can't drift apart. Types, plus a few constants and pure helpers.
  * Methods beyond the spike's original list (generalizeSelection, listProjects, readRule) are
  * called only when `initialize` lists them in `capabilities.methods`; the host falls back otherwise.
  */
 export type {
+  HostCapabilities,
   HostToUiMessage,
   InitialState,
   ProjectInfo,
@@ -36,6 +37,12 @@ export type {
   RuleDraft,
   RuleLayer,
   RuleSummary,
+  StoreInfo,
   WorkspaceLoadedParams,
 } from "../../webview/src/protocol/types";
-export { PROTOCOL_VERSION } from "../../webview/src/protocol/types";
+export {
+  isProjectLayer,
+  isStoreLayer,
+  layersFromInitialize,
+  PROTOCOL_VERSION,
+} from "../../webview/src/protocol/types";

@@ -122,6 +122,12 @@ internal static class ConfigCommand
         }
 
         RepoIdentity? repo = forRepo ? RepoIdentity.Resolve(env.CurrentDirectory) : null;
+        if (repo is { KeyKnown: false })
+        {
+            env.Error.WriteLine(RepoIdentity.UnknownKeyMessage);
+            return ExitCodes.Failed;
+        }
+
         string file = repo is null ? store.Layout.ConfigFile : store.Layout.RepoConfigFile(repo.Key);
         string? existing = UserStore.ReadOrNull(file);
         (StoreSettings? changed, string? error) = StoreSettings.Parse(existing).With(key, value);

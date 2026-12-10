@@ -23,6 +23,8 @@ internal static class SagaroCommands
         Add(commands, PackageIds.CreateRuleFromSelection, package, CreateRuleFromSelectionAsync);
         Add(commands, PackageIds.CreateRule, package, p => p.ShowViewAsync(Views.CreateRule()));
         Add(commands, PackageIds.ShowSuggestions, package, p => p.ShowViewAsync(Views.Discovery()));
+        Add(commands, PackageIds.ShowRules, package, p => p.ShowViewAsync(Views.Rules()));
+        AddShowRuleFromErrorList(commands, package);
         Add(commands, PackageIds.RestartServer, package, p => p.Server.RestartAsync());
         Add(commands, PackageIds.ReloadProjects, package, ReloadProjectsAsync);
         Add(commands, PackageIds.AddSchemaLines, package, AddSchemaLinesAsync);
@@ -34,6 +36,31 @@ internal static class SagaroCommands
         OleMenuCommand command = new(
             (_, _) => package.JoinableTaskFactory.RunAsync(() => run(package)).Task.FileAndForget($"SagaroRules/Command{id:X}"),
             new CommandID(PackageGuids.CommandSet, id));
+        commands.AddCommand(command);
+    }
+
+    /// <summary>
+    /// Error List > right-click > Show Sagaro Rule: the Rules view, focused on the rule the selected diagnostic came from
+    /// (its layer, file and whether a repo rule shadows it). Visible only when the selection is a Sagaro rule's diagnostic.
+    /// </summary>
+    private static void AddShowRuleFromErrorList(OleMenuCommandService commands, SagaroRulesPackage package)
+    {
+        OleMenuCommand command = new(
+            (_, _) =>
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                string? id = VsErrorList.SelectedRuleId(package);
+                package.JoinableTaskFactory.RunAsync(() => package.ShowViewAsync(Views.Rules(id))).Task.FileAndForget("SagaroRules/ShowRuleFromErrorList");
+            },
+            new CommandID(PackageGuids.CommandSet, PackageIds.ShowRuleFromErrorList));
+        command.BeforeQueryStatus += (sender, _) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (sender is OleMenuCommand menu)
+            {
+                menu.Visible = menu.Enabled = VsErrorList.SelectedRuleId(package) is not null;
+            }
+        };
         commands.AddCommand(command);
     }
 

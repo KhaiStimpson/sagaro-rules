@@ -28,6 +28,9 @@ The analyzers, fixes and the Ctrl+. *create rule* action live in the `Sagaro.Rul
 - **Rule editor with a live preview.** Type a pattern and see "Matches 312 places in 48 files" before you save, with every match one click away. Or paste a *before* and *after* example and let it work out the rule. ![The rule editor: a live preview of every match with its rewrite, and the rule inferred from a before/after example](https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/docs/screenshots/vscode-rule-editor-live-preview.png)
 - **Rules you didn't know you had.** Discovery spots wrappers your code bypasses (`IsBlank()` exists, but five call sites still call `string.IsNullOrWhiteSpace`) and offers the rule. Dismissed suggestions stay dismissed. ![The discovery panel with a suggestion and its evidence](https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/docs/screenshots/vscode-discovery-panel.png)
 - **New rules run straight away.** VS Code doesn't notice a new rule file until the project reloads, so after a rule is created (here or with Ctrl+.) the extension reloads the projects it applies to. If the rule still isn't showing after about ten seconds, it offers to restart the C# language server. ![Created SR0002; reloading 5 projects so the new rule runs](https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/docs/screenshots/vscode-rule-created-reload.png)
+- **Your own rules, outside the repo.** With the user store (`~/.sagaro`), the rule editor's *Applies to* also offers *This repo*, *This project* and *Global* (your store: only you see them, CI never does) next to the committed *Repo* and *Project*. A server that only speaks protocol 1 gets repo and project as before.
+- **Every rule in one list.** *Sagaro Rules: Show Rules* lists each rule with its severity, its layer, whether it runs (or which repo rule shadows it), its projects, and a link to its file, store files included. It refreshes when a rule changes.
+- **Where a squiggle's rule lives.** Hover a Sagaro diagnostic (SR0001–SR4999): the hover names the rule's layer, links its file and says if a repo rule shadows it, with *Show in the Rules view*.
 - **Autocomplete in rule files.** With Red Hat's YAML extension installed, `.sagaro/rules/*.yaml` files get completion and checks from the rule schema. Each rule file also gets *Edit in rule editor* and *Preview matches* links at the top. ![Completion in a rule file from the rule schema](https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/docs/screenshots/vscode-yaml-schema-completion.png)
 
 ## Commands
@@ -39,6 +42,7 @@ The analyzers, fixes and the Ctrl+. *create rule* action live in the `Sagaro.Rul
 | **Sagaro Rules: Edit Rule** | Opens the current rule file in the editor, or asks which rule. |
 | **Sagaro Rules: Preview Matches** | Lists every place a rule file matches. |
 | **Sagaro Rules: Show Suggestions** | The discovery panel. |
+| **Sagaro Rules: Show Rules** | Every rule with its layer (repo, project, or your store) and whether it runs. |
 | **Sagaro Rules: Reload Projects** | Makes the C# extension reload every project (touches the `.csproj` files, content unchanged). |
 | **Sagaro Rules: Restart Server** | Restarts the Sagaro Rules server. |
 

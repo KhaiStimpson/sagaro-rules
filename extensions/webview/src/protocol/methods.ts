@@ -1,5 +1,5 @@
 /*
- * Method and notification tables for protocol v1 (see types.ts for the DTOs). Mirrors the
+ * Method and notification tables for protocol v2 (see types.ts for the DTOs). Mirrors the
  * server's `[JsonRpcMethod]` names in `src/Sagaro.Rules.Cli/Serve/Protocol`.
  */
 import type {

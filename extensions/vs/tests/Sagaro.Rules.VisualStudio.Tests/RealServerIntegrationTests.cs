@@ -1,4 +1,5 @@
 using Newtonsoft.Json.Linq;
+using Sagaro.Rules.VisualStudio.Host.Bridge;
 using Sagaro.Rules.VisualStudio.Host.Server;
 using Sagaro.Rules.VisualStudio.Tests.Infrastructure;
 
@@ -39,7 +40,8 @@ public sealed class RealServerIntegrationTests
             await session.StartAsync(project, cts.Token);
 
             session.ServerInfo.ShouldNotBeNull(string.Join("\n", listener.Log));
-            session.ServerInfo.ProtocolVersion.ShouldBe(1);
+            session.ServerInfo.ProtocolVersion.ShouldBe(2);
+            HostCapabilities.LayersOf(session.ServerInfo).ShouldContain("repo");
             session.Supports("previewMatches").ShouldBeTrue();
             session.Supports("listRules").ShouldBeTrue();
 

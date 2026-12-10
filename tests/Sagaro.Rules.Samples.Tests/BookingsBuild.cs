@@ -83,6 +83,9 @@ public sealed class BookingsBuild
         }
 
         startInfo.Environment["DOTNET_NOLOGO"] = "1";
+
+        // The pinned diagnostics are the repo's rules only: never the developer's own user store (~/.sagaro).
+        startInfo.Environment["SAGARO_NO_STORE"] = "1";
         startInfo.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
 
         StringBuilder output = new();

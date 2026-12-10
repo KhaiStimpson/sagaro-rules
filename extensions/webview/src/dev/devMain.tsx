@@ -1,7 +1,9 @@
 /*
  * Entry for dev/index.html: the real UI against the mock host, configured from the query string.
  *
- *   ?view=create|edit|discovery   which view the host asks for (default create)
+ *   ?view=create|edit|discovery|rules  which view the host asks for (default create)
+ *   &focus=SR4003                 the rule the rules view highlights
+ *   &store=off                    a v1 server (or the store off): repo and project layers only
  *   &theme=dark|light             Gauge theme (default dark)
  *   &server=ready|partial|loading|starting|failed
  *   &latency=150                  simulated round trip in ms
@@ -24,6 +26,10 @@ function view(): ViewState {
   switch (query.get("view")) {
     case "discovery":
       return { view: "discovery" };
+    case "rules": {
+      const focus = query.get("focus");
+      return focus ? { view: "rules", focus } : { view: "rules" };
+    }
     case "edit":
       return {
         view: "ruleEditor",
@@ -86,8 +92,10 @@ const initial: Partial<InitialState> = {
   projects: PROJECTS,
   workspaceRoot: ROOT,
 };
+const store = query.get("store") !== "off";
 const host = createMockHost({
   initial,
+  store,
   latencyMs: Number(query.get("latency") ?? 150),
   latency,
   fail,

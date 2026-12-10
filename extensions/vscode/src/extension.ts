@@ -1,5 +1,6 @@
 import type * as vscode from "vscode";
 import { SagaroController } from "./controller";
+import type { HostCapabilities } from "./protocol";
 
 let controller: SagaroController | undefined;
 
@@ -11,6 +12,8 @@ export type SagaroRulesApi = {
   /** The same request sent through the webview bridge, with the host's side effects (e.g. reloading projects after createRule). */
   bridgeRequest(method: string, params: unknown): Promise<unknown>;
   status(): string;
+  /** The layers the running server offers (undefined until it has initialized). */
+  capabilities(): HostCapabilities | undefined;
 };
 
 export function activate(context: vscode.ExtensionContext): SagaroRulesApi {
@@ -22,6 +25,7 @@ export function activate(context: vscode.ExtensionContext): SagaroRulesApi {
     request: (method, params) => created.manager.request(method, params),
     bridgeRequest: (method, params) => created.bridgeRequest(method, params),
     status: () => created.manager.snapshot().status,
+    capabilities: () => created.manager.hostCapabilities(),
   };
 }
 

@@ -63,7 +63,7 @@ $expected = @(
   '[Content_Types].xml', '_rels/.rels', 'Sagaro.Rules.nuspec', 'README.md',
   'analyzers/dotnet/cs/Sagaro.Rules.Core.dll', 'analyzers/dotnet/cs/Sagaro.Rules.Engine.dll',
   'build/Sagaro.Rules.props', 'build/Sagaro.Rules.targets',
-  'buildTransitive/Sagaro.Rules.props', 'buildTransitive/Sagaro.Rules.targets',
+  'buildTransitive/Sagaro.Rules.props', 'buildTransitive/Sagaro.Rules.Store.targets', 'buildTransitive/Sagaro.Rules.targets',
   'package/services/metadata/core-properties/*.psmdcp'
 )
 if (Test-Path (Join-Path $root 'assets/icon/sagaro-rules-128.png')) { $expected += 'icon.png' }

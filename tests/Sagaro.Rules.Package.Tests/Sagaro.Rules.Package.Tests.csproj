@@ -7,4 +7,9 @@
     How to skip or run only these: docs/packaging.md.
   -->
 
+  <!-- install-local tests run the built CLI (its msbuild/ folder holds the analyzer and the ImportBefore wiring). -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Sagaro.Rules.Cli\Sagaro.Rules.Cli.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
 </Project>

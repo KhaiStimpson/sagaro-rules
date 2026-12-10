@@ -39,6 +39,12 @@ internal sealed class ServerHost : IServerSessionListener, IDisposable
     /// <summary>The snapshot changed; <c>processLevel</c> means the webview should get <c>host/serverStatus</c>.</summary>
     public event EventHandler<SnapshotChangedEventArgs>? SnapshotChanged;
 
+    /// <summary>A (re)started server answered <c>initialize</c>; the args carry its layers (<c>host/capabilities</c>).</summary>
+    public event EventHandler<ServerNotificationEventArgs>? Initialized;
+
+    /// <summary>The layers the running server offers, for <c>InitialState.capabilities</c>; null until it has initialized.</summary>
+    public JObject? Capabilities => HostCapabilities.ToJson(_session.ServerInfo);
+
     public ServerSession Session => _session;
 
     public ProjectTouchBatcher Touch { get; }
@@ -167,6 +173,9 @@ internal sealed class ServerHost : IServerSessionListener, IDisposable
 
         return null;
     }
+
+    void IServerSessionListener.OnInitialized(InitializeResult result) =>
+        Initialized?.Invoke(this, new ServerNotificationEventArgs(ProtocolNames.HostCapabilities, HostCapabilities.ToJson(result)));
 
     void IServerSessionListener.OnLog(string line) => _log.WriteLine(line);
 

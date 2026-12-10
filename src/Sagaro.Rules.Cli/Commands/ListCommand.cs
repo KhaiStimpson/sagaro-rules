@@ -65,6 +65,11 @@ internal static class ListCommand
             env.Error.WriteLine($"{(error.IsWarning ? "Warning" : "Error")}: {inventory.DisplayPath(error.Path)}({error.Line}): {error.Message}");
         }
 
+        if (env.Store is { } store && InstallLocalCommand.StaleWarning(store) is { } stale)
+        {
+            env.Error.WriteLine("Warning: " + stale);
+        }
+
         return ExitCodes.Ok;
     }
 

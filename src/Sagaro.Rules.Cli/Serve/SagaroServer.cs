@@ -53,6 +53,7 @@ internal sealed class SagaroServer : IDisposable
     private IReadOnlyList<Suggestion> _lastSuggestions = [];
     private InitializeParams? _initialize;
     private ServeFileWatcher? _watcher;
+    private ServeFileWatcher? _storeWatcher;
     private int _reloading;
 
     private readonly UserStore? _store;
@@ -114,6 +115,7 @@ internal sealed class SagaroServer : IDisposable
     {
         _lifetime.Cancel();
         _watcher?.Dispose();
+        _storeWatcher?.Dispose();
         _rpc?.Dispose();
         _host.Dispose();
         _lifetime.Dispose();
@@ -542,6 +544,15 @@ internal sealed class SagaroServer : IDisposable
         return new ValidateRuleResult { Valid = draft.Errors.Count == 0, Errors = [.. draft.Errors], Warnings = [.. draft.Warnings], Content = draft.File.Text };
     }
 
+    /// <summary>A rule, baseline, dismissal or settings file in the store, or a new folder there (not its msbuild/ folder).</summary>
+    internal static bool IsStoreRuleFile(string path)
+    {
+        string p = path.Replace('\\', '/');
+        // A new folder counts too: on Linux a file written into a just-created folder can arrive before the folder is watched.
+        return !p.Contains("/msbuild/", StringComparison.OrdinalIgnoreCase)
+            && (RuleLoader.IsYaml(p) || p.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Directory.Exists(path));
+    }
+
     /// <summary>True when the user store is on and the client speaks protocol 2 (a v1 client never sees store layers).</summary>
     private bool SeesStore => _store is not null && (_initialize?.ProtocolVersion ?? 0) >= 2;
 
@@ -660,6 +671,16 @@ internal sealed class SagaroServer : IDisposable
         if (parameters.WatchFiles)
         {
             _watcher = new ServeFileWatcher(workspace.Root, OnFilesChanged, () => _ = ReloadAsync("refresh"));
+        }
+
+        // Store files live outside the workspace, so no client forwards their changes: the server watches the store itself.
+        if (SeesStore && _store is { } userStore && Directory.Exists(userStore.Home))
+        {
+            _storeWatcher = new ServeFileWatcher(
+                userStore.Home,
+                changes => Notify("sagaro/rulesChanged", new RulesChangedParams { Paths = [.. changes.Select(c => c.Path)] }),
+                () => { },
+                IsStoreRuleFile);
         }
 
         if (parameters.WarmUp != false)

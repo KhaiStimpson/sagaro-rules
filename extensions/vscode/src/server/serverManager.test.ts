@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { FakeServer } from "../test/fakeServer";
+import { FakeServer, INITIALIZE_RESULT } from "../test/fakeServer";
 import type { ServerManagerOptions, StatusEvent } from "./serverManager";
 import { ServerManager } from "./serverManager";
 
@@ -25,17 +25,53 @@ function setup(overrides: Partial<ServerManagerOptions> = {}) {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("ServerManager", () => {
-  it("launches, initializes with the protocol v1 params and reports loading", async () => {
+  it("launches, initializes with the protocol v2 params and reports loading", async () => {
     const { manager, servers, events } = setup();
     expect(await manager.start()).toBe(true);
     expect(servers[0]?.requests[0]).toEqual({
       method: "initialize",
-      params: { workspace: "C:\\repo\\App.sln", clientName: "vscode", protocolVersion: 1, watchFiles: false },
+      params: { workspace: "C:\\repo\\App.sln", clientName: "vscode", protocolVersion: 2, watchFiles: false },
     });
     expect(events.map((e) => e.snapshot.status)).toEqual(["starting", "loading"]);
     expect(events[0]?.processLevel).toBe(true);
     expect(manager.supports("generalizeSelection")).toBe(true);
     expect(manager.supports("listProjects")).toBe(false);
+  });
+
+  it("offers the store layers a v2 server lists", async () => {
+    const { manager, log } = setup({
+      launch: async () => {
+        const server = new FakeServer();
+        server.responders.set("initialize", () => ({
+          ...INITIALIZE_RESULT,
+          protocolVersion: 2,
+          capabilities: {
+            methods: ["listRules"],
+            storeLayers: true,
+            layers: ["global", "userRepo", "userProject", "repo", "project"],
+          },
+        }));
+        return server;
+      },
+    });
+    expect(manager.hostCapabilities()).toBeUndefined();
+    await manager.start();
+    expect(manager.hostCapabilities()).toEqual({
+      storeLayers: true,
+      layers: ["global", "userRepo", "userProject", "repo", "project"],
+    });
+    expect(log.mock.calls.flat().join("\n")).not.toContain("no user store");
+  });
+
+  it("falls back to repo and project when the server answers protocol 1", async () => {
+    const { manager, log } = setup();
+    await manager.start();
+    expect(manager.hostCapabilities()).toEqual({ storeLayers: false, layers: ["repo", "project"] });
+    expect(log).toHaveBeenCalledWith(
+      "The server speaks protocol 1, so rules go in the repo or a project only (no user store).",
+    );
+    await manager.stop();
+    expect(manager.hostCapabilities()).toBeUndefined();
   });
 
   it("starts once when asked twice at the same time", async () => {
