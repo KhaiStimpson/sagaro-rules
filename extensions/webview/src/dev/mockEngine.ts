@@ -151,7 +151,14 @@ export function inferRule({ before, after }: InferRuleParams): InferRuleResult {
     before: beforeSpans,
     after: spans(a, shared),
   };
-  const draft: RuleDraft = { match: b.split(shared).join(typed), replace: a.split(shared).join(ph) };
+  const match = b.split(shared).join(typed);
+  const replace = a.split(shared).join(ph);
+  const draft: RuleDraft = {
+    title: `Use ${replace} instead of ${b.split(shared).join(ph)}`,
+    message: `Use ${replace} instead of ${b.split(shared).join(ph)}`,
+    match,
+    replace,
+  };
   const ambiguities =
     beforeSpans.length > 1
       ? [

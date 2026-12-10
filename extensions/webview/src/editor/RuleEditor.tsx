@@ -88,6 +88,24 @@ const SERVER_FIELDS: readonly (keyof RuleForm & keyof RuleDraft)[] = [
   "helpUrl",
 ];
 
+/** Which of the generated text fields the user has typed in. */
+type EditedText = { title: boolean; message: boolean };
+
+/** After a webview reload, a saved field that differs from the view's draft was typed by the user. */
+function editedText(savedForm: RuleForm | undefined, draft: RuleDraft | undefined): EditedText {
+  if (!savedForm) return { title: false, message: false };
+  return {
+    title: savedForm.title !== (draft?.title ?? ""),
+    message: savedForm.message !== (draft?.message ?? ""),
+  };
+}
+
+/** The user's own text wins; generated (or empty) text gives way to the inferred draft's. */
+function inferredText(current: string, edited: boolean, inferred: string | undefined): string {
+  if (edited && current.trim()) return current;
+  return inferred ?? current;
+}
+
 /** Create or edit a rule, with a live preview under the pattern and inference from an example. */
 export function RuleEditor({ view, savedForm, onFormChange, onBack }: RuleEditorProps) {
   const { client, projects, workspaceRoot } = useHost();
@@ -105,6 +123,8 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack }: RuleEditor
         view.projectPath ?? (view.layer === "project" ? (projects[0]?.path ?? null) : null),
       ),
   );
+  // Title and message the user typed themselves survive "Use this rule"; generated ones are replaced.
+  const [edited, setEdited] = useState<EditedText>(() => editedText(savedForm, view.draft));
   const [problems, setProblems] = useState<Problems>({});
   const [save, setSave] = useState<SaveState>({ status: "editing" });
   const formRef = useRef<HTMLFormElement>(null);
@@ -121,8 +141,10 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack }: RuleEditor
       if (save.status === "saved" || save.status === "failed") setSave({ status: "editing" });
     };
   const onText =
-    (key: keyof RuleForm) => (e: JSX.TargetedEvent<HTMLInputElement | HTMLTextAreaElement, Event>) =>
+    (key: keyof RuleForm) => (e: JSX.TargetedEvent<HTMLInputElement | HTMLTextAreaElement, Event>) => {
+      if ((key === "title" || key === "message") && !edited[key]) setEdited((d) => ({ ...d, [key]: true }));
       set(key)(e.currentTarget.value);
+    };
 
   const useInferred = (draft: RuleDraft) => {
     setForm((f) => ({
@@ -130,8 +152,8 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack }: RuleEditor
       match: draft.match ?? f.match,
       replace: draft.replace ?? "",
       usings: draft.usings?.length ? draft.usings.join("\n") : f.usings,
-      title: f.title || (draft.title ?? ""),
-      message: f.message || (draft.message ?? ""),
+      title: inferredText(f.title, edited.title, draft.title),
+      message: inferredText(f.message, edited.message, draft.message),
     }));
     setProblems((p) => ({ ...p, match: undefined }));
   };

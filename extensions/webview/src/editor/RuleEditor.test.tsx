@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuleEditorView } from "../bridge/messages";
 import { advance, axeViolations, renderWithHost, setTheme, THEMES } from "../test/harness";
 import { RuleEditor } from "./RuleEditor";
+import { formFromDraft } from "./ruleForm";
 
 const CREATE: RuleEditorView = { view: "ruleEditor", mode: "create" };
 
@@ -155,6 +156,62 @@ describe("RuleEditor inference", () => {
     type("Before", "string.IsNullOrEmpty(customer.Name)");
     await advance(300);
     expect(host.requests("inferRule").at(-1)?.params).not.toHaveProperty("context");
+  });
+
+  const BAN_RULE: RuleEditorView = {
+    ...CREATE,
+    draft: {
+      title: "Don't use string.IsNullOrWhiteSpace(...)",
+      message: "string.IsNullOrWhiteSpace(...) is not allowed here",
+      match: "string.IsNullOrWhiteSpace($value:string$)",
+    },
+  };
+
+  async function useInferredRule() {
+    type("Before", "string.IsNullOrWhiteSpace(customer.Name)");
+    type("After", "customer.Name.IsBlank()");
+    await advance(300);
+    fireEvent.click(screen.getByRole("button", { name: "Use this rule" }));
+  }
+
+  it("replaces the generated title and message with the inferred ones", async () => {
+    renderWithHost(<RuleEditor view={BAN_RULE} />);
+    await useInferredRule();
+    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe(
+      "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace($value$)",
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("Message").value).toBe(
+      "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace($value$)",
+    );
+  });
+
+  it("keeps a title and message the user typed when using the inferred rule", async () => {
+    renderWithHost(<RuleEditor view={BAN_RULE} />);
+    type("Title", "Prefer IsBlank");
+    type("Message", "Call IsBlank() on $value$");
+    await useInferredRule();
+    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Prefer IsBlank");
+    expect(screen.getByLabelText<HTMLInputElement>("Message").value).toBe("Call IsBlank() on $value$");
+  });
+
+  it("keeps only the field the user typed in", async () => {
+    renderWithHost(<RuleEditor view={BAN_RULE} />);
+    type("Title", "Prefer IsBlank");
+    await useInferredRule();
+    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Prefer IsBlank");
+    expect(screen.getByLabelText<HTMLInputElement>("Message").value).toBe(
+      "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace($value$)",
+    );
+  });
+
+  it("treats a restored title that differs from the draft as the user's own", async () => {
+    const savedForm = { ...formFromDraft(BAN_RULE.draft), title: "Prefer IsBlank" };
+    renderWithHost(<RuleEditor view={BAN_RULE} savedForm={savedForm} />);
+    await useInferredRule();
+    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Prefer IsBlank");
+    expect(screen.getByLabelText<HTMLInputElement>("Message").value).toBe(
+      "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace($value$)",
+    );
   });
 
   it("offers ambiguities as choices and uses the chosen one", async () => {
