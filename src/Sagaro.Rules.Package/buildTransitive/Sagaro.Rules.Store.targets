@@ -1,0 +1,103 @@
+<Project>
+  <!--
+    Sagaro.Rules: the user rule store (~/.sagaro, docs/store.md) in local builds. Imported by Sagaro.Rules.targets (the
+    package) and by sagaro-rules install-local's ImportBefore props (repos without the package), never twice.
+
+      ~/.sagaro/global/rules/**                         global layer        (scope base: the repo root)
+      ~/.sagaro/repos/<key>/rules/**                    user repo layer     (scope base: the repo root)
+      ~/.sagaro/repos/<key>/projects/<folder>/rules/**  user project layer  (scope base: the project folder)
+      ~/.sagaro/repos/<key>/baseline/*.json             store baselines (merged with the repo's)
+      ~/.sagaro/repos/<key>/dismissed.yaml              store dismissals
+
+    Each file gets SagaroKind, SagaroLayer and SagaroBaseDirectory metadata (read by the analyzer through
+    CompilerVisibleItemMetadata). The repo key comes from ~/.sagaro/msbuild/links/<repo root as a file name>.props,
+    which sagaro-rules writes for each clone that has store entries: MSBuild can't run git.
+
+    Cost at evaluation: one unrolled walk to the folder holding .git (at most 16 Exists checks) and one Exists for the
+    link. Off: SagaroRulesUseStore=false, or the SAGARO_NO_STORE environment variable. CI has no store, so nothing.
+  -->
+  <PropertyGroup>
+    <_SagaroStoreTargetsImported>true</_SagaroStoreTargetsImported>
+    <_SagaroStoreOff Condition="'$(SagaroRulesUseStore)' == 'false' or '$(SAGARO_NO_STORE)' == '1' or '$(SAGARO_NO_STORE)' == 'true'">true</_SagaroStoreOff>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_SagaroStoreOff)' != 'true'">
+    <SagaroStoreHome Condition="'$(SagaroStoreHome)' == '' and '$(SAGARO_HOME)' != ''">$(SAGARO_HOME)</SagaroStoreHome>
+    <SagaroStoreHome Condition="'$(SagaroStoreHome)' == '' and '$(USERPROFILE)' != ''">$(USERPROFILE)/.sagaro</SagaroStoreHome>
+    <SagaroStoreHome Condition="'$(SagaroStoreHome)' == '' and '$(HOME)' != ''">$(HOME)/.sagaro</SagaroStoreHome>
+    <_SagaroStoreOn Condition="'$(SagaroStoreHome)' != '' and Exists('$(SagaroStoreHome)')">true</_SagaroStoreOn>
+  </PropertyGroup>
+
+  <!-- The repo root for the store: the nearest folder holding .git (a folder, or a file in a worktree). -->
+  <PropertyGroup Condition="'$(_SagaroStoreOn)' == 'true' and '$(SagaroStoreRepoRoot)' == ''">
+    <_SagaroGitProbe>$(MSBuildProjectDirectory)</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+    <SagaroStoreRepoRoot Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != '' and Exists('$(_SagaroGitProbe)/.git')">$(_SagaroGitProbe)</SagaroStoreRepoRoot>
+    <_SagaroGitProbe Condition="'$(SagaroStoreRepoRoot)' == '' and '$(_SagaroGitProbe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroGitProbe)'))</_SagaroGitProbe>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_SagaroStoreOn)' == 'true' and '$(SagaroStoreRepoRoot)' != ''">
+    <SagaroStoreRepoRoot>$([System.IO.Path]::GetFullPath('$(SagaroStoreRepoRoot)').TrimEnd('\').TrimEnd('/'))</SagaroStoreRepoRoot>
+    <_SagaroStoreLink>$(SagaroStoreHome)/msbuild/links/$(SagaroStoreRepoRoot.Replace(':', '').Replace('\', '-').Replace('/', '-')).props</_SagaroStoreLink>
+  </PropertyGroup>
+
+  <!-- Sets SagaroStoreRepoKey for a clone the store has entries for. -->
+  <Import Project="$(_SagaroStoreLink)" Condition="'$(_SagaroStoreLink)' != '' and Exists('$(_SagaroStoreLink)')" />
+
+  <PropertyGroup Condition="'$(_SagaroStoreOn)' == 'true' and '$(SagaroStoreRepoKey)' != ''">
+    <_SagaroStoreRepoDir>$(SagaroStoreHome)/repos/$(SagaroStoreRepoKey)/</_SagaroStoreRepoDir>
+    <_SagaroStoreProjectFolder>$([MSBuild]::MakeRelative('$(SagaroStoreRepoRoot)/', '$(MSBuildProjectDirectory)/').Replace('\', '/').TrimEnd('/'))</_SagaroStoreProjectFolder>
+    <_SagaroStoreProjectFolder Condition="'$(_SagaroStoreProjectFolder)' == '' or '$(_SagaroStoreProjectFolder)' == '.'">.root</_SagaroStoreProjectFolder>
+  </PropertyGroup>
+
+  <!--
+    Items are evaluated after every property, so these conditions see the project's own settings. Global rules apply in
+    a repo with the package, or one install-local acts in; never in an unrelated repo on this machine.
+  -->
+  <ItemGroup Condition="'$(_SagaroStoreOn)' == 'true' and '$(SagaroRulesUseStore)' != 'false' and '$(SagaroStoreRepoRoot)' != '' and ('$(SagaroRulesPackageImported)' == 'true' or '$(_SagaroLocalActive)' == 'true')">
+    <AdditionalFiles Include="$(SagaroStoreHome)/global/rules/**/*.yaml;$(SagaroStoreHome)/global/rules/**/*.yml"
+                     SagaroKind="rule" SagaroLayer="global" SagaroBaseDirectory="$(SagaroStoreRepoRoot)" SagaroStoreRule="true" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(_SagaroStoreRepoDir)' != '' and '$(SagaroRulesUseStore)' != 'false' and ('$(SagaroRulesPackageImported)' == 'true' or '$(_SagaroLocalActive)' == 'true')">
+    <AdditionalFiles Include="$(_SagaroStoreRepoDir)rules/**/*.yaml;$(_SagaroStoreRepoDir)rules/**/*.yml"
+                     SagaroKind="rule" SagaroLayer="userRepo" SagaroBaseDirectory="$(SagaroStoreRepoRoot)" SagaroStoreRule="true" />
+    <AdditionalFiles Include="$(_SagaroStoreRepoDir)projects/$(_SagaroStoreProjectFolder)/rules/**/*.yaml;$(_SagaroStoreRepoDir)projects/$(_SagaroStoreProjectFolder)/rules/**/*.yml"
+                     SagaroKind="rule" SagaroLayer="userProject" SagaroBaseDirectory="$(MSBuildProjectDirectory)" SagaroStoreRule="true" />
+    <AdditionalFiles Include="$(_SagaroStoreRepoDir)baseline/*.json"
+                     SagaroKind="baseline" SagaroBaseDirectory="$(SagaroStoreRepoRoot)" SagaroStoreRule="true" />
+    <!-- Not a wildcard, so only when it exists (a missing AdditionalFiles item is a compiler error). -->
+    <AdditionalFiles Include="$([System.IO.Path]::GetFullPath('$(_SagaroStoreRepoDir)dismissed.yaml'))"
+                     SagaroKind="dismissed" SagaroBaseDirectory="$(SagaroStoreRepoRoot)" SagaroStoreRule="true"
+                     Condition="Exists('$(_SagaroStoreRepoDir)dismissed.yaml')" />
+  </ItemGroup>
+</Project>

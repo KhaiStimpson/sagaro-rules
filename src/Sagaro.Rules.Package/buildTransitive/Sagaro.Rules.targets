@@ -76,8 +76,12 @@
 
   <ItemGroup Condition="'$(SagaroRulesAutoInclude)' != 'false'">
     <AdditionalFiles Include="$(_SagaroProjectDir).sagaro/rules/**/*.yaml;$(_SagaroProjectDir).sagaro/rules/**/*.yml"
+                     SagaroKind="rule" SagaroLayer="project"
                      Condition="'$(_SagaroProjectDir)' != '$(_SagaroRootDir)'" />
-    <AdditionalFiles Include="$(_SagaroRootDir).sagaro/rules/**/*.yaml;$(_SagaroRootDir).sagaro/rules/**/*.yml;$(_SagaroRootDir).sagaro/baseline/*.json"
+    <AdditionalFiles Include="$(_SagaroRootDir).sagaro/rules/**/*.yaml;$(_SagaroRootDir).sagaro/rules/**/*.yml"
+                     SagaroKind="rule" SagaroLayer="repo"
+                     Condition="'$(_SagaroRootDir)' != ''" />
+    <AdditionalFiles Include="$(_SagaroRootDir).sagaro/baseline/*.json"
                      Condition="'$(_SagaroRootDir)' != ''" />
     <!-- Not a wildcard, so only when it exists (a missing AdditionalFiles item is a compiler error). -->
     <AdditionalFiles Include="$([System.IO.Path]::GetFullPath('$(_SagaroRootDir).sagaro/dismissed.yaml'))"
@@ -86,4 +90,7 @@
     <!-- Shown once, as AdditionalFiles, not again as None. -->
     <None Remove="$(_SagaroProjectDir).sagaro/**;.sagaro/**" />
   </ItemGroup>
+
+  <!-- The user rule store in local builds (docs/store.md); install-local may have imported it already. -->
+  <Import Project="$(MSBuildThisFileDirectory)Sagaro.Rules.Store.targets" Condition="'$(_SagaroStoreTargetsImported)' != 'true'" />
 </Project>

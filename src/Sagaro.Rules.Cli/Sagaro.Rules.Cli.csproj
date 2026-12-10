@@ -36,6 +36,23 @@
     <ProjectReference Include="..\Sagaro.Rules.Core\Sagaro.Rules.Core.csproj" />
   </ItemGroup>
 
+  <!--
+    install-local's files (msbuild/ in the output and the publish): the analyzer (Engine + Core, built for Roslyn 4.8;
+    never loaded by the CLI itself), the package's buildTransitive wiring, and the ImportBefore entry point.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Sagaro.Rules.Engine\Sagaro.Rules.Engine.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="LocalBuild\Sagaro.Rules.Local.props" Link="msbuild\Sagaro.Rules.Local.props" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\Sagaro.Rules.Package\buildTransitive\Sagaro.Rules.props" Link="msbuild\Sagaro.Rules.props" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\Sagaro.Rules.Package\buildTransitive\Sagaro.Rules.targets" Link="msbuild\Sagaro.Rules.targets" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\Sagaro.Rules.Package\buildTransitive\Sagaro.Rules.Store.targets" Link="msbuild\Sagaro.Rules.Store.targets" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\Sagaro.Rules.Engine\bin\$(Configuration)\netstandard2.0\Sagaro.Rules.Engine.dll" Link="msbuild\analyzers\Sagaro.Rules.Engine.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="..\Sagaro.Rules.Core\bin\$(Configuration)\netstandard2.0\Sagaro.Rules.Core.dll" Link="msbuild\analyzers\Sagaro.Rules.Core.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Sagaro.Rules.Cli.Tests" />
   </ItemGroup>

@@ -22,6 +22,8 @@ internal static class CliApp
         root.Subcommands.Add(AdoptCommand.Create(env));
         root.Subcommands.Add(ExportCommand.Create(env));
         root.Subcommands.Add(ConfigCommand.Create(env));
+        root.Subcommands.Add(InstallLocalCommand.CreateInstall(env));
+        root.Subcommands.Add(InstallLocalCommand.CreateUninstall(env));
         root.Subcommands.Add(ServeCommand.Create(env));
         root.Subcommands.Add(McpCommand.Create(env));
         root.Subcommands.Add(HookCommand.Create(env));

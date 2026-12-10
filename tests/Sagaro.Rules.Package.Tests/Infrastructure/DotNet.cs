@@ -12,7 +12,11 @@ internal static class DotNet
 
     private static readonly string Executable = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } host ? host : "dotnet";
 
-    public static async Task<ProcessResult> RunAsync(string workingDirectory, params string[] arguments)
+    public static Task<ProcessResult> RunAsync(string workingDirectory, params string[] arguments) =>
+        RunAsync(workingDirectory, new Dictionary<string, string?>(), arguments);
+
+    /// <summary>As above with extra environment variables (null removes one), e.g. SAGARO_HOME for a test's own store.</summary>
+    public static async Task<ProcessResult> RunAsync(string workingDirectory, IReadOnlyDictionary<string, string?> environment, params string[] arguments)
     {
         ProcessStartInfo startInfo = new(Executable)
         {
@@ -35,6 +39,21 @@ internal static class DotNet
         startInfo.Environment["DOTNET_NOLOGO"] = "1";
         startInfo.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         startInfo.Environment["DOTNET_SKIP_FIRST_TIME_EXPERIENCE"] = "1";
+
+        // Never the developer's own user store (~/.sagaro): a test that wants one passes SAGARO_HOME.
+        startInfo.Environment["SAGARO_HOME"] = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sagaro-no-store-" + Guid.NewGuid().ToString("N"));
+        startInfo.Environment.Remove("SAGARO_NO_STORE");
+        foreach ((string key, string? value) in environment)
+        {
+            if (value is null)
+            {
+                startInfo.Environment.Remove(key);
+            }
+            else
+            {
+                startInfo.Environment[key] = value;
+            }
+        }
 
         StringBuilder output = new();
         Lock gate = new();

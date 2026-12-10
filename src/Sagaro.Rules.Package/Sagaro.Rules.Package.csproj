@@ -44,6 +44,7 @@
     <None Include="$(_SagaroIconPath)" Pack="true" PackagePath="icon.png" Visible="false" Condition="Exists('$(_SagaroIconPath)')" />
     <None Include="buildTransitive\Sagaro.Rules.props" Pack="true" PackagePath="buildTransitive\" />
     <None Include="buildTransitive\Sagaro.Rules.targets" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="buildTransitive\Sagaro.Rules.Store.targets" Pack="true" PackagePath="buildTransitive\" />
     <None Include="build\Sagaro.Rules.props" Pack="true" PackagePath="build\" />
     <None Include="build\Sagaro.Rules.targets" Pack="true" PackagePath="build\" />
   </ItemGroup>
