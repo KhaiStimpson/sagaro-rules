@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SUGGESTIONS } from "../dev/fixtures";
 import { advance, axeViolations, renderWithHost, setTheme, THEMES } from "../test/harness";
 import { DiscoveryPanel } from "./DiscoveryPanel";
 
@@ -21,12 +22,28 @@ describe("DiscoveryPanel", () => {
     expect(within(item).getByText("7 places")).toBeTruthy();
     expect(within(item).getByText(/only wraps string\.IsNullOrWhiteSpace/)).toBeTruthy();
 
-    fireEvent.click(within(item).getByRole("button", { name: "OrderService.cs:9" }));
+    fireEvent.click(within(item).getByRole("button", { name: /^OrderService\.cs:9:\d+$/ }));
     expect(host.posted.at(-1)).toMatchObject({
       type: "notification",
       method: "openLocation",
       params: { path: "C:/src/contoso/Contoso.Orders/OrderService.cs", range: { start: { line: 8 } } },
     });
+  });
+
+  it("tells two places on the same line apart by their column", async () => {
+    const path = "C:/src/contoso/Contoso.Orders/Error.cs";
+    const at = (character: number) => ({
+      path,
+      range: { start: { line: 13, character }, end: { line: 13, character: character + 10 } },
+    });
+    const base = SUGGESTIONS[0];
+    if (!base) throw new Error("fixture missing");
+    const suggestion = { ...base, count: 2, evidence: [at(12), at(30)] };
+    renderWithHost(<DiscoveryPanel onCreateRule={vi.fn()} />, { suggestions: [suggestion] });
+    await advance(20);
+    const item = screen.getByRole("listitem", { name: base.title });
+    expect(within(item).getByRole("button", { name: "Error.cs:14:13" })).toBeTruthy();
+    expect(within(item).getByRole("button", { name: "Error.cs:14:31" })).toBeTruthy();
   });
 
   it("dismisses with a reason, calls the server and removes the row", async () => {

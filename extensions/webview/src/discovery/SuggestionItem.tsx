@@ -67,7 +67,9 @@ export function SuggestionItem({ suggestion, leaving, onCreateRule, onDismissed 
         <ul class="evidence" aria-label={`Evidence for ${suggestion.title}`}>
           {evidence.map((e) => {
             const { name } = splitPath(e.path, workspaceRoot);
+            // Line and column, 1-based: two places on one line still read differently.
             const line = e.range.start.line + 1;
+            const column = e.range.start.character + 1;
             return (
               <li key={`${e.path}:${e.range.start.line}:${e.range.start.character}`}>
                 <button
@@ -75,7 +77,7 @@ export function SuggestionItem({ suggestion, leaving, onCreateRule, onDismissed 
                   class="g-entity g-entity--sans"
                   onClick={() => client.notify("openLocation", { path: e.path, range: e.range })}
                 >
-                  {name}:{line}
+                  {name}:{line}:{column}
                 </button>
                 {e.text ? <code class="g-mono evidence-code">{e.text}</code> : null}
               </li>
