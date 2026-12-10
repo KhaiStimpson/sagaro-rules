@@ -13,9 +13,10 @@ A thin VSIX over the `sagaro-rules serve` JSON-RPC server. It adds the **rule ed
 
 | Where | What |
 | --- | --- |
-| **Extensions > Sagaro Rules** | Create Rule from Selection…, Create Rule…, Show Suggestions, Add YAML Schema Line to Rule Files, Restart Server, Reload Projects, Show Server Output |
+| **Extensions > Sagaro Rules** | Create Rule from Selection…, Create Rule…, Show Suggestions, Show Rules, Add YAML Schema Line to Rule Files, Restart Server, Reload Projects, Show Server Output |
 | **Editor context menu > Sagaro Rules** | Create Rule from Selection… |
-| **Tool window** | Served entirely from WebView2's `WebResourceRequested` on `https://sagaro-rules.local/` (the generated page, `webview.js`, `webview.css`; 404 otherwise). One window, two views: *Sagaro Rules: Rule Editor* and *Sagaro Rules: Suggestions* (caption follows the view). Docked with Solution Explorer by default. |
+| **Error List context menu** | *Show Sagaro Rule* (only on a Sagaro rule's diagnostic, SR0001–SR4999): the Rules view, focused on that rule, with its layer, file and what shadows it. The id comes from the Code column, or from the end of a store rule's message (`(SR4001, user store: …)`). |
+| **Tool window** | Served entirely from WebView2's `WebResourceRequested` on `https://sagaro-rules.local/` (the generated page, `webview.js`, `webview.css`; 404 otherwise). One window, three views: *Sagaro Rules: Rule Editor*, *Sagaro Rules: Rules* and *Sagaro Rules: Suggestions* (caption follows the view). Docked with Solution Explorer by default. |
 | **Status bar** | `Sagaro Rules: starting the server…` → `Loading projects (3/12)` → `ready (12 projects)`, or why it failed |
 | **Output > Sagaro Rules** | The server's stderr (its log), plus the extension's own notes (launch command line, touched projects) |
 | **Info bar** | When the server stops unexpectedly or can't start: the reason, with **Restart** and **Show Output** |
@@ -25,7 +26,7 @@ A thin VSIX over the `sagaro-rules serve` JSON-RPC server. It adds the **rule ed
 
 - **Start**: when a solution has fully loaded (the `SolutionExistsAndFullyLoaded` UI context the package auto-loads on; checked at package load and followed afterwards), if *Start the server* allows it. Output > Sagaro Rules logs each decision ("Solution loaded: …; start the server: … → Start/SkippedByPolicy/AlreadyRunning"). The policy: by default only when a `.sagaro` folder exists at or above the solution folder (up to the repo root) or up to three levels below it. Loading a solution costs memory like a build (eShop ≈ 700 MB), so other solutions start the server only when a command or the tool window needs it.
 - **Launch**: `dotnet <extension>\server\sagaro-rules.dll serve` (or *Server path*, or `sagaro-rules` on PATH), in the solution folder so its `global.json` picks the SDK; stdio redirected, LSP `Content-Length` framing (StreamJsonRpc `HeaderDelimitedMessageHandler`, Newtonsoft camelCase). The process joins a kill-on-close job object, so it never outlives Visual Studio.
-- **initialize** `{ workspace: <.sln/.slnx path, or the folder in Open Folder mode>, clientName: "vs", protocolVersion: 1, watchFiles: true }`. With `watchFiles: true` the server watches the disk itself.
+- **initialize** `{ workspace: <.sln/.slnx path, or the folder in Open Folder mode>, clientName: "vs", protocolVersion: 2, watchFiles: true }`. With `watchFiles: true` the server watches the disk itself. The answer's `capabilities.storeLayers`/`layers` go to the webview (`InitialState.capabilities`, then `host/capabilities` on every (re)start), so the rule editor offers the user store's layers; a server that answers protocol 1 gets repo and project only (logged in Output > Sagaro Rules).
 - **Stop**: `shutdown` + `exit` when the solution closes (then kill after 3 s); killed when VS exits.
 - **Crash**: status `failed`, info bar with Restart; the webview's status strip offers Retry (`restartServer`).
 

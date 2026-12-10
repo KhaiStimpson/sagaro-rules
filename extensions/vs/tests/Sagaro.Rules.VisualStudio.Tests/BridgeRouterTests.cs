@@ -1,5 +1,7 @@
 using Newtonsoft.Json.Linq;
 using Sagaro.Rules.VisualStudio.Host.Bridge;
+using Sagaro.Rules.VisualStudio.Host.Editor;
+using Sagaro.Rules.VisualStudio.Host.Protocol;
 using Sagaro.Rules.VisualStudio.Tests.Infrastructure;
 using StreamJsonRpc;
 
@@ -210,6 +212,50 @@ public sealed class BridgeRouterTests
         range.Value.Start.Line.ShouldBe(3);
         range.Value.Start.Character.ShouldBe(4);
         range.Value.End.Character.ShouldBe(20);
+    }
+
+    [Fact]
+    public async Task Given_a_store_layer_createRule_When_it_succeeds_Then_the_layer_reaches_the_server_and_every_project_is_reloaded()
+    {
+        using BridgeHarness harness = await BridgeHarness.StartAsync();
+        harness.Server.Handlers["createRule"] = (_, _) => Task.FromResult<JToken?>(JObject.Parse(
+            """{ "id": "SR4001", "path": "C:\\Users\\dev\\.sagaro\\repos\\github.com\\o\\r\\rules\\SR4001-x.yaml", "content": "id: SR4001", "projectsToReload": ["C:\\repo\\A\\A.csproj", "C:\\repo\\B\\B.csproj"] }"""));
+
+        JObject response = await harness.RequestAsync(9, "createRule", JObject.Parse("""{ "draft": { "match": "x" }, "layer": "userRepo", "projectPath": null }"""));
+
+        ((string?)response["result"]!["id"]).ShouldBe("SR4001");
+        ((string?)harness.Server.Received.Single(r => r.Method == "createRule").Params!["layer"]).ShouldBe("userRepo");
+        harness.RulesCreated.Single().ShouldBe([@"C:\repo\A\A.csproj", @"C:\repo\B\B.csproj"]);
+    }
+
+    [Fact]
+    public async Task Given_openLocation_for_a_store_rule_outside_the_solution_Then_the_host_opens_that_path()
+    {
+        using BridgeHarness harness = await BridgeHarness.StartAsync();
+
+        await harness.SendAsync(JObject.Parse(
+            """{ "type": "notification", "method": "openLocation", "params": { "path": "C:/Users/dev/.sagaro/repos/github.com/o/r/rules/SR4001-x.yaml" } }"""));
+
+        harness.Opened.Single().Path.ShouldBe("C:/Users/dev/.sagaro/repos/github.com/o/r/rules/SR4001-x.yaml");
+        LocalPath.Normalize(harness.Opened.Single().Path).ShouldBe(@"C:\Users\dev\.sagaro\repos\github.com\o\r\rules\SR4001-x.yaml");
+    }
+
+    [Fact]
+    public async Task Given_the_UI_is_ready_When_the_server_restarts_with_other_layers_Then_host_capabilities_reaches_the_UI()
+    {
+        using BridgeHarness harness = await BridgeHarness.StartAsync();
+        await harness.SendAsync(JObject.Parse("""{ "type": "notification", "method": "ready", "params": null }"""));
+        InitializeResult v2 = new()
+        {
+            ProtocolVersion = 2,
+            Capabilities = new ServerCapabilities { StoreLayers = true, Layers = ["global", "userRepo", "userProject", "repo", "project"] },
+        };
+
+        harness.Router.Notify("host/capabilities", HostCapabilities.ToJson(v2)).ShouldBeTrue();
+
+        JObject posted = harness.Posted.Last();
+        ((string?)posted["method"]).ShouldBe("host/capabilities");
+        ((bool)posted["params"]!["storeLayers"]!).ShouldBeTrue();
     }
 
     [Fact]
