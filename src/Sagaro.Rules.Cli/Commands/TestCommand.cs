@@ -29,7 +29,7 @@ internal static class TestCommand
 
         using (workspace)
         {
-            RuleTestReport report = await RuleTestRunner.RunAsync(workspace.Projects, cancellationToken).ConfigureAwait(false);
+            RuleTestReport report = await RuleTestRunner.RunAsync(workspace.Projects, workspace.Rules, cancellationToken).ConfigureAwait(false);
             if (format == "json")
             {
                 WriteJson(env, report, workspace.Root);

@@ -1,0 +1,139 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-store-config.schema.json",
+  "title": "Sagaro Rules settings",
+  "description": "~/.sagaro/config.yaml (your defaults) or ~/.sagaro/repos/<key>/config.yaml (one repo; overrides yours key by key). Every key is optional. See docs/store.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "store": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "false: no tool reads the store (same as --no-store everywhere). MSBuild doesn't read this file; use uninstall-local or SagaroRulesUseStore=false for builds.",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "claude": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "description": "How the active rules reach Claude: a summary when a session starts, only through the MCP server's list_rules tool, or not at all. Default: sessionStart.",
+          "enum": [
+            "sessionStart",
+            "mcpOnly",
+            "off",
+            true,
+            false
+          ],
+          "default": "sessionStart"
+        },
+        "prePr": {
+          "description": "The check before gh pr create and PR-creation tools: report findings, block on error findings, block on any new finding, or skip it. Default: report.",
+          "enum": [
+            "report",
+            "blockErrors",
+            "blockNew",
+            "off",
+            true,
+            false
+          ],
+          "default": "report"
+        },
+        "postEdit": {
+          "description": "Check each .cs file Claude edits, through the running MCP server. Default: off.",
+          "enum": [
+            "off",
+            "on",
+            true,
+            false
+          ],
+          "default": "off"
+        },
+        "silencing": {
+          "description": "Ask before #pragma warning disable SR..., NoWarn with SR ids, .editorconfig severity none for SR ids, or a growing baseline. Default: ask.",
+          "enum": [
+            "ask",
+            "off",
+            true,
+            false
+          ],
+          "default": "ask"
+        },
+        "mcp": {
+          "description": "off: the MCP server offers no tools. Default: on.",
+          "enum": [
+            "on",
+            "off",
+            true,
+            false
+          ],
+          "default": "on"
+        },
+        "fromReviews": {
+          "description": "off: /sagaro-from-reviews stops at once. Default: on.",
+          "enum": [
+            "on",
+            "off",
+            true,
+            false
+          ],
+          "default": "on"
+        },
+        "ruleFromCorrection": {
+          "description": "off: /sagaro-rule stops at once. Default: on.",
+          "enum": [
+            "on",
+            "off",
+            true,
+            false
+          ],
+          "default": "on"
+        },
+        "newRuleLayer": {
+          "description": "The store layer rules Claude creates go to. Default: userRepo.",
+          "enum": [
+            "userRepo",
+            "userProject",
+            "global"
+          ],
+          "default": "userRepo"
+        },
+        "offerPromote": {
+          "description": "off: Claude doesn't offer to promote a rule it created. Default: on.",
+          "enum": [
+            "on",
+            "off",
+            true,
+            false
+          ],
+          "default": "on"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "claude": {
+        "prePr": "blockErrors",
+        "postEdit": "on"
+      }
+    },
+    {
+      "store": {
+        "enabled": false
+      }
+    },
+    {
+      "claude": {
+        "rules": "mcpOnly",
+        "newRuleLayer": "global",
+        "offerPromote": "off"
+      }
+    }
+  ]
+}

@@ -23,17 +23,19 @@ internal static class BaselineCommand
         Option<bool> all = new("--all") { Description = "Every rule that has violations." };
         Option<bool> update = new("--update") { Description = "Shrink the existing baseline to the violations that remain (never adds new ones)." };
         Option<bool> force = new("--force") { Description = "Re-record an existing baseline from scratch (adds today's violations)." };
+        Option<bool> store = new("--store") { Description = "Keep the baseline in your user store (~/.sagaro/repos/<key>/baseline/) instead of the repo. Store rules' baselines always go there." };
         Command command = new("baseline", "Record a rule's current violations in .sagaro/baseline/<id>.json: they're reported as hidden, new ones at full severity.");
         command.Arguments.Add(targets);
         command.Options.Add(all);
         command.Options.Add(update);
         command.Options.Add(force);
+        command.Options.Add(store);
         command.SetAction((parse, cancellationToken) =>
         {
             string[] values = parse.GetValue(targets) ?? [];
             string? id = values.FirstOrDefault(RuleIds.IsInPool);
             string? path = values.FirstOrDefault(v => !RuleIds.IsInPool(v));
-            return RunAsync(env, path, id, new Mode(parse.GetValue(all), parse.GetValue(update), parse.GetValue(force)), cancellationToken);
+            return RunAsync(env, path, id, new Mode(parse.GetValue(all), parse.GetValue(update), parse.GetValue(force), parse.GetValue(store)), cancellationToken);
         });
 
         Argument<string?> statusPath = CommandSupport.PathArgument();
@@ -60,7 +62,13 @@ internal static class BaselineCommand
 
         using (workspace)
         {
-            IReadOnlyDictionary<string, RuleViolations> violations = await BaselineService.CollectAsync(workspace, workspace.Solution, cancellationToken).ConfigureAwait(false);
+            if (mode.Store && workspace.Rules.Store is null)
+            {
+                await env.Error.WriteLineAsync("--store needs the user rule store, and it is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false).").ConfigureAwait(false);
+                return ExitCodes.UsageError;
+            }
+
+            IReadOnlyDictionary<string, RuleViolations> violations = await BaselineService.CollectAsync(workspace, workspace.Solution, r => BaselineService.TargetFor(workspace, r, mode.Store).Root, cancellationToken).ConfigureAwait(false);
             List<string> ids;
             if (id is not null)
             {
@@ -74,7 +82,7 @@ internal static class BaselineCommand
             }
             else
             {
-                ids = [.. violations.Values.Where(v => v.Entries.Count > 0 || BaselineService.Read(workspace.Root, v.Rule.Id).Baseline is not null).Select(v => v.Rule.Id).Order(StringComparer.Ordinal)];
+                ids = [.. violations.Values.Where(v => v.Entries.Count > 0 || BaselineService.Read(BaselineService.TargetFor(workspace, v.Rule, mode.Store), v.Rule.Id).Baseline is not null).Select(v => v.Rule.Id).Order(StringComparer.Ordinal)];
                 if (ids.Count == 0)
                 {
                     await env.Output.WriteLineAsync("No rule has violations: nothing to baseline.").ConfigureAwait(false);
@@ -85,17 +93,17 @@ internal static class BaselineCommand
             int result = ExitCodes.Ok;
             foreach (string ruleId in ids)
             {
-                result = Math.Max(result, await BaselineOneAsync(env, workspace.Root, violations[ruleId], mode, single: id is not null).ConfigureAwait(false));
+                result = Math.Max(result, await BaselineOneAsync(env, workspace.Root, BaselineService.TargetFor(workspace, violations[ruleId].Rule, mode.Store), violations[ruleId], mode, single: id is not null).ConfigureAwait(false));
             }
 
             return result;
         }
     }
 
-    private static async Task<int> BaselineOneAsync(CliEnvironment env, string root, RuleViolations violations, Mode mode, bool single)
+    private static async Task<int> BaselineOneAsync(CliEnvironment env, string root, BaselineTarget target, RuleViolations violations, Mode mode, bool single)
     {
         string ruleId = violations.Rule.Id;
-        (Baseline? existing, string? error) = BaselineService.Read(root, ruleId);
+        (Baseline? existing, string? error) = BaselineService.Read(target, ruleId);
         if (error is not null && !mode.Force)
         {
             await env.Error.WriteLineAsync($"{ruleId}: the baseline can't be read ({error}). Fix it, or re-record it with --force.").ConfigureAwait(false);
@@ -117,7 +125,7 @@ internal static class BaselineCommand
             }
 
             BaselineUpdate update = BaselineUpdate.Compare(existing, violations.Entries);
-            BaselineService.Write(root, update.Shrunk);
+            BaselineService.Write(target, update.Shrunk);
             await env.Output.WriteLineAsync(update.Summary).ConfigureAwait(false);
             return ExitCodes.Ok;
         }
@@ -129,10 +137,10 @@ internal static class BaselineCommand
         }
 
         Baseline baseline = new(ruleId, violations.Entries);
-        string file = BaselineService.Write(root, baseline);
+        string file = BaselineService.Write(target, baseline);
         int files = baseline.Entries.Select(e => e.File).Distinct(StringComparer.Ordinal).Count();
         string what = baseline.Entries.Count == 1 ? "1 violation" : $"{baseline.Entries.Count} violations";
-        await env.Output.WriteLineAsync($"{ruleId}: baselined {what} in {files} {(files == 1 ? "file" : "files")} ({RepoPath.Relative(root, file)}). They're reported as hidden; new ones keep the rule's severity.").ConfigureAwait(false);
+        await env.Output.WriteLineAsync($"{ruleId}: baselined {what} in {files} {(files == 1 ? "file" : "files")} ({(target.InStore ? "user store: " + target.Display : RepoPath.Relative(root, file))}). They're reported as hidden; new ones keep the rule's severity.").ConfigureAwait(false);
         return ExitCodes.Ok;
     }
 
@@ -146,21 +154,25 @@ internal static class BaselineCommand
 
         using (workspace)
         {
-            IReadOnlyList<string> ids = BaselineService.RuleIdsWithBaselines(workspace.Root);
-            if (ids.Count == 0)
+            IReadOnlyList<(string RuleId, BaselineTarget Target)> baselines = BaselineService.AllBaselines(workspace);
+            if (baselines.Count == 0)
             {
                 await env.Output.WriteLineAsync("No baselines yet. Record one with: sagaro-rules baseline <rule id>").ConfigureAwait(false);
                 return ExitCodes.Ok;
             }
 
-            IReadOnlyDictionary<string, RuleViolations> violations = await BaselineService.CollectAsync(workspace, workspace.Solution, cancellationToken).ConfigureAwait(false);
+            IReadOnlyDictionary<string, RuleViolations> repoRooted = await BaselineService.CollectAsync(workspace, workspace.Solution, _ => workspace.Root, cancellationToken).ConfigureAwait(false);
+            IReadOnlyDictionary<string, RuleViolations> storeRooted = workspace.Rules.Repo is { } repo
+                ? await BaselineService.CollectAsync(workspace, workspace.Solution, _ => repo.Root, cancellationToken).ConfigureAwait(false)
+                : repoRooted;
             int total = 0;
             int left = 0;
             bool newErrors = false;
             List<string> lines = [];
-            foreach (string id in ids)
+            foreach ((string id, BaselineTarget target) in baselines)
             {
-                (Baseline? baseline, string? error) = BaselineService.Read(workspace.Root, id);
+                IReadOnlyDictionary<string, RuleViolations> violations = target.InStore ? storeRooted : repoRooted;
+                (Baseline? baseline, string? error) = BaselineService.Read(target, id);
                 if (baseline is null)
                 {
                     lines.Add($"{id}: the baseline can't be read ({error}).");
@@ -172,11 +184,12 @@ internal static class BaselineCommand
                 total += baseline.Entries.Count;
                 left += update.Shrunk.Entries.Count;
                 newErrors |= update.New.Count > 0 && current?.Rule.DiagnosticSeverity == DiagnosticSeverity.Error;
-                lines.Add(current is null ? update.Summary + " (no project runs this rule any more.)" : update.Summary);
+                string where = target.InStore ? " [user store]" : "";
+                lines.Add((current is null ? update.Summary + " (no project runs this rule any more.)" : update.Summary) + where);
             }
 
             int fixedCount = total - left;
-            await env.Output.WriteLineAsync($"{left} of {total} baselined violations remain ({fixedCount} fixed) across {ids.Count} {(ids.Count == 1 ? "baseline" : "baselines")}.").ConfigureAwait(false);
+            await env.Output.WriteLineAsync($"{left} of {total} baselined violations remain ({fixedCount} fixed) across {baselines.Count} {(baselines.Count == 1 ? "baseline" : "baselines")}.").ConfigureAwait(false);
             await env.Output.WriteLineAsync().ConfigureAwait(false);
             foreach (string line in lines)
             {
@@ -192,5 +205,5 @@ internal static class BaselineCommand
         }
     }
 
-    private sealed record Mode(bool All, bool Update, bool Force);
+    private sealed record Mode(bool All, bool Update, bool Force, bool Store);
 }

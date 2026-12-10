@@ -38,6 +38,9 @@ public sealed class BaselineSet
     /// </summary>
     public static BaselineSet Create(IEnumerable<RuleFile> files) => Create(files, f => BaselineFile.IsBaselineFile(f.Path));
 
+    /// <summary>Builds the set from files that are all baselines, wherever they are (the store's <c>baseline/</c> isn't under <c>.sagaro</c>).</summary>
+    public static BaselineSet CreateFromBaselines(IEnumerable<RuleFile> baselines) => Create(baselines, _ => true);
+
     private static BaselineSet Create(IEnumerable<RuleFile> files, Func<RuleFile, bool> isBaseline)
     {
         Dictionary<string, List<(string Root, HashSet<string> Fingerprints)>> byRule = new(StringComparer.OrdinalIgnoreCase);

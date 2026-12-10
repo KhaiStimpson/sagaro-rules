@@ -1,8 +1,24 @@
-# `sagaro-rules serve` protocol v1
+# `sagaro-rules serve` protocol v2
 
 The contract between the server (`src/Sagaro.Rules.Cli/Serve`, DTOs in `Serve/Protocol/`) and its clients: the VS Code
 and Visual Studio extensions, and the shared webview, whose TypeScript mirror is
 `extensions/webview/src/protocol/types.ts` and `methods.ts`. Change both together. Background: [spikes/cli-serve.md](spikes/cli-serve.md).
+
+## Version 2: the user store
+
+Version 2 adds the user store's layers ([store.md](store.md)). The server speaks both: `initialize` answers with
+`min(client's protocolVersion, 2)`, and **a v1 client gets v1 behaviour** (no store rules in `listRules`, only `repo` and
+`project` in `createRule`). With v2 and the store on (`sagaro-rules serve` reads it unless `--no-store`):
+
+- `initialize` → `capabilities.storeLayers: true` and `capabilities.layers`: `["global", "userRepo", "userProject", "repo", "project"]`
+  (lowest precedence first; `["repo", "project"]` when the store is off or the client is v1).
+- `sagaro/workspaceLoaded` → `store: { home, repoKey, repoRoot }`.
+- `listRules` → `layer` can be `global`, `userRepo` or `userProject`; `shadowedBy` names the in-repo rule that hides a
+  store rule (same id, or the same rule).
+- `createRule` → `layer` can be a store layer (`projectPath` needed for `userProject`); new store rules get ids from
+  `SR4000`–`SR4999`, repo and project rules from `SR0001`–`SR3999`. `projectsToReload` lists every project for a global
+  or user repo rule.
+- `readRule` → `layer` says which store layer a store file is at.
 
 ## Transport
 
@@ -40,14 +56,15 @@ Expected failures come back as JSON-RPC errors whose `message` is a plain senten
 Answers at once; the workspace loads in the background and every other request waits for it.
 
 ```json
-→ { "workspace": "C:/src/shop/Shop.slnx", "clientName": "vscode", "protocolVersion": 1, "watchFiles": false, "warmUp": true }
-← { "protocolVersion": 1, "serverVersion": "0.1.0", "msBuildVersion": "10.0.403", "roslynVersion": "5.12.0-1.26502.2",
+→ { "workspace": "C:/src/shop/Shop.slnx", "clientName": "vscode", "protocolVersion": 2, "watchFiles": false, "warmUp": true }
+← { "protocolVersion": 2, "serverVersion": "0.1.0", "msBuildVersion": "10.0.403", "roslynVersion": "5.12.0-1.26502.2",
     "capabilities": { "methods": ["initialize", "shutdown", "previewMatches", "inferRule", "generalizeSelection", "discover",
                                    "dismissSuggestion", "createRule", "listRules", "listProjects", "readRule",
                                    "runExamples", "validateRule"],
                       "notifications": ["exit", "sagaro/progress", "sagaro/workspaceLoaded", "sagaro/solutionChanged",
                                         "sagaro/rulesChanged", "sagaro/didChange", "sagaro/didChangeWatchedFiles"],
-                      "previewRuleDrafts": true } }
+                      "previewRuleDrafts": true, "storeLayers": true,
+                      "layers": ["global", "userRepo", "userProject", "repo", "project"] } }
 ```
 
 `workspace` may be a `.sln`, `.slnx`, `.slnf`, `.csproj`, or a folder holding one. `watchFiles: true` (Visual Studio)
@@ -191,8 +208,9 @@ field answered `null`; treat that as empty.
     "content": "# yaml-language-server: $schema=...\n# Created by Sagaro Rules\nid: SR0004\n...", "projectsToReload": ["C:/src/shop/src/Shop.Web/Shop.Web.csproj"] }
 ```
 
-- A new rule gets the next free id (across the root's and every project's rules) and goes in the root's
-  `.sagaro/rules/` (`layer: "repo"`, `projectPath: null`) or next to `projectPath` (`layer: "project"`).
+- A new rule gets the next free id (across the root's, every project's and the store's rules) and goes in the root's
+  `.sagaro/rules/` (`layer: "repo"`, `projectPath: null`), next to `projectPath` (`layer: "project"`), or (v2) in a store
+  layer: `global`, `userRepo`, or `userProject` with `projectPath`. Repo and project ids come from `SR0001`–`SR3999`, store ids from `SR4000`–`SR4999`.
 - **Editing**: a draft whose `id` is an existing rule's overwrites that rule's file (wherever it is) instead of taking a new id.
 - The draft is parsed and compiled first; problems fail the request with code `-32001` and `data.errors` (see Errors).
 - `projectsToReload`: the csproj files the rule applies to (the project, or every project the repo rule reaches and its
@@ -209,8 +227,10 @@ field answered `null`; treat that as empty.
     "errors": [ { "path": "C:/src/shop/.sagaro/rules/SR0009-broken.yaml", "message": "'match' is empty. ...", "line": 2, "severity": "error" } ] }
 ```
 
-Every rule file the projects load, sorted by id. `projects`: where this file is the effective rule (and its scope allows
-the project). `overriddenBy`: files that win over it in some project (same id, more specific layer). `errors`: the SR9999 problems.
+Every rule file the projects load, sorted by id. `layer`: `repo`, `project`, or (v2) `global`, `userRepo`, `userProject`.
+`projects`: where this file is the effective rule (and its scope allows the project). `overriddenBy`: files that win
+over it in some project (same id, higher layer). `shadowedBy` (v2): the in-repo rule that hides this store rule.
+`errors`: the SR9999 problems.
 
 ### `listProjects`
 

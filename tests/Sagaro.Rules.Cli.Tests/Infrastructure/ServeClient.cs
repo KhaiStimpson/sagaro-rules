@@ -16,9 +16,10 @@ internal sealed class ServeClient : IAsyncDisposable
     private readonly ConcurrentDictionary<string, BlockingCollection<JToken>> _notifications = new(StringComparer.Ordinal);
     private readonly StringWriter _log = new();
 
-    private ServeClient(Stream client, Stream server)
+    private ServeClient(Stream client, Stream server, string? storeHome = null)
     {
-        Server = Task.Run(() => SagaroServer.RunAsync(server, server, _log, CancellationToken.None));
+        Sagaro.Rules.Cli.Store.UserStore? store = storeHome is null ? null : new(storeHome);
+        Server = Task.Run(() => SagaroServer.RunAsync(server, server, _log, store, CancellationToken.None));
         JsonMessageFormatter formatter = new();
         formatter.JsonSerializer.ContractResolver = new DefaultContractResolver { NamingStrategy = new CamelCaseNamingStrategy() };
         Rpc = new JsonRpc(new HeaderDelimitedMessageHandler(client, client, formatter));
@@ -41,6 +42,13 @@ internal sealed class ServeClient : IAsyncDisposable
 
     /// <summary>The server on <paramref name="server"/>; the client talks on <paramref name="client"/> (which may already hold bytes).</summary>
     public static ServeClient Start(Stream client, Stream server) => new(client, server);
+
+    /// <summary>A server that reads the user store at <paramref name="storeHome"/> (as <c>sagaro-rules serve</c> does by default).</summary>
+    public static ServeClient StartWithStore(string storeHome)
+    {
+        (Stream client, Stream server) = FullDuplexStream.CreatePair();
+        return new(client, server, storeHome);
+    }
 
     public Task<JToken> RequestAsync(string method, object parameters) =>
         Rpc.InvokeWithParameterObjectAsync<JToken>(method, parameters, TestContext.Current.CancellationToken);

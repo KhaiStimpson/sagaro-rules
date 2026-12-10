@@ -51,6 +51,9 @@ internal sealed class LoadedWorkspace : IDisposable
 
     public TimeSpan LoadTime { get; }
 
+    /// <summary>Where the projects' rules come from: the repo, and the user store unless it is off (set after the load).</summary>
+    public RuleSources Rules { get; set; } = RuleSources.RepoOnly;
+
     /// <summary>The C# projects to analyze in <paramref name="solution"/>, in name order.</summary>
     public IReadOnlyList<Project> ProjectsIn(Solution solution) =>
         [.. solution.Projects

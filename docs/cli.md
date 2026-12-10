@@ -15,9 +15,14 @@ code with MSBuildWorkspace and never restores or builds: run `dotnet restore` fi
 is named in a warning (on stderr), and results for it may be incomplete.
 
 Rules are read from disk the way the `Sagaro.Rules` package wires them, so a project doesn't need the package for the
-CLI to see its rules: the project's own `.sagaro/rules/`, and the root's. **The root** is found the same way the package
+CLI to see its rules: the project's own `.sagaro/rules/`, the root's, and **the user store's** global, user repo and user
+project layers for this repo ([store.md](store.md)). **The root** is found the same way the package
 finds it ([packaging.md](packaging.md)): the nearest folder that has a `.sagaro` folder, never above the folder that
 holds `.git` (`SagaroRoot` in Core is the one implementation). Baselines and `dismissed.yaml` live in the root's `.sagaro/`.
+
+**Every command reads the user store** (`~/.sagaro`, or `SAGARO_HOME`) unless `--no-store` is given, `SAGARO_NO_STORE=1`
+is set, or `store.enabled: false` is in `~/.sagaro/config.yaml`. Findings from store rules name the store file, and
+commands that touch the store record the clone in `~/.sagaro/repos.yaml` (and its MSBuild link, see store.md).
 
 Output is plain text for people (the answer first, then the evidence; colour only on a terminal, never on its own, and
 never with `NO_COLOR` set) or `--format json` for machines. Progress and warnings go to stderr.
@@ -27,8 +32,8 @@ never with `NO_COLOR` set) or `--format json` for machines. Progress and warning
 | Code | Meaning |
 |---|---|
 | 0 | Done: everything passed, or the command did what was asked. |
-| 1 | Failures: a rule's example failed or a rule file can't run (`test`); new violations of an error rule (`baseline status`). |
-| 2 | Usage or configuration: an unknown option or id, two solutions to choose from, a baseline that already exists. |
+| 1 | Failures: a rule's example failed or a rule file can't run (`test`); new violations of an error rule (`baseline status`); a finding at `--fail-on` severity (`check`, default error); examples that fail (`promote`); git or gh failed (`promote --pr`). |
+| 2 | Usage or configuration: an unknown option or id, two solutions to choose from, a baseline that already exists, an unknown ref (`check --changed-since`), a store rule that isn't there (`promote`), the store switched off for a store command. |
 | 3 | The solution or project didn't load (or GitHub couldn't be reached, for `pr-scan --github`). |
 
 ## `test` (what CI runs)
@@ -86,8 +91,8 @@ Accept one with: sagaro-rules discover --accept <id> [--layer project]. Hide one
 
 | Option | Effect |
 |---|---|
-| `--accept <id> [--layer repo\|project]` | Writes the suggestion as a rule file with the next free id: in the root's `.sagaro/rules/` (repo, the default) or next to the csproj the evidence is in (project). |
-| `--dismiss <id> [--reason "..."]` | Adds the suggestion to `.sagaro/dismissed.yaml` (with your user name and the reason), so it isn't suggested again. |
+| `--accept <id> [--layer repo\|project\|global\|user-repo\|user-project]` | Writes the suggestion as a rule file with the next free id: in the root's `.sagaro/rules/` (repo, the default), next to the csproj the evidence is in (project), or in a layer of your user store (store ids `SR4000`–`SR4999`). |
+| `--dismiss <id> [--reason "..."] [--store]` | Adds the suggestion to `.sagaro/dismissed.yaml` (with your user name and the reason), so it isn't suggested again. With `--store`, to your store's `repos/<key>/dismissed.yaml` instead (both are honoured). |
 | `--format text\|markdown\|json` | JSON uses the same suggestion shape as the server (see [protocol.md](protocol.md)). |
 
 ```text
@@ -154,7 +159,8 @@ in `dotnet build`) and new ones at the rule's full severity. A baseline only eve
 | `baseline SR0002` | Records today's violations of SR0002. Refuses if a baseline exists (use `--update`, or `--force` to re-record). |
 | `baseline --all` | Every rule that has violations and no baseline yet. |
 | `baseline SR0002 --update` (or `--all --update`) | Keeps only the entries that still occur. Never adds new ones; prints the burn-down. |
-| `baseline status` | Burn-down for every baseline; exits 1 when an error rule has violations that aren't baselined. |
+| `baseline status` | Burn-down for every baseline (repo and store); exits 1 when an error rule has violations that aren't baselined. |
+| `baseline SR0002 --store` | Keeps the baseline in your user store (`~/.sagaro/repos/<key>/baseline/`) instead of the repo. A store rule's baseline always goes there; the analyzer and `check` merge both. |
 
 ```text
 > sagaro-rules baseline SR0002 samples
@@ -232,7 +238,7 @@ Repetition mining ([design.md](design.md) 8.4): review suggestions that keep com
 | `--github owner/repo [--since 2026-09-01] [--save comments.json]` | Fetches the review comments of PRs merged since the date (default: 90 days ago) with the GitHub REST API (`GET /repos/{owner}/{repo}/pulls?state=closed`, then `/pulls/{n}/comments`), using `GITHUB_TOKEN` when set. `--save` keeps the JSON for `--input`. |
 | `--repo <folder>` | The local clone (default: the current folder), for `git show` and for where `--create` writes. |
 | `--min-count <n>` | Only clusters suggested at least n times (default 2). |
-| `--create <n>` | Writes cluster n as a repo rule with the next free id. Open a PR with it: rules are reviewed like code. |
+| `--create <n> [--layer repo\|global\|user-repo]` | Writes cluster n as a repo rule with the next free id (or into your user store). Open a PR with it: rules are reviewed like code. |
 
 **Input format**: the objects GitHub's [list review comments](https://docs.github.com/rest/pulls/comments) API returns
 (extra fields are ignored). Used: `body` (holds the ` ```suggestion ` blocks), `path`, `line` and `start_line` (the
@@ -240,6 +246,94 @@ commented range in `commit_id`; null when the comment is outdated), `original_li
 `original_commit_id` (used when `line` is null), `diff_hunk`, `user.login` (the reviewer), and `pull_request_url`
 (the PR number is its last segment; a hand-made file may give `pull_request_number` instead). Example:
 `tests/Sagaro.Rules.Cli.Tests/Recorded/github-review-comments.json`.
+
+## `check`
+
+The rules' findings, as the analyzer would report them: repo, project and user store rules, with baselined findings
+(repo and store baselines) left out. It is what Claude's pre-PR hook runs. Store rules' findings end in `[user store]`
+and name the store file; a repo rule that shadows a store rule is a warning on stderr.
+
+```text
+> sagaro-rules check --changed-since origin/main
+Loading Shop.slnx...
+Warning: SR0002 in .sagaro/rules/SR0002-no-datetime-now.yaml shadows your store rule SR0002-rule.yaml, so the store rule never runs in this repo. Give one of them another id.
+2 rule violations in the changes since origin/main.
+
+src/Shop.Web/OrderClient.cs(18,32): warning SR4001: Log with ILogger instead of Console.WriteLine (SR4001, user store: global/rules/SR4001-no-console.yaml) [user store]
+src/Shop.Web/OrderClient.cs(18,56): warning SR0002: Use TimeProvider instead of DateTime.Now so time can be faked in tests (SR0002, SR0002-no-datetime-now.yaml)
+```
+
+| Option | Effect |
+|---|---|
+| (none) | Every document in the solution. |
+| `--files <file>...` | Only these files, every line. |
+| `--changed-since <ref>` | Only lines added or changed since the merge base of the ref and HEAD, in the working tree (staged or not), plus untracked files. `--whole-files` reports every finding in a changed file. |
+| `--fail-on error\|warning\|info\|any\|none` | Exit 1 when a finding is at this severity or above (default `error`, like `dotnet build`). Severities are the rules' own; `.editorconfig` overrides aren't applied. |
+| `--format text\|json` | JSON: `succeeded`, `scope`, `files`, `baselined`, `findings` (`file`, `line`, `column`, `severity`, `ruleId`, `message`, `layer`, `ruleFile`, `fix`) and `warnings`. |
+
+## `list`
+
+Every rule file in the repo and in your store for it, with its layer and whether it runs: `runs`, `overridden` (a higher
+layer has the id), `SHADOWED` (a repo rule with the same id hides a store rule; also a warning), `duplicate` (a store
+rule that is the same rule as a repo rule, skipped), `disabled` or `broken`. It reads the files only, so it is fast and
+needs no restore. `--format json` adds the patterns and messages.
+
+```text
+> sagaro-rules list
+6 of 7 rules run (3 from your user store).
+
+SR0002  global (store)        warning  Rule SR0002
+        SHADOWED by SR0002 (.sagaro/rules/SR0002-no-datetime-now.yaml); all projects; user store: global/rules/SR0002-rule.yaml
+SR0002  repo                  warning  Don't use DateTime.Now
+        runs; all projects; .sagaro/rules/SR0002-no-datetime-now.yaml
+SR4003  user project (store)  warning  Rule SR4003
+        runs; src/Shop.Core; user store: repos/github.com/contoso/shop/projects/src/Shop.Core/rules/SR4003-rule.yaml
+```
+
+## `promote`
+
+`sagaro-rules promote <id> [path] [--layer repo|project] [--project <csproj>] [--pr] [--base <branch>]` moves a store rule
+into the repo ([store.md](store.md#moving-rules-between-the-store-and-the-repo)): a new id from `SR0001`–`SR3999`, the
+file in the root's `.sagaro/rules/` (or the project's, the default for a user project rule), its examples run against
+the project it will apply to, and the store copy (and its store baseline) removed. If the examples fail, nothing
+changes and it exits 1.
+
+`--pr` cuts `sagaro-rules/SRxxxx-<slug>` from origin's default branch (or `--base`) in a temporary git worktree, commits
+the one file as `feat(rules): add SRxxxx <title>`, pushes it and opens the PR with `gh pr create` (`SAGARO_GH` overrides
+the `gh` path). Your checkout isn't touched and the store copy stays until the PR merges; after that it is a duplicate
+of the repo rule and is skipped.
+
+```text
+> sagaro-rules promote SR4001
+Promoted SR4001 to SR0004 in .sagaro/rules/SR0004-no-console-writeline.yaml (repo layer) and removed it from your store. Its examples pass against Shop.Core.
+Commit it and open a PR: rules are reviewed like code.
+```
+
+## `adopt`
+
+`sagaro-rules adopt [path] [--layer global|user-repo] [--rule <id>]... [--keep-ids]` copies the repo's rules (every
+repo-layer rule, or the ids given) into your store: the global layer by default, so they follow you to other repos.
+Each copy takes a store id (`SR4000`–`SR4999`, unless `--keep-ids`) and a `# Adopted from <key> <id>` line; rules the
+layer already has are skipped. In this repo the copies are duplicates of the repo's rules and don't report twice.
+
+## `export`
+
+`sagaro-rules export --format claude-md [path] [--output CLAUDE.md]` writes the active rules (every layer) as a compact
+Markdown summary, one line per rule with what it flags and the fix. With `--output` it replaces the block between the
+`<!-- sagaro-rules:begin -->` and `<!-- sagaro-rules:end -->` markers and keeps the rest of the file. Claude's
+SessionStart hook injects the same summary, so the export is optional.
+
+## `config`
+
+Your settings ([store.md](store.md#settings)): `sagaro-rules config` shows the effective value of every setting for the
+current repo and where it comes from (default, user, repo); `config get <key>`, `config set <key> <value> [--repo]` and
+`config unset <key> [--repo]` read and change `~/.sagaro/config.yaml` or the repo's `~/.sagaro/repos/<key>/config.yaml`.
+Unknown keys and values are refused with the allowed ones.
+
+```text
+> sagaro-rules config set claude.prePr blockErrors --repo
+claude.prePr is now blockErrors for github.com/contoso/shop (C:\Users\me\.sagaro\repos\github.com\contoso\shop\config.yaml).
+```
 
 ## `serve`
 

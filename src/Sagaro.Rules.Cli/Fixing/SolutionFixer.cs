@@ -16,7 +16,7 @@ internal static class SolutionFixer
     public static async Task<IReadOnlyList<FileFix>> FixAsync(LoadedWorkspace workspace, string? ruleId, CancellationToken cancellationToken)
     {
         List<FileFix> fixes = [];
-        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(workspace.Projects, ProjectRules.For, cancellationToken).ConfigureAwait(false))
+        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(workspace.Projects, workspace.Rules.For, cancellationToken).ConfigureAwait(false))
         {
             List<RuleFinding> fixable = [.. scanned.Findings.Where(f => IsWanted(f, ruleId))];
             if (fixable.Count == 0)
@@ -24,7 +24,7 @@ internal static class SolutionFixer
                 continue;
             }
 
-            CompiledRuleSet rules = ProjectRules.For(scanned.Project);
+            CompiledRuleSet rules = workspace.Rules.For(scanned.Project);
             Document document = scanned.Document;
             Dictionary<string, int> before = Count(fixable);
             for (int pass = 0; pass < MaxPasses && fixable.Count > 0; pass++)

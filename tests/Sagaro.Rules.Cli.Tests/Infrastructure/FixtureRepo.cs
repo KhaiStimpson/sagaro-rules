@@ -28,6 +28,37 @@ internal sealed class FixtureRepo : IAsyncDisposable
         return repo;
     }
 
+    /// <summary>Makes the copy a git repo with one commit and <paramref name="origin"/> as its <c>origin</c> (the store keys it by that URL).</summary>
+    public async Task InitGitAsync(string origin = "git@github.com:Contoso/Shop.git")
+    {
+        foreach (string[] step in new[]
+        {
+            new[] { "init", "-q", "-b", "main" },
+            ["remote", "add", "origin", origin],
+            ["add", "-A"],
+            ["-c", "user.email=test@example.com", "-c", "user.name=test", "-c", "core.autocrlf=false", "commit", "-q", "-m", "init"],
+        })
+        {
+            (int exitCode, string output) = await GitAsync(step);
+            exitCode.ShouldBe(0, output);
+        }
+    }
+
+    public async Task<(int ExitCode, string Output)> GitAsync(params string[] arguments)
+    {
+        ProcessStartInfo start = new("git") { WorkingDirectory = Root, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (string argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using Process process = Process.Start(start)!;
+        Task<string> output = process.StandardOutput.ReadToEndAsync();
+        Task<string> error = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        return (process.ExitCode, await output + await error);
+    }
+
     public string PathOf(string relative) => Path.Combine(Root, relative.Replace('/', Path.DirectorySeparatorChar));
 
     public string Read(string relative) => File.ReadAllText(PathOf(relative)).Replace("\r\n", "\n", StringComparison.Ordinal);

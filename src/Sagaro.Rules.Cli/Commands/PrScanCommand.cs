@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Sagaro.Rules.Cli.Authoring;
 using Sagaro.Rules.Cli.PrScan;
+using Sagaro.Rules.Cli.Workspace;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Discovery;
 using Sagaro.Rules.Core.Inference;
@@ -26,15 +27,17 @@ internal static class PrScanCommand
         Option<int> minCount = new("--min-count") { Description = "Only show fixes suggested at least this many times.", DefaultValueFactory = _ => 2 };
         Option<int?> create = new("--create") { Description = "Write cluster n (as numbered in the list) as a repo rule with the next free id." };
         Option<string> format = CommandSupport.FormatOption("text", "json");
+        Option<string> layer = new("--layer") { Description = "With --create: repo (the default), or a layer of your user store: global or user-repo.", DefaultValueFactory = _ => "repo" };
+        layer.AcceptOnlyFromAmong("repo", "global", "user-repo");
         Command command = new("pr-scan", "Find review suggestions that keep coming back, and turn them into rules.");
-        foreach (Option option in new Option[] { input, github, since, save, repo, minCount, create, format })
+        foreach (Option option in new Option[] { input, github, since, save, repo, minCount, create, format, layer })
         {
             command.Options.Add(option);
         }
 
         command.SetAction((parse, cancellationToken) => RunAsync(
             env,
-            new Request(parse.GetValue(input), parse.GetValue(github), parse.GetValue(since), parse.GetValue(save), parse.GetValue(repo), parse.GetValue(minCount), parse.GetValue(create), parse.GetValue(format)!),
+            new Request(parse.GetValue(input), parse.GetValue(github), parse.GetValue(since), parse.GetValue(save), parse.GetValue(repo), parse.GetValue(minCount), parse.GetValue(create), parse.GetValue(format)!, CommandSupport.ParseLayer(parse.GetValue(layer))),
             cancellationToken));
         return command;
     }
@@ -94,7 +97,7 @@ internal static class PrScanCommand
         List<SuggestionCluster> shown = [.. result.Clusters.Where(c => c.Count >= request.MinCount)];
         if (request.Create is { } n)
         {
-            return await CreateAsync(env, shown, n, repository).ConfigureAwait(false);
+            return await CreateAsync(env, shown, n, repository, request.Layer).ConfigureAwait(false);
         }
 
         if (request.Format == "json")
@@ -157,7 +160,7 @@ internal static class PrScanCommand
         }
     }
 
-    private static async Task<int> CreateAsync(CliEnvironment env, List<SuggestionCluster> shown, int number, string repository)
+    private static async Task<int> CreateAsync(CliEnvironment env, List<SuggestionCluster> shown, int number, string repository, RuleLayer layer)
     {
         if (number < 1 || number > shown.Count)
         {
@@ -169,10 +172,19 @@ internal static class PrScanCommand
         string root = SagaroRoot.Find(repository) ?? repository;
         RuleDraft draft = cluster.Draft;
         draft.CreatedFrom ??= $"review suggestions ({cluster.Summary}; PRs {string.Join(", ", cluster.Suggestions.Select(s => "#" + s.PullRequest).Distinct())})";
-        RuleCreation created = RuleCreator.Create(draft, RuleLayer.Repo, null, root, [], dryRun: false);
-        await env.Output.WriteLineAsync($"Created {created.Id} in {RepoPath.Relative(root, created.Path)}. Run sagaro-rules test to check it, then open a PR.").ConfigureAwait(false);
+        RuleSources sources = RuleSources.For(env.Store, root);
+        RuleCreation created = RuleCreator.Create(draft, layer, null, root, [], dryRun: false, sources);
+        if (created.Error is not null)
+        {
+            await env.Error.WriteLineAsync(created.Error).ConfigureAwait(false);
+            return ExitCodes.UsageError;
+        }
+
+        string where = RuleLayers.IsStore(layer) ? "user store: " + Path.GetRelativePath(sources.Store!.Home, created.Path).Replace('\\', '/') : RepoPath.Relative(root, created.Path);
+        string next = RuleLayers.IsStore(layer) ? "Run sagaro-rules test to check it; sagaro-rules promote " + created.Id + " moves it into the repo." : "Run sagaro-rules test to check it, then open a PR.";
+        await env.Output.WriteLineAsync($"Created {created.Id} in {where}. {next}").ConfigureAwait(false);
         return ExitCodes.Ok;
     }
 
-    private sealed record Request(string? Input, string? GitHub, DateTimeOffset? Since, string? Save, string? Repository, int MinCount, int? Create, string Format);
+    private sealed record Request(string? Input, string? GitHub, DateTimeOffset? Since, string? Save, string? Repository, int MinCount, int? Create, string Format, RuleLayer Layer);
 }

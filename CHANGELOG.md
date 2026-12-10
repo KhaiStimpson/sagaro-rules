@@ -4,6 +4,17 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- **User rule store** (`~/.sagaro`, `SAGARO_HOME` overrides it; [docs/store.md](docs/store.md)): global, user repo and user project layers below the repo's two, keyed by the repo's normalized `origin` URL so clones and worktrees share them. Store baselines and `dismissed.yaml` merge with the repo's. Settings in `~/.sagaro/config.yaml`, overridden per repo; JSON schemas for `config.yaml` and `repos.yaml`.
+- **CLI**: every command reads the store (`--no-store`, `SAGARO_NO_STORE=1` or `store.enabled: false` to switch it off). New `check` (the solution, `--files`, or `--changed-since <ref>`; text or JSON; baselines respected), `list` (every rule with its layer and whether it runs), `promote` (store → repo with a repo id, examples checked; `--pr` opens a rule PR), `adopt` (repo → store), `export --format claude-md`, and `config`. `discover --accept`, `pr-scan --create` and `baseline` can target the store.
+- **Serve protocol v2**: store layers in `listRules`, `createRule` and `readRule`, `shadowedBy`, and the store's key in `workspaceLoaded`; v1 clients keep v1 behaviour.
+
+### Changed
+
+- **Layering is by explicit layer, not folder depth.** The analyzer reads each rule file's layer from `AdditionalFiles` metadata (`SagaroLayer`); files without it are layered as before. A repo rule with a store rule's id shadows it (and `check` warns); a store rule identical to a repo rule is skipped.
+- New repo and project rules take ids from `SR0001`–`SR3999`; `SR4000`–`SR4999` are for the store. Existing rules anywhere in `SR0001`–`SR4999` keep working.
+
 ## [0.1.0] - Unreleased
 
 The first release: rules as YAML files, run by a Roslyn analyzer package, with a CLI, extensions for VS Code and Visual Studio 2026, and a GitHub PR bot. Built and verified; not yet published to a feed or a Marketplace.

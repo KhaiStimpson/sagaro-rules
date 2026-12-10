@@ -31,12 +31,13 @@ Matching follows symbols, not text: `string.`, `String.`, `System.String.`, `usi
 |---|---|
 | **Rule kinds** | `match` an expression, a statement or an attribute (or a list of them), optionally with `replace` for a code fix and Fix All. `require`: every controller has `[Authorize]` or `[AllowAnonymous]`. `forbid`: the Domain project doesn't use EF Core. ([rule format](docs/rule-format.md)) |
 | **Layers** | Rules in the repo root's `.sagaro/rules/` apply to every project; a project's own `.sagaro/rules/` adds to them and overrides the same id. No csproj edits. |
+| **Your own rules** | A user store at `~/.sagaro` adds global, per-repo and per-project layers below the repo's, with no package and no `.sagaro` folder in the repo. Repo rules still win; `promote` moves a rule into the repo, `adopt` copies the repo's into the store. ([store](docs/store.md)) |
 | **Ordinary diagnostics** | Each rule has its own id from `SR0001`–`SR4999`, so `.editorconfig` severity, `#pragma` and `NoWarn` work as usual. Help links go to a page per diagnostic, or to the rule's own `helpUrl`. |
 | **Baselines** | `sagaro-rules baseline SR0001` records today's violations; they're reported as hidden, new ones at full severity, and the file only shrinks. |
 | **Discovery** | Rules your code already implies: a wrapper that call sites bypass (`SR9000` in the IDE), inconsistencies such as `""` vs `string.Empty`, and layer leaks. Accept one as a rule, or dismiss it to `.sagaro/dismissed.yaml`. |
 | **Before → after inference** | Paste the code before and after a change, and the rule is worked out from the difference. No LLM: the same input always gives the same rule. |
 | **IDE extensions** | VS Code and Visual Studio 2026 add a rule editor with a live "matches N places" preview, inference and a discovery panel. The analyzers, fixes and Ctrl+. *create rule* work without them. |
-| **CLI** | `sagaro-rules test` (CI), `discover`, `fix-all`, `baseline`, `pr-scan`, and `serve` for the extensions. ([cli](docs/cli.md)) |
+| **CLI** | `sagaro-rules test` (CI), `check` (findings, or only what changed since a ref), `list`, `discover`, `fix-all`, `baseline`, `pr-scan`, `promote`, `adopt`, `export`, `config`, and `serve` for the extensions. ([cli](docs/cli.md)) |
 | **PR bot** | A GitHub App: `/rule warn "..."` on a review comment, or a suggestion block with `/rule replace`, opens a PR that adds the rule. Fixes reviewers keep suggesting become rule PRs too. ([pr-bot](docs/pr-bot.md)) |
 
 ## See it working
@@ -100,8 +101,9 @@ To try it on this repo: open `samples/Bookings/Bookings.slnx` and look at the Pr
 | [rule-format.md](docs/rule-format.md) | Rule format v1: every key, pattern kinds, how matching works, the YAML subset |
 | [diagnostics/](docs/diagnostics/README.md) | What each diagnostic means: [rules](docs/diagnostics/rule.md), [SR9000](docs/diagnostics/SR9000.md), [SR9999](docs/diagnostics/SR9999.md) |
 | [rules/](docs/rules/README.md) | A generated docs page for each of your rules |
+| [store.md](docs/store.md) | The user rule store (`~/.sagaro`): layers, repo key, ids, settings, promote/adopt, local builds |
 | [cli.md](docs/cli.md) | The `sagaro-rules` commands, exit codes, baselines and fingerprints |
-| [protocol.md](docs/protocol.md) | The `serve` JSON-RPC protocol v1 between the server and the extensions |
+| [protocol.md](docs/protocol.md) | The `serve` JSON-RPC protocol (v2) between the server and the extensions |
 | [pr-bot.md](docs/pr-bot.md) | The GitHub App: commands, replay, configuration, setup |
 | [packaging.md](docs/packaging.md) | What's in the package and how rule files reach the analyzer |
 | [releasing.md](docs/releasing.md) | Versioning and cutting a release |
@@ -119,20 +121,20 @@ To try it on this repo: open `samples/Bookings/Bookings.slnx` and look at the Pr
 src/Sagaro.Rules.Core/        rules (parse, load, layer), pattern compiler + matcher, inference, discovery, baselines, rule file writer; no host glue
 src/Sagaro.Rules.Engine/      analyzer, code fixes, create-rule refactoring, discovery (SR9000); Roslyn host glue over Core
 src/Sagaro.Rules.Package/     packs the Sagaro.Rules NuGet package: Engine + Core as analyzers, buildTransitive rule wiring
-src/Sagaro.Rules.Cli/         the sagaro-rules tool: test, discover, fix-all, baseline, pr-scan, serve
+src/Sagaro.Rules.Cli/         the sagaro-rules tool: test, check, list, discover, fix-all, baseline, pr-scan, promote, adopt, export, config, serve
 src/Sagaro.Rules.PrBot/       the GitHub App (ASP.NET Core): /rule comments, suggestion blocks, mining merged suggestions
 extensions/webview/           the rule editor and discovery panel (Preact + Gauge), shared by both extensions
 extensions/vscode/            the VS Code extension: hosts the webview, runs the bundled server, reloads projects for new rules
 extensions/vs/                the Visual Studio 2026 VSIX: the same webview in WebView2, the same server
 extensions/marketplace/       Marketplace listing copy
-schema/                       sagaro-rule.schema.json, for editor completion and validation of rule files
+schema/                       JSON schemas for rule files and the user store's config.yaml and repos.yaml
 tests/                        Core, Engine, Package, Cli, PrBot and Samples tests, plus the shared Testing kit
 samples/                      a stand-in customer repo: Contoso.Orders(.Api), Bookings (the dogfood app), PackageConsumer
 tools/                        pack-and-verify.ps1, prbot-replay, bench, screenshots
 assets/icon/                  the product icon
 ```
 
-Core and Engine target `netstandard2.0` on Roslyn 4.8.0, so they load in VS 2026, C# Dev Kit and `dotnet build`. Rule ids come from the pool `SR0001`–`SR4999`; `SR5000`–`SR8999` are kept for rule packs; `SR9000` is a discovery suggestion and `SR9999` an invalid rule file.
+Core and Engine target `netstandard2.0` on Roslyn 4.8.0, so they load in VS 2026, C# Dev Kit and `dotnet build`. Rule ids come from the pool `SR0001`–`SR4999` (new repo rules take `SR0001`–`SR3999`, new store rules `SR4000`–`SR4999`); `SR5000`–`SR8999` are kept for rule packs; `SR9000` is a discovery suggestion and `SR9999` an invalid rule file.
 
 ## Build and test
 

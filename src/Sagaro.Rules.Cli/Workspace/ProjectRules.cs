@@ -1,11 +1,11 @@
 using Microsoft.CodeAnalysis;
-using Sagaro.Rules.Core.Evaluation;
+using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Cli.Workspace;
 
 /// <summary>
-/// The rule files a project runs, read from disk so a rule created or edited after the load counts at once.
+/// The repo's rule files a project runs (the store's come from <see cref="RuleSources"/>), read from disk so a rule created or edited after the load counts at once.
 /// The folders are the ones the package wires in: the project's own <c>.sagaro/rules/</c>, the root's (found as the
 /// package finds it), and any other <c>.sagaro/rules/</c> folder the project's AdditionalFiles already point at.
 /// </summary>
@@ -35,8 +35,14 @@ internal static class ProjectRules
         return [.. folders.Select(f => Path.GetFullPath(f).TrimEnd(Path.DirectorySeparatorChar)).Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
-    /// <summary>Every <c>*.yaml</c>/<c>*.yml</c> under each folder's <c>.sagaro/rules/</c>, in path order.</summary>
-    public static IReadOnlyList<RuleFile> Read(IEnumerable<string> baseDirectories)
+    /// <summary>Every <c>*.yaml</c>/<c>*.yml</c> under each folder's <c>.sagaro/rules/</c>, in path order (layers from the paths).</summary>
+    public static IReadOnlyList<RuleFile> Read(IEnumerable<string> baseDirectories) => Read(baseDirectories, projectDirectory: null);
+
+    /// <summary>
+    /// As <see cref="Read(IEnumerable{string})"/>, with explicit layers: the folder <paramref name="projectDirectory"/> is
+    /// the project layer, every other folder the repo layer.
+    /// </summary>
+    public static IReadOnlyList<RuleFile> Read(IEnumerable<string> baseDirectories, string? projectDirectory)
     {
         List<RuleFile> files = [];
         foreach (string baseDirectory in baseDirectories)
@@ -53,7 +59,11 @@ internal static class ProjectRules
             {
                 try
                 {
-                    files.Add(new RuleFile(file, File.ReadAllText(file)));
+                    RuleLayer? layer = projectDirectory is null ? null
+                        : string.Equals(Path.GetFullPath(baseDirectory).TrimEnd(Path.DirectorySeparatorChar), Path.GetFullPath(projectDirectory).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)
+                            ? RuleLayer.Project
+                            : RuleLayer.Repo;
+                    files.Add(new RuleFile(file, File.ReadAllText(file), layer));
                 }
                 catch (IOException)
                 {
@@ -65,12 +75,6 @@ internal static class ProjectRules
         return files;
     }
 
-    public static IReadOnlyList<RuleFile> FilesFor(Project project) => Read(BaseDirectories(project));
-
-    /// <summary>The compiled rules for <paramref name="project"/> (cached on the files' content).</summary>
-    public static CompiledRuleSet For(Project project) => CompiledRuleSetCache.GetOrCreate(FilesFor(project));
-
-    /// <summary>The compiled rules for <paramref name="project"/> plus one in-memory rule file (a draft being previewed).</summary>
-    public static CompiledRuleSet WithDraft(Project project, RuleFile draft) =>
-        CompiledRuleSet.Create(FilesFor(project).Where(f => !string.Equals(f.Path, draft.Path, StringComparison.OrdinalIgnoreCase)).Append(draft));
+    /// <summary>The repo's rule files for <paramref name="project"/>: its own folder is the project layer, the others the repo layer. The store is added by <see cref="RuleSources"/>.</summary>
+    public static IReadOnlyList<RuleFile> FilesFor(Project project) => Read(BaseDirectories(project), Path.GetDirectoryName(project.FilePath));
 }

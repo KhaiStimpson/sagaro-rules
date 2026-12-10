@@ -13,13 +13,13 @@ namespace Sagaro.Rules.Cli.Testing;
 /// </summary>
 internal static class RuleTestRunner
 {
-    public static async Task<RuleTestReport> RunAsync(IReadOnlyList<Project> projects, CancellationToken cancellationToken)
+    public static async Task<RuleTestReport> RunAsync(IReadOnlyList<Project> projects, RuleSources sources, CancellationToken cancellationToken)
     {
         Dictionary<string, (Rule Rule, Project Project, bool InScope)> rules = new(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, RuleProblem> problems = new(StringComparer.Ordinal);
         foreach (Project project in projects)
         {
-            RuleLoadResult loaded = RuleLoader.Load(ProjectRules.FilesFor(project));
+            RuleLoadResult loaded = sources.Load(project);
             foreach (RuleLoadError error in CompiledRuleSet.Create(loaded).Errors)
             {
                 problems.TryAdd(error.Path + "|" + error.Line + "|" + error.Message, new RuleProblem(error.Path, error.Line, error.IsWarning, error.Message));
