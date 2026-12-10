@@ -98,7 +98,12 @@ export type HoverLinks = {
 
 /** The hover's Markdown: one short block per rule. */
 export function ruleHoverMarkdown(origin: RuleOrigin, links: HoverLinks): string {
-  const text: LayerText = LAYER_TEXT[origin.layer];
+  // A newer server may report a layer this extension doesn't know yet: show its name rather than throw.
+  const text: LayerText = LAYER_TEXT[origin.layer] ?? {
+    label: origin.layer,
+    hint: origin.layer,
+    badge: origin.layer,
+  };
   const lines: string[] = [];
   lines.push(`**Sagaro rule ${origin.id}**${origin.title ? `: ${escapeMarkdown(origin.title)}` : ""}`);
   lines.push(`Layer: ${escapeMarkdown(text.badge)} (${escapeMarkdown(text.hint.toLowerCase())})`);

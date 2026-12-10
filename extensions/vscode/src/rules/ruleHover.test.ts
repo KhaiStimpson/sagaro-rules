@@ -4,6 +4,7 @@ import {
   defaultStoreHome,
   isSagaroRuleId,
   parseStoreReference,
+  type RuleOrigin,
   ruleHoverMarkdown,
   ruleOrigin,
 } from "./ruleHover";
@@ -105,6 +106,14 @@ describe("ruleHoverMarkdown", () => {
     );
     expect(markdown).not.toContain("Status:");
     expect(markdown).toContain("[Show in the Rules view](command:sagaroRules.showRules?%5B%22SR4001%22%5D)");
+  });
+
+  it("shows a layer it doesn't know by its name", () => {
+    const markdown = ruleHoverMarkdown(
+      { id: "SR4001", layer: "team" as RuleOrigin["layer"], path: STORE_RULE },
+      links,
+    );
+    expect(markdown).toContain("Layer: team (team)");
   });
 
   it("says what shadows the rule, with a link to it", () => {
