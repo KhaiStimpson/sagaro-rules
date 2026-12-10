@@ -115,11 +115,25 @@ internal static class WorkspaceLoader
             referenced.UnionWith(project.ProjectReferences.Select(r => r.ProjectId));
         }
 
-        return [.. solution.Projects
+        // Analyzed: every project nothing else references (unless it is only an analyzer), and what those reference.
+        // The rest (an analyzer project and the projects only it references, such as the engine's Core) is not analyzed.
+        Queue<ProjectId> queue = new(solution.Projects
             .Where(p => !referenced.Contains(p.Id))
-            .Where(p => (p.OutputFilePath is { } output && analyzerPaths.Contains(Path.GetFullPath(output)))
-                || analyzerNames.Contains(p.AssemblyName))
-            .Select(p => p.Id)];
+            .Where(p => !((p.OutputFilePath is { } output && analyzerPaths.Contains(Path.GetFullPath(output))) || analyzerNames.Contains(p.AssemblyName)))
+            .Select(p => p.Id));
+        HashSet<ProjectId> analyzed = [];
+        while (queue.TryDequeue(out ProjectId? id))
+        {
+            if (analyzed.Add(id) && solution.GetProject(id) is { } project)
+            {
+                foreach (ProjectReference reference in project.ProjectReferences)
+                {
+                    queue.Enqueue(reference.ProjectId);
+                }
+            }
+        }
+
+        return [.. solution.ProjectIds.Where(id => !analyzed.Contains(id))];
     }
 
     private static bool IsFullyLoaded(Project project, List<WorkspaceDiagnostic> diagnostics)

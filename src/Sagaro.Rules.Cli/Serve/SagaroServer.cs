@@ -36,7 +36,7 @@ internal sealed class SagaroServer : IDisposable
     public const int WorkspaceNotLoadedCode = -32002;
 
     private static readonly string[] Methods =
-        ["initialize", "shutdown", "previewMatches", "inferRule", "generalizeSelection", "discover", "dismissSuggestion", "createRule", "listRules", "runExamples", "validateRule"];
+        ["initialize", "shutdown", "previewMatches", "inferRule", "generalizeSelection", "discover", "dismissSuggestion", "createRule", "listRules", "listProjects", "readRule", "runExamples", "validateRule"];
 
     private static readonly string[] Notifications =
         ["exit", "sagaro/progress", "sagaro/workspaceLoaded", "sagaro/solutionChanged", "sagaro/rulesChanged", "sagaro/didChange", "sagaro/didChangeWatchedFiles"];
@@ -403,6 +403,49 @@ internal sealed class SagaroServer : IDisposable
         {
             Rules = [.. byPath.Values.OrderBy(r => r.Id, StringComparer.Ordinal).ThenBy(r => r.Path, StringComparer.OrdinalIgnoreCase)],
             Errors = [.. errors.Values],
+        };
+    }
+
+    [JsonRpcMethod("listProjects", UseSingleObjectParameterDeserialization = true)]
+    public async Task<ListProjectsResult> ListProjectsAsync(object? parameters = null, CancellationToken cancellationToken = default)
+    {
+        _ = parameters;
+        LoadedWorkspace workspace = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        return new ListProjectsResult
+        {
+            Projects = [.. workspace.ProjectsIn(_host.Current.Solution)
+                .Where(p => p.FilePath is not null)
+                .DistinctBy(p => p.FilePath, StringComparer.OrdinalIgnoreCase)
+                .Select(p => new ProjectInfoDto { Name = p.AssemblyName, Path = p.FilePath! })],
+        };
+    }
+
+    [JsonRpcMethod("readRule", UseSingleObjectParameterDeserialization = true)]
+    public async Task<ReadRuleResult> ReadRuleAsync(ReadRuleParams parameters, CancellationToken cancellationToken)
+    {
+        LoadedWorkspace workspace = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        string path = Path.GetFullPath(parameters.Path);
+        if (!File.Exists(path))
+        {
+            throw new LocalRpcException($"{Path.GetFileName(path)} doesn't exist any more.") { ErrorCode = -32602 };
+        }
+
+        string text = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+        RuleParseResult parsed = RuleParser.Parse(path, text);
+        if (parsed.Rule is not { } rule)
+        {
+            throw new LocalRpcException($"{Path.GetFileName(path)} has no id, so it can't be edited here. Add a line like 'id: SR0001'.") { ErrorCode = -32602 };
+        }
+
+        string baseDirectory = rule.BaseDirectory.Replace('/', Path.DirectorySeparatorChar);
+        Project? project = workspace.ProjectsIn(_host.Current.Solution)
+            .FirstOrDefault(p => p.FilePath is not null && string.Equals(Path.GetDirectoryName(p.FilePath), baseDirectory, StringComparison.OrdinalIgnoreCase));
+        return new ReadRuleResult
+        {
+            Draft = ProtocolMapper.FromRule(rule),
+            Layer = project is null ? "repo" : "project",
+            ProjectPath = project?.FilePath,
+            Errors = [.. parsed.Errors.Select(e => ProtocolMapper.ToError(e, text))],
         };
     }
 

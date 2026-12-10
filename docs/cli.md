@@ -1,0 +1,271 @@
+# `sagaro-rules` command line
+
+`sagaro-rules` runs your rules outside the IDE: their examples in CI, discovery, fix-all, baselines, PR mining, and the
+JSON-RPC server the IDE extensions talk to. It is a .NET tool (`Sagaro.Rules.Cli`, `src/Sagaro.Rules.Cli`).
+
+```powershell
+dotnet pack src/Sagaro.Rules.Cli -c Release                     # artifacts/packages/Sagaro.Rules.Cli.<version>.nupkg
+dotnet tool install --tool-path .tools Sagaro.Rules.Cli --add-source artifacts/packages
+.tools/sagaro-rules --help
+```
+
+Every command takes the solution to load as its first argument: a `.sln`, `.slnx`, `.slnf` or `.csproj`, or a folder
+that holds exactly one solution (else exactly one project). Without it, the current folder is used. The tool loads the
+code with MSBuildWorkspace and never restores or builds: run `dotnet restore` first. A project that didn't load fully
+is named in a warning (on stderr), and results for it may be incomplete.
+
+Rules are read from disk the way the `Sagaro.Rules` package wires them, so a project doesn't need the package for the
+CLI to see its rules: the project's own `.sagaro/rules/`, and the root's. **The root** is found the same way the package
+finds it ([packaging.md](packaging.md)): the nearest folder that has a `.sagaro` folder, never above the folder that
+holds `.git` (`SagaroRoot` in Core is the one implementation). Baselines and `dismissed.yaml` live in the root's `.sagaro/`.
+
+Output is plain text for people (the answer first, then the evidence; colour only on a terminal, never on its own, and
+never with `NO_COLOR` set) or `--format json` for machines. Progress and warnings go to stderr.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Done: everything passed, or the command did what was asked. |
+| 1 | Failures: a rule's example failed or a rule file can't run (`test`); new violations of an error rule (`baseline status`). |
+| 2 | Usage or configuration: an unknown option or id, two solutions to choose from, a baseline that already exists. |
+| 3 | The solution or project didn't load (or GitHub couldn't be reached, for `pr-scan --github`). |
+
+## `test` (what CI runs)
+
+Runs every rule's `examples` (bad → exactly one finding, good → none, fix(bad) == good) and checks every rule file for
+the problems the analyzer reports as SR9999. Each rule's examples compile against the references of a project the rule
+applies to; when they need that project's own code (an internal wrapper such as `IsBlank()`), they run again with its source.
+
+```text
+> sagaro-rules test samples
+Loading Samples.slnx...
+All 4 rules pass their examples.
+
+PASS  SR0002  Don't use DateTime.Now  (.sagaro/rules/SR0002-no-datetime-now.yaml)
+PASS  SR0003  Don't new up HttpClient  (Contoso.Orders/.sagaro/rules/SR0003-no-new-httpclient.yaml)
+PASS  SR0010  Controllers need [Authorize] or [AllowAnonymous]  (Contoso.Orders.Api/.sagaro/rules/SR0010-controllers-need-auth.yaml)
+PASS  SR0011  Use ArgumentNullException.ThrowIfNull  (Contoso.Orders.Api/.sagaro/rules/SR0011-throw-if-null.yaml)
+```
+
+A failure says why, in the words the examples runner uses:
+
+```text
+1 of 3 rules failed its examples.
+
+PASS  SR0001  Use IsBlank() instead of string.IsNullOrWhiteSpace  (.sagaro/rules/SR0001-use-isblank.yaml)
+FAIL  SR0002  Don't use DateTime.Now  (.sagaro/rules/SR0002-no-datetime-now.yaml)
+      The bad example should produce exactly one SR0002 finding, but it produced none.
+PASS  SR0003  Don't new up HttpClient  (src/Shop.Web/.sagaro/rules/SR0003-no-new-httpclient.yaml)
+```
+
+(The samples output above comes from a temp copy of `samples/` with a `Samples.slnx` added; `samples/` itself has no solution.)
+
+## `discover`
+
+Rules your code already follows: unused wrappers, inconsistencies, layer leaks ([design.md](design.md) 8.3). Suggestions
+that a rule already covers, or that are in `.sagaro/dismissed.yaml`, aren't shown (`--include-dismissed` shows them).
+`--format markdown` gives the same report for a PR comment or wiki page.
+
+```text
+> sagaro-rules discover samples
+Sagaro Rules found 1 suggestion.
+
+1. Use IsBlank() instead of string.IsNullOrWhiteSpace  (unused wrapper)
+   IsBlank() wraps string.IsNullOrWhiteSpace(), but 5 call sites in 2 files still call it directly.
+   id: unused-wrapper-727507ef59395bf1
+   evidence: 5 call sites in 2 files call string.IsNullOrWhiteSpace directly
+     Contoso.Orders/CustomerValidator.cs:9:13  if (IsNullOrWhiteSpace(email)) yield return "Email is required";
+     Contoso.Orders/CustomerValidator.cs:10:13  if (IsNullOrWhiteSpace(phone)) yield return "Phone is required";
+     Contoso.Orders/OrderService.cs:9:13  if (string.IsNullOrWhiteSpace(customerName))
+     Contoso.Orders/OrderService.cs:12:13  if (String.IsNullOrWhiteSpace(reference))
+     Contoso.Orders/OrderService.cs:20:13  if (System.String.IsNullOrWhiteSpace(trackingCode?.Trim() ?? ""))
+
+Accept one with: sagaro-rules discover --accept <id> [--layer project]. Hide one with: sagaro-rules discover --dismiss <id> --reason "...".
+```
+
+| Option | Effect |
+|---|---|
+| `--accept <id> [--layer repo\|project]` | Writes the suggestion as a rule file with the next free id: in the root's `.sagaro/rules/` (repo, the default) or next to the csproj the evidence is in (project). |
+| `--dismiss <id> [--reason "..."]` | Adds the suggestion to `.sagaro/dismissed.yaml` (with your user name and the reason), so it isn't suggested again. |
+| `--format text\|markdown\|json` | JSON uses the same suggestion shape as the server (see [protocol.md](protocol.md)). |
+
+```text
+> sagaro-rules discover samples --accept unused-wrapper-727507ef59395bf1
+Created SR0001 in .sagaro/rules/SR0001-use-isblank-instead-of-string-isnullorwh.yaml. Run sagaro-rules test to check it.
+```
+
+## `fix-all`
+
+Applies every replace rule's fix across the solution, one pass per document with each `using` added once (the same
+`RuleFixer` the IDE's Fix All uses), repeating while nested matches remain. `--rule SR0001` limits it to one rule;
+`--dry-run` prints a unified diff and changes nothing. `require` rules aren't fixed here: their fix is a choice between
+attributes (`[Authorize]` or `[AllowAnonymous]`), which belongs in the IDE.
+
+```text
+> sagaro-rules fix-all samples --dry-run
+Would make 6 fixes in 3 files (dry run: nothing was changed).
+
+  SR0001: 5 fixes
+  SR0011: 1 fix
+
+--- a/Contoso.Orders/CustomerValidator.cs
++++ b/Contoso.Orders/CustomerValidator.cs
+@@ -1,3 +1,4 @@
++using Contoso.Orders.Extensions;
+ using static System.String;
+ 
+ namespace Contoso.Orders;
+@@ -6,8 +7,8 @@
+ {
+     public static IEnumerable<string> Validate(string? email, string? phone)
+     {
+-        if (IsNullOrWhiteSpace(email)) yield return "Email is required";
+-        if (IsNullOrWhiteSpace(phone)) yield return "Phone is required";
++        if (email.IsBlank()) yield return "Email is required";
++        if (phone.IsBlank()) yield return "Phone is required";
+ 
+         // Not a match: a different IsNullOrWhiteSpace that happens to share the name.
+         if (Legacy.IsNullOrWhiteSpace(phone)) yield return "Legacy check failed";
+--- a/Contoso.Orders.Api/ReportFormatter.cs
++++ b/Contoso.Orders.Api/ReportFormatter.cs
+@@ -5,7 +5,7 @@
+     public string Format(string? customer)
+     {
+         // SR0011 on purpose: the old null check that ArgumentNullException.ThrowIfNull replaces.
+-        if (customer == null) throw new ArgumentNullException(nameof(customer));
++        System.ArgumentNullException.ThrowIfNull(customer);
+ 
+         return $"Report for {customer}";
+     }
+```
+
+(Shortened; `OrderService.cs` got three more fixes.) Without `--dry-run` it writes the files and lists them with the
+fixes per rule.
+
+## `baseline`
+
+Turning a rule on in a big codebase shouldn't produce 2,000 warnings at once ([design.md](design.md) 10). A baseline records
+a rule's current violations in `.sagaro/baseline/<id>.json`; the analyzer reports those as **hidden** (in the IDE and
+in `dotnet build`) and new ones at the rule's full severity. A baseline only ever shrinks.
+
+| Command | Effect |
+|---|---|
+| `baseline SR0002` | Records today's violations of SR0002. Refuses if a baseline exists (use `--update`, or `--force` to re-record). |
+| `baseline --all` | Every rule that has violations and no baseline yet. |
+| `baseline SR0002 --update` (or `--all --update`) | Keeps only the entries that still occur. Never adds new ones; prints the burn-down. |
+| `baseline status` | Burn-down for every baseline; exits 1 when an error rule has violations that aren't baselined. |
+
+```text
+> sagaro-rules baseline SR0002 samples
+SR0002: baselined 1 violation in 1 file (.sagaro/baseline/SR0002.json). They're reported as hidden; new ones keep the rule's severity.
+
+> sagaro-rules baseline status samples
+1 of 1 baselined violations remain (0 fixed) across 1 baseline.
+
+  SR0002: 1 baselined → 1 (0 fixed).
+
+> sagaro-rules baseline SR0001 --update        # illustrative: a bigger repo, a month later
+SR0001: 42 baselined → 37 (5 fixed). 3 new violations are NOT baselined.
+```
+
+The file is sorted so it diffs cleanly:
+
+```json
+{
+  "ruleId": "SR0002",
+  "entries": [
+    { "file": "Contoso.Orders/OrderService.cs", "fingerprint": "2c3a13abcd2c5d6c9d59f16b656f6f7f", "snippet": "DateTime.Now" }
+  ]
+}
+```
+
+### Fingerprints
+
+A violation is identified by SHA-256 (first 16 bytes, hex) of: the rule id; the file relative to the repo root (forward
+slashes); the **enclosing member** from syntax (`OrderService.Create`: types and member name, no namespace, no signature);
+the matched code as its **tokens joined by single spaces** (so whitespace, comments and line breaks don't count); and its
+**occurrence index** among identical matches (same rule, member and code) in that file, in source order.
+
+- Lines added or removed anywhere, reformatting, and edits to other code keep the fingerprint: the baseline still matches.
+- A second identical violation in the same member gets the next index, so it is new and shown at full severity. (If it is
+  added *above* the baselined one, the two swap identities; the count stays right, one is hidden and one is shown.)
+- An identical violation in another member or file is new.
+- Moving code to another file or member, or renaming the member, makes it new. Baselines only shrink, so this errs towards
+  showing a violation rather than hiding one.
+
+Core holds the model (`Sagaro.Rules.Core.Baselines`: `BaselineFile`, `BaselineFingerprint`, `BaselineSet`, `BaselineUpdate`,
+with a small dependency-free JSON reader so the analyzer package stays dependency-free). The analyzer reads
+`.sagaro/baseline/*.json` from AdditionalFiles (the package already wires them) and takes the repo root from the
+baseline file's own path. A `.editorconfig` severity override for a rule still applies to its baselined findings.
+
+## `pr-scan`
+
+Repetition mining ([design.md](design.md) 8.4): review suggestions that keep coming back become rules. Each
+` ```suggestion ` block in a review comment is paired with the code it replaces (the file at the commented commit via
+`git show <commit>:<path>` when the clone has it, else the comment's `diff_hunk`), normalized to a rule, and clustered.
+
+```text
+> sagaro-rules pr-scan --input review-comments.json --min-count 1
+2 fixes keep coming back (6 review comments, 5 with suggestions).
+
+1. Suggested 4 times by 3 reviewers. Create a rule?  sagaro-rules pr-scan ... --create 1
+   string.IsNullOrWhiteSpace($name$)  ->  $name$.IsBlank()
+   Reviewers: alice, bob, carol. PRs: #12, #15, #19, #23.
+   | # Created by Sagaro Rules from string.IsNullOrWhiteSpace(name) → name.IsBlank()
+   | id: SRxxxx
+   | title: "Use $name$.IsBlank() instead of string.IsNullOrWhiteSpace"
+   | severity: warning            # error | warning | info | hidden
+   | message: "Use $name$.IsBlank() instead of string.IsNullOrWhiteSpace"
+   | match: "string.IsNullOrWhiteSpace($name$)"
+   | replace: "$name$.IsBlank()"
+
+2. Suggested 1 time by 1 reviewer. Create a rule?  sagaro-rules pr-scan ... --create 2
+   Items.Count() > 0  ->  Items.Any()
+   ...
+```
+
+| Option | Effect |
+|---|---|
+| `--input <file>` | A JSON array of review comments (format below). |
+| `--github owner/repo [--since 2026-09-01] [--save comments.json]` | Fetches the review comments of PRs merged since the date (default: 90 days ago) with the GitHub REST API (`GET /repos/{owner}/{repo}/pulls?state=closed`, then `/pulls/{n}/comments`), using `GITHUB_TOKEN` when set. `--save` keeps the JSON for `--input`. |
+| `--repo <folder>` | The local clone (default: the current folder), for `git show` and for where `--create` writes. |
+| `--min-count <n>` | Only clusters suggested at least n times (default 2). |
+| `--create <n>` | Writes cluster n as a repo rule with the next free id. Open a PR with it: rules are reviewed like code. |
+
+**Input format**: the objects GitHub's [list review comments](https://docs.github.com/rest/pulls/comments) API returns
+(extra fields are ignored). Used: `body` (holds the ` ```suggestion ` blocks), `path`, `line` and `start_line` (the
+commented range in `commit_id`; null when the comment is outdated), `original_line`, `original_start_line` and
+`original_commit_id` (used when `line` is null), `diff_hunk`, `user.login` (the reviewer), and `pull_request_url`
+(the PR number is its last segment; a hand-made file may give `pull_request_number` instead). Example:
+`tests/Sagaro.Rules.Cli.Tests/Recorded/github-review-comments.json`.
+
+## `serve`
+
+The JSON-RPC server the VS Code and Visual Studio extensions use: JSON-RPC 2.0 over stdin/stdout with LSP
+`Content-Length` framing, logs on stderr, exits on `exit` or when stdin closes. The protocol is in [protocol.md](protocol.md).
+
+### Bundling the server in an extension
+
+```powershell
+dotnet publish src/Sagaro.Rules.Cli -c Release -p:PublishProfile=server     # artifacts/server/ (~22 MB, 60 files)
+```
+
+The `server` publish profile (`src/Sagaro.Rules.Cli/Properties/PublishProfiles/server.pubxml`) makes a framework-dependent,
+any-CPU build with English resources only and no apphost; it keeps the `BuildHost-netcore` and `BuildHost-net472`
+folders MSBuildWorkspace needs. Copy the folder into the extension as `server/` and launch it as
+
+```text
+dotnet <extension folder>/server/sagaro-rules.dll serve
+```
+
+with the workspace folder as the working directory. Resolution order: the `sagaro-rules.serverPath` setting, then the
+bundled server, then `sagaro-rules` on PATH (the tool). It needs the .NET 10 runtime (it rolls forward to newer majors) and
+an SDK for MSBuild; the workspace's `global.json` decides which SDK's MSBuild loads.
+
+## `bench` (hidden)
+
+`sagaro-rules bench <solution> [--rules <folder>] [--iterations 3] [--format json]` measures load time, rule set
+compile time (cold, warm, cache hit), compiling every project, whole-solution evaluation and per-document cost.
+`tools/bench/rules/` is a realistic 15-rule set; `tools/bench/build-delta.ps1` measures `dotnet build` with and
+without the analyzer. Results: [performance.md](performance.md).

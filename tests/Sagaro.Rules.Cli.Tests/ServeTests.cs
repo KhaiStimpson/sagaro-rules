@@ -152,6 +152,49 @@ public sealed class ServeTests
     }
 
     [Fact]
+    public async Task Given_a_loaded_workspace_When_listing_projects_Then_each_has_its_assembly_name_and_csproj()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        await using ServeClient serve = await StartAsync(repo);
+
+        JToken result = await serve.Rpc.InvokeWithCancellationAsync<JToken>("listProjects", [], TestContext.Current.CancellationToken);
+
+        result["projects"]!.Select(p => (p["name"]!.Value<string>(), p["path"]!.Value<string>())).ShouldBe(
+            [("Shop.Core", repo.PathOf("src/Shop.Core/Shop.Core.csproj")), ("Shop.Web", repo.PathOf("src/Shop.Web/Shop.Web.csproj"))]);
+    }
+
+    [Fact]
+    public async Task Given_a_project_rule_file_When_reading_it_Then_the_draft_its_layer_and_project_come_back()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        await using ServeClient serve = await StartAsync(repo);
+
+        JToken result = await serve.RequestAsync("readRule", new { path = repo.PathOf("src/Shop.Web/.sagaro/rules/SR0003-no-new-httpclient.yaml") });
+
+        result["draft"]!["id"]!.Value<string>().ShouldBe("SR0003");
+        result["draft"]!["examples"]!["bad"]!.Value<string>()!.ShouldContain("new System.Net.Http.HttpClient()");
+        result["layer"]!.Value<string>().ShouldBe("project");
+        result["projectPath"]!.Value<string>().ShouldBe(repo.PathOf("src/Shop.Web/Shop.Web.csproj"));
+    }
+
+    [Fact]
+    public async Task Given_an_unsaved_buffer_When_generalizing_a_selection_in_it_Then_the_buffer_text_is_used()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        await using ServeClient serve = await StartAsync(repo);
+        string buffer = repo.Read(Client).Replace("return \"unknown\";", "return Console.ReadLine() ?? \"unknown\";", StringComparison.Ordinal);
+        await serve.Rpc.NotifyWithParameterObjectAsync("sagaro/didChange", new { path = repo.PathOf(Client), text = buffer });
+        serve.Next("sagaro/solutionChanged");
+        string[] lines = buffer.Split('\n');
+        int line = Array.FindIndex(lines, l => l.Contains("Console.ReadLine", StringComparison.Ordinal));
+        int character = lines[line].IndexOf("Console.ReadLine", StringComparison.Ordinal);
+
+        JToken result = await serve.RequestAsync("generalizeSelection", new { path = repo.PathOf(Client), range = new { start = new { line, character }, end = new { line, character = character + 18 } } });
+
+        result["draft"]!["match"]!.Value<string>().ShouldBe("System.Console.ReadLine()", result.ToString());
+    }
+
+    [Fact]
     public async Task Given_a_workspace_that_doesnt_exist_When_initializing_Then_workspace_loaded_carries_the_error()
     {
         await using ServeClient serve = ServeClient.Start();
