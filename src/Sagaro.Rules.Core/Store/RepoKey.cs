@@ -39,9 +39,20 @@ public static class RepoKey
             return null;
         }
 
-        int at = u.IndexOf('@');
+        // Userinfo ends at an '@' before the first '/'. A URL's credential can itself hold a '/' (https://u:ab/cd@host/path),
+        // so there the last '@' that still has a path after it ends the userinfo: a leaked token is worse than a key
+        // misread from the rare '@' inside a path.
         int firstSlash = u.IndexOf('/');
-        if (at >= 0 && (firstSlash < 0 || at < firstSlash))
+        int at = u.IndexOf('@');
+        bool hasUserInfo = at >= 0 && (firstSlash < 0 || at < firstSlash);
+        int lastAt = u.LastIndexOf('@');
+        if (scheme >= 0 && lastAt >= 0 && u.IndexOf('/', lastAt) > lastAt)
+        {
+            at = lastAt;
+            hasUserInfo = true;
+        }
+
+        if (hasUserInfo)
         {
             u = u.Substring(at + 1);
             firstSlash = u.IndexOf('/');
@@ -61,9 +72,16 @@ public static class RepoKey
             path = path.Substring(0, path.Length - 4);
         }
 
-        List<string> parts = [.. path.Split(['/'], StringSplitOptions.RemoveEmptyEntries).Where(p => p != "." && p != "..").Select(Clean)];
+        // Clean first, then drop empty and dot segments: cleaning can turn ".%." into "..".
+        List<string> parts = [.. path.Split(['/'], StringSplitOptions.RemoveEmptyEntries).Select(Clean).Where(IsNamedSegment)];
         host = Clean(host);
-        return host.Length == 0 || parts.Count == 0 ? null : (host + "/" + string.Join("/", parts)).ToLowerInvariant();
+        if (!IsNamedSegment(host) || parts.Count == 0)
+        {
+            return null;
+        }
+
+        string key = (host + "/" + string.Join("/", parts)).ToLowerInvariant();
+        return IsValid(key) ? key : null;
     }
 
     /// <summary><c>local/</c> and the first 16 hex characters of the SHA-256 of the root path (lower case, forward slashes, no trailing slash).</summary>
@@ -92,6 +110,8 @@ public static class RepoKey
     public static bool IsValid(string? key) =>
         !string.IsNullOrWhiteSpace(key)
         && key!.Split('/').All(p => p.Length > 0 && p != "." && p != ".." && p.All(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' or '~'));
+
+    private static bool IsNamedSegment(string part) => part.Length > 0 && part != "." && part != "..";
 
     private static string Clean(string part) => new([.. part.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' or '~')]);
 }

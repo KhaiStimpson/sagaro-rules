@@ -58,7 +58,8 @@ Store rules for a repo are found by its **key**, so every clone and worktree of 
 
 - The git `origin` URL, normalized: no scheme, user, port or `.git`; `host:path` becomes `host/path`; lower case.
   `git@github.com:Owner/Repo.git`, `https://github.com/owner/repo` and `ssh://git@github.com:22/Owner/Repo` are all
-  `github.com/owner/repo`.
+  `github.com/owner/repo`. Characters other than letters, digits and `-_.~` are dropped, then empty, `.` and `..`
+  parts; an origin that leaves no host or no path this way is treated as no origin.
 - A repo with no `origin` (or no git at all): `local/<16 hex>`, a SHA-256 of its root path (lower case, forward
   slashes). Moving such a repo loses its store rules; give it a remote, or move `repos/local/<hash>` by hand.
 
