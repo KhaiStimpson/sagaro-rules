@@ -10,7 +10,7 @@ public sealed class PromoteAndAdoptTests
     private const string Good = "var x = 1;";
 
     [Fact]
-    public async Task Given_a_global_store_rule_with_passing_examples_When_promoted_Then_it_moves_into_the_repo_with_a_repo_id()
+    public async Task Given_a_global_store_rule_with_passing_examples_When_promoted_Then_it_is_copied_into_the_repo_with_a_repo_id_and_stays_global()
     {
         await using FixtureRepo repo = await CreateRepoAsync();
         using StoreHome store = new();
@@ -20,13 +20,32 @@ public sealed class PromoteAndAdoptTests
         CliResult result = await SagaroCli.RunWithStoreAsync(repo.Root, store.Home, "promote", "SR4001");
 
         result.ExitCode.ShouldBe(ExitCodes.Ok, result.ToString());
-        result.Output.ShouldContain("Promoted SR4001 to SR0004 in .sagaro/rules/SR0004-rule-sr4001.yaml (repo layer) and removed it from your store. Its examples pass against");
+        result.Output.ShouldContain("Promoted SR4001 to SR0004 in .sagaro/rules/SR0004-rule-sr4001.yaml (repo layer). SR4001 stays in your store's global layer for your other repos; here it's the same rule as SR0004 and is skipped. Its examples pass against");
         result.Output.ShouldContain("Its store baseline was removed");
         string promoted = repo.Read(".sagaro/rules/SR0004-rule-sr4001.yaml");
         promoted.ShouldContain("# Promoted from the user store (SR4001, global (store))");
         promoted.ShouldContain("id: SR0004");
-        store.Exists("global/rules/SR4001-rule.yaml").ShouldBeFalse();
+        store.Exists("global/rules/SR4001-rule.yaml").ShouldBeTrue();
         store.Exists("repos/github.com/contoso/shop/baseline/SR4001.json").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Given_a_user_repo_rule_over_a_global_one_When_promoted_Then_the_user_repo_copy_moves_and_the_global_one_stays()
+    {
+        await using FixtureRepo repo = await CreateRepoAsync();
+        using StoreHome store = new();
+        string global = store.Rule("global/rules", "SR4001", "System.Console.Write($x$)");
+        string userRepo = store.Rule("repos/github.com/contoso/shop/rules", "SR4001", "System.Console.WriteLine($x$)", examplesBad: Bad, examplesGood: Good);
+
+        CliResult result = await SagaroCli.RunWithStoreAsync(repo.Root, store.Home, "promote", "SR4001");
+
+        result.ExitCode.ShouldBe(ExitCodes.Ok, result.ToString());
+        result.Output.ShouldContain("and removed it from your store.");
+        string promoted = repo.Read(".sagaro/rules/SR0004-rule-sr4001.yaml");
+        promoted.ShouldContain("# Promoted from the user store (SR4001, user repo (store))");
+        promoted.ShouldContain("System.Console.WriteLine($x$)");
+        File.Exists(userRepo).ShouldBeFalse();
+        File.Exists(global).ShouldBeTrue();
     }
 
     [Fact]
@@ -39,7 +58,7 @@ public sealed class PromoteAndAdoptTests
         CliResult result = await SagaroCli.RunWithStoreAsync(repo.Root, store.Home, "promote", "SR4005");
 
         result.ExitCode.ShouldBe(ExitCodes.Ok, result.ToString());
-        result.Output.ShouldContain("in src/Shop.Web/.sagaro/rules/SR0004-rule-sr4005.yaml (project layer)");
+        result.Output.ShouldContain("in src/Shop.Web/.sagaro/rules/SR0004-rule-sr4005.yaml (project layer) and removed it from your store.");
         repo.Exists("src/Shop.Web/.sagaro/rules/SR0004-rule-sr4005.yaml").ShouldBeTrue();
     }
 
@@ -123,6 +142,23 @@ public sealed class PromoteAndAdoptTests
 
         result.ExitCode.ShouldBe(ExitCodes.Ok, result.ToString());
         store.Exists("repos/github.com/contoso/shop/rules/SR0003-don-t-new-up-httpclient.yaml").ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Given_keep_ids_and_a_different_store_rule_with_that_id_When_adopted_Then_it_refuses_and_the_store_file_is_untouched()
+    {
+        await using FixtureRepo repo = await CreateRepoAsync(restore: false);
+        using StoreHome store = new();
+        string existing = store.Write(
+            "repos/github.com/contoso/shop/rules/SR0003-don-t-new-up-httpclient.yaml",
+            "id: SR0003\ntitle: \"Something else\"\nseverity: warning\nmessage: \"Mine\"\nmatch: \"System.Console.WriteLine($x$)\"\n");
+        string before = File.ReadAllText(existing);
+
+        CliResult result = await SagaroCli.RunWithStoreAsync(repo.Root, store.Home, "adopt", "--layer", "user-repo", "--rule", "SR0003", "--keep-ids");
+
+        result.ExitCode.ShouldBe(ExitCodes.UsageError, result.ToString());
+        result.Error.ShouldContain("already has a different rule SR0003 (user store: repos/github.com/contoso/shop/rules/SR0003-don-t-new-up-httpclient.yaml)");
+        File.ReadAllText(existing).ShouldBe(before);
     }
 
     private static async Task<FixtureRepo> CreateRepoAsync(bool restore = true)

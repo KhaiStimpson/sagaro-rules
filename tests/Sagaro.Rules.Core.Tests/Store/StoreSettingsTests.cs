@@ -86,6 +86,29 @@ public sealed class StoreSettingsTests
     }
 
     [Fact]
+    public void Given_a_file_the_tools_wrote_When_checked_for_a_rewrite_Then_nothing_is_lost()
+    {
+        string text = StoreSettings.Parse(null).With("claude.prePr", "blockNew").Settings!.Render();
+
+        StoreSettings.LostOnRewrite(text).ShouldBeEmpty();
+        StoreSettings.LostOnRewrite(null).ShouldBeEmpty();
+        StoreSettings.LostOnRewrite("claude:\n  prePr: off\n").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Given_hand_written_comments_and_unknown_keys_When_checked_for_a_rewrite_Then_each_is_named()
+    {
+        string text = "# my settings\nclaude:\n  prePr: off   # CI does this\n  colour: blue\n";
+
+        IReadOnlyList<string> lost = StoreSettings.LostOnRewrite(text);
+
+        lost.Count.ShouldBe(3);
+        lost.ShouldContain(l => l.Contains("'claude.colour' isn't a setting", StringComparison.Ordinal));
+        lost.ShouldContain("the comment '# my settings'");
+        lost.ShouldContain("the comment '# CI does this'");
+    }
+
+    [Fact]
     public void Given_a_bad_value_When_set_Then_the_error_lists_the_allowed_ones()
     {
         (StoreSettings? changed, string? error) = StoreSettings.Parse(null).With("claude.newRuleLayer", "repo");

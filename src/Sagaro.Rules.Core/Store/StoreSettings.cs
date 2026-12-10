@@ -175,6 +175,35 @@ public sealed class StoreSettings
         return sb.ToString();
     }
 
+    /// <summary>
+    /// What rewriting <paramref name="text"/> with <see cref="Render"/> loses: comments it doesn't write itself, and
+    /// keys or values that aren't settings (<see cref="Problems"/>). Empty when the file round-trips.
+    /// </summary>
+    public static IReadOnlyList<string> LostOnRewrite(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return [];
+        }
+
+        StoreSettings parsed = Parse(text);
+        HashSet<string> kept = new(CommentsIn(parsed.Render()), StringComparer.Ordinal);
+        return [.. parsed.Problems, .. CommentsIn(text!).Where(c => !kept.Contains(c)).Distinct(StringComparer.Ordinal).Select(c => $"the comment '{c}'")];
+    }
+
+    private static IEnumerable<string> CommentsIn(string text)
+    {
+        foreach (string raw in text.Split('\n'))
+        {
+            string line = raw.TrimEnd('\r').Trim();
+            int hash = line.StartsWith("#", StringComparison.Ordinal) ? 0 : line.IndexOf(" #", StringComparison.Ordinal) is int i and >= 0 ? i + 1 : -1;
+            if (hash >= 0 && line.Substring(hash).Trim() is { Length: > 1 } comment)
+            {
+                yield return comment;
+            }
+        }
+    }
+
     /// <summary>One setting: <c>section.name</c>, its allowed values (the first is the default) and a description.</summary>
     public sealed class Setting(string key, IReadOnlyList<string> values, string description)
     {
