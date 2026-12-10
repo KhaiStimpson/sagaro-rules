@@ -11,7 +11,7 @@ public sealed record Money(decimal Amount, string Currency)
     public Money Add(Money other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        if (other.Currency != Currency)
+        if (!other.Currency.EqualsIgnoreCase(Currency))
         {
             throw new ArgumentException($"Can't add {other.Currency} to {Currency}.", nameof(other));
         }

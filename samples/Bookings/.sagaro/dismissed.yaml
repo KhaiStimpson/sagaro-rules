@@ -1,0 +1,5 @@
+# Suggestions Sagaro Rules discovery won't show again (one entry per dismissed suggestion, sorted by id).
+- id: inconsistency-ddb1cb5cbc8946d7
+  title: "Use string.Empty instead of \"\""
+  dismissedBy: "khail"
+  reason: "Both spellings compile to the same string; not worth a rule or a review comment"

@@ -70,4 +70,10 @@ public class LegacyBookingReport
         Console.WriteLine("Upcoming slots with bookings: " + count);
         return count;
     }
+
+    public static string CsvField(string? value)
+    {
+        if (value == null) return "";
+        return value.Contains(',') ? "\"" + value.Replace("\"", "\"\"") + "\"" : value;
+    }
 }

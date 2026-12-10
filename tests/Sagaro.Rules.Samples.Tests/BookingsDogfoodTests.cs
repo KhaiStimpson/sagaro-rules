@@ -18,19 +18,10 @@ public sealed class BookingsDogfoodTests(BookingsBuild build)
     /// <summary>Rule id, file (relative to samples/Bookings), line, SARIF level. "note" is info or suggestion.</summary>
     public static readonly SampleDiagnostic[] Expected =
     [
+        // SR0001 in Legacy/ is baselined (.sagaro/baseline/SR0001.json), so only the newer code's hits are reported.
         new("SR0001", "warning", Infrastructure + "Persistence/BookingsDbContext.cs", 30),
         new("SR0001", "warning", Api + "Controllers/SlotsController.cs", 27),
-        new("SR0001", "warning", Legacy + "LegacyBookingReport.cs", 25),
-        new("SR0001", "warning", Legacy + "LegacyBookingReport.cs", 44),
-        new("SR0001", "warning", Legacy + "LegacyBookingReport.cs", 50),
-        new("SR0001", "warning", Legacy + "LegacyBookingReport.cs", 58),
-        new("SR0001", "warning", Legacy + "LegacyRefundCalculator.cs", 23),
-        new("SR0001", "warning", Legacy + "LegacyRefundCalculator.cs", 38),
-        new("SR0001", "warning", Legacy + "LegacyReminderJob.cs", 30),
-        new("SR0001", "warning", Legacy + "LegacyReminderJob.cs", 43),
-        new("SR0001", "warning", Legacy + "LegacyReminderJob.cs", 54),
         new("SR0001", "warning", Application + "Slots/SlotAvailabilityService.cs", 21),
-        new("SR0001", "warning", Legacy + "LegacyRefundCalculator.cs", 20),
 
         new("SR0010", "note", Application + "Customers/RegisterCustomer.cs", 38),
         new("SR0010", "note", Domain + "Customers/Customer.cs", 47),
@@ -66,6 +57,35 @@ public sealed class BookingsDogfoodTests(BookingsBuild build)
 
         new("SR0030", "warning", Domain + "Bookings/Booking.cs", 100),
     ];
+
+    /// <summary>The Legacy/ clock reads recorded in .sagaro/baseline/SR0001.json: reported as hidden, so not in the SARIF.</summary>
+    public static readonly SampleDiagnostic[] Baselined =
+    [
+        new("SR0001", "hidden", Legacy + "LegacyBookingReport.cs", 25),
+        new("SR0001", "hidden", Legacy + "LegacyBookingReport.cs", 44),
+        new("SR0001", "hidden", Legacy + "LegacyBookingReport.cs", 50),
+        new("SR0001", "hidden", Legacy + "LegacyBookingReport.cs", 58),
+        new("SR0001", "hidden", Legacy + "LegacyRefundCalculator.cs", 20),
+        new("SR0001", "hidden", Legacy + "LegacyRefundCalculator.cs", 23),
+        new("SR0001", "hidden", Legacy + "LegacyRefundCalculator.cs", 38),
+        new("SR0001", "hidden", Legacy + "LegacyReminderJob.cs", 30),
+        new("SR0001", "hidden", Legacy + "LegacyReminderJob.cs", 43),
+        new("SR0001", "hidden", Legacy + "LegacyReminderJob.cs", 54),
+    ];
+
+    [Fact]
+    public async Task Given_the_legacy_clock_baseline_When_built_Then_baselined_hits_are_hidden_and_the_rest_still_warn()
+    {
+        BuildOutcome outcome = await build.OutcomeAsync();
+
+        outcome.Diagnostics.Where(d => d.Id == "SR0001").Select(d => d.File).ShouldNotContain(f => f.StartsWith(Legacy, StringComparison.Ordinal));
+        outcome.Diagnostics.Count(d => d.Id == "SR0001" && d.Level == "warning").ShouldBe(3);
+
+        string baseline = File.ReadAllText(Path.Combine(BookingsBuild.SampleRoot, ".sagaro", "baseline", "SR0001.json"));
+        string[] files = [.. System.Text.RegularExpressions.Regex.Matches(baseline, "\"file\": \"([^\"]+)\"").Select(m => m.Groups[1].Value)];
+        files.Length.ShouldBe(Baselined.Length);
+        files.ShouldAllBe(f => f.StartsWith(Legacy, StringComparison.Ordinal));
+    }
 
     [Fact]
     public async Task Given_the_bookings_app_When_built_Then_every_project_compiles()
@@ -124,7 +144,8 @@ public sealed class BookingsDogfoodTests(BookingsBuild build)
     {
         BuildOutcome outcome = await build.OutcomeAsync();
 
-        outcome.Diagnostics.Count(d => d.Id == "SR0001").ShouldBe(13);
+        // 13 clock reads: 3 reported, 10 in Legacy/ baselined (hidden, so not in the SARIF).
+        (outcome.Diagnostics.Count(d => d.Id == "SR0001") + Baselined.Length).ShouldBe(13);
     }
 
     private static string Describe(SampleDiagnostic d) => $"{d.Id} {d.Level} {d.File}:{d.Line}";

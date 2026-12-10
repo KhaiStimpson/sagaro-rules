@@ -1,0 +1,15 @@
+{
+  "ruleId": "SR0001",
+  "entries": [
+    { "file": "src/Bookings.Application/Legacy/LegacyBookingReport.cs", "fingerprint": "021c6e43a6a1ee47842c39c74f976efd", "snippet": "DateTime.Now" },
+    { "file": "src/Bookings.Application/Legacy/LegacyBookingReport.cs", "fingerprint": "366ded0eefec20cf91d314ba4197ca3d", "snippet": "DateTime.Now" },
+    { "file": "src/Bookings.Application/Legacy/LegacyBookingReport.cs", "fingerprint": "805527c6bc42b6bd073eeffbd9385429", "snippet": "DateTime.Now" },
+    { "file": "src/Bookings.Application/Legacy/LegacyBookingReport.cs", "fingerprint": "88062c3fb40ccb7068bddcdfb8ea51d3", "snippet": "DateTime.Now" },
+    { "file": "src/Bookings.Application/Legacy/LegacyRefundCalculator.cs", "fingerprint": "448894e56b2ff8dfe1449e7c4f1adc5b", "snippet": "DateTime.Now" },
+    { "file": "src/Bookings.Application/Legacy/LegacyRefundCalculator.cs", "fingerprint": "e21331678fffb924d40e8535c5a29c97", "snippet": "DateTime.Now" },
+    { "file": "src/Bookings.Application/Legacy/LegacyRefundCalculator.cs", "fingerprint": "0c44b051c2d9656ee3d7cc791ec912b0", "snippet": "DateTimeOffset.Now" },
+    { "file": "src/Bookings.Application/Legacy/LegacyReminderJob.cs", "fingerprint": "35be63878626726dc5f08ebaa3685a86", "snippet": "DateTime.Now" },
+    { "file": "src/Bookings.Application/Legacy/LegacyReminderJob.cs", "fingerprint": "bb0431a52a245afb82c8ed889ba54238", "snippet": "DateTime.Now" },
+    { "file": "src/Bookings.Application/Legacy/LegacyReminderJob.cs", "fingerprint": "d33a55b5f17a00b9000688a1fcee1e9c", "snippet": "DateTime.Now" }
+  ]
+}

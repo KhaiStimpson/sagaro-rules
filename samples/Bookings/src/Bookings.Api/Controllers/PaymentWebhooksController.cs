@@ -23,6 +23,11 @@ public sealed partial class PaymentWebhooksController(IConfiguration configurati
         }
 
         LogWebhook(logger, request.EventType, request.ChargeId);
+        if (string.Equals(request.EventType, "charge.disputed", StringComparison.OrdinalIgnoreCase))
+        {
+            LogDispute(logger, request.ChargeId);
+        }
+
         return Ok();
     }
 
@@ -44,4 +49,7 @@ public sealed partial class PaymentWebhooksController(IConfiguration configurati
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Payment webhook {EventType} for charge {ChargeId}")]
     private static partial void LogWebhook(ILogger logger, string eventType, string chargeId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Charge {ChargeId} is disputed; the booking stays confirmed until finance reviews it")]
+    private static partial void LogDispute(ILogger logger, string chargeId);
 }

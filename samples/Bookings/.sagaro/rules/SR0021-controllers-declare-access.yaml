@@ -11,3 +11,16 @@ require:
   anyAttribute:
     - Microsoft.AspNetCore.Authorization.AuthorizeAttribute
     - Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute
+
+examples:
+  bad: |
+    [Microsoft.AspNetCore.Mvc.ApiController]
+    public sealed class RefundsController : Microsoft.AspNetCore.Mvc.ControllerBase
+    {
+    }
+  good: |
+    [Microsoft.AspNetCore.Mvc.ApiController]
+    [Microsoft.AspNetCore.Authorization.Authorize(Policy = "staff")]
+    public sealed class RefundsController : Microsoft.AspNetCore.Mvc.ControllerBase
+    {
+    }

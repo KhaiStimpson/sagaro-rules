@@ -1,0 +1,13 @@
+Loading Bookings.slnx...
+All 10 rules pass their examples.
+
+PASS  SR0001  Don't read the system clock  (.sagaro/rules/SR0001-no-system-clock.yaml)
+PASS  SR0010  Use IsBlank() instead of string.IsNullOrWhiteSpace  (.sagaro/rules/SR0010-use-isblank.yaml)
+PASS  SR0011  Don't new up HttpClient  (.sagaro/rules/SR0011-no-new-httpclient.yaml)
+PASS  SR0012  Don't block on a task  (.sagaro/rules/SR0012-no-sync-over-async.yaml)
+PASS  SR0014  Use ArgumentNullException.ThrowIfNull  (.sagaro/rules/SR0014-use-throwifnull.yaml)
+PASS  SR0015  Use Any() instead of Count() > 0  (.sagaro/rules/SR0015-use-any.yaml)
+PASS  SR0016  Don't write to the console  (.sagaro/rules/SR0016-no-console-writeline.yaml)
+PASS  SR0020  Keep EF Core and ASP.NET Core out of the Domain  (.sagaro/rules/SR0020-domain-layer.yaml)
+PASS  SR0021  Controllers must say who can call them  (.sagaro/rules/SR0021-controllers-declare-access.yaml)
+PASS  SR0030  Return a Result for expected failures in the Domain  (src/Bookings.Domain/.sagaro/rules/SR0030-domain-failures-are-values.yaml)

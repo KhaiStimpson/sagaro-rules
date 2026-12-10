@@ -39,7 +39,7 @@ internal sealed partial class PaymentGatewayClient(HttpClient http, ILogger<Paym
         }
 
         // The provider's own field is called "result": "approved" | "declined" | "review".
-        return charge.Result == "approved"
+        return string.Equals(charge.Result, "approved", StringComparison.OrdinalIgnoreCase)
             ? new ChargeOutcome(true, charge.Id, null)
             : new ChargeOutcome(false, null, charge.DeclineMessage.TrimToNull() ?? "The card was declined.");
     }

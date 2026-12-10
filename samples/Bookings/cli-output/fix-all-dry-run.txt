@@ -1,0 +1,137 @@
+Loading Bookings.slnx...
+Would make 11 fixes in 10 files (dry run: nothing was changed).
+
+  SR0010: 3 fixes
+  SR0014: 4 fixes
+  SR0015: 4 fixes
+
+--- a/src/Bookings.Api/Controllers/CustomersController.cs
++++ b/src/Bookings.Api/Controllers/CustomersController.cs
+@@ -33,6 +33,6 @@
+             return this.ToProblem(result.Error);
+         }
+ 
+-        return result.Value.Count() > 0 ? Ok(result.Value) : NoContent();
++        return result.Value.Any() ? Ok(result.Value) : NoContent();
+     }
+ }
+--- a/src/Bookings.Application/Bookings/CancelBooking.cs
++++ b/src/Bookings.Application/Bookings/CancelBooking.cs
+@@ -20,10 +20,7 @@
+ {
+     public async Task<Result<CancelBookingResult>> HandleAsync(CancelBookingCommand command, CancellationToken cancellationToken)
+     {
+-        if (command == null)
+-        {
+-            throw new ArgumentNullException(nameof(command));
+-        }
++        ArgumentNullException.ThrowIfNull(command);
+ 
+         Booking? booking = await bookings.FindAsync(command.BookingId, cancellationToken);
+         if (booking is null)
+--- a/src/Bookings.Application/Bookings/CreateBooking.cs
++++ b/src/Bookings.Application/Bookings/CreateBooking.cs
+@@ -42,7 +42,7 @@
+         }
+ 
+         IReadOnlyList<Booking> existing = await bookings.ListForCustomerAsync(customer.Id, cancellationToken);
+-        if (existing.Where(b => b.SlotId == slot.Id && b.Status != BookingStatus.Cancelled).Count() > 0)
++        if (existing.Where(b => b.SlotId == slot.Id && b.Status != BookingStatus.Cancelled).Any())
+         {
+             LogDuplicateBooking(logger, customer.Id, slot.Id);
+             return Error.Conflict("booking.duplicate", "You already have a booking for this slot.");
+--- a/src/Bookings.Application/Customers/RegisterCustomer.cs
++++ b/src/Bookings.Application/Customers/RegisterCustomer.cs
+@@ -35,7 +35,7 @@
+         }
+ 
+         Customer customer = registered.Value;
+-        if (!string.IsNullOrWhiteSpace(command.Phone))
++        if (!command.Phone.IsBlank())
+         {
+             customer.ChangeContactDetails(customer.Email, command.Phone);
+         }
+--- a/src/Bookings.Application/Legacy/LegacyBookingReport.cs
++++ b/src/Bookings.Application/Legacy/LegacyBookingReport.cs
+@@ -29,7 +29,7 @@
+         {
+             var bookings = await _bookings.ListForSlotAsync(slot.Id, cancellationToken);
+             var active = bookings.Where(b => b.Status != BookingStatus.Cancelled).ToList();
+-            if (active.Count() > 0)
++            if (active.Any())
+             {
+                 var revenue = active.Sum(b => b.Total.Amount);
+                 sb.AppendLine($"{slot.Id},{slot.StartsAt:yyyy-MM-dd HH:mm},{slot.SeatsTaken},{active.Count},{revenue}");
+@@ -61,7 +61,7 @@
+             }
+ 
+             var bookings = await _bookings.ListForSlotAsync(slot.Id, cancellationToken);
+-            if (bookings.Count() > 0)
++            if (bookings.Any())
+             {
+                 count++;
+             }
+--- a/src/Bookings.Application/Legacy/LegacyRefundCalculator.cs
++++ b/src/Bookings.Application/Legacy/LegacyRefundCalculator.cs
+@@ -10,10 +10,7 @@
+ 
+     public decimal RefundFor(Booking booking, Slot slot)
+     {
+-        if (booking == null)
+-        {
+-            throw new ArgumentNullException(nameof(booking));
+-        }
++        ArgumentNullException.ThrowIfNull(booking);
+ 
+         if (booking.CreatedAt.LocalDateTime >= PolicyChange)
+         {
+--- a/src/Bookings.Application/Legacy/LegacyReminderJob.cs
++++ b/src/Bookings.Application/Legacy/LegacyReminderJob.cs
+@@ -23,7 +23,7 @@
+ 
+     public void Run(Slot[] slots)
+     {
+-        if (slots == null) throw new ArgumentNullException(nameof(slots));
++        ArgumentNullException.ThrowIfNull(slots);
+ 
+         foreach (var slot in slots)
+         {
+--- a/src/Bookings.Domain/Customers/Customer.cs
++++ b/src/Bookings.Domain/Customers/Customer.cs
+@@ -44,7 +44,7 @@
+ 
+     public Result Rename(string name)
+     {
+-        if (string.IsNullOrWhiteSpace(name))
++        if (name.IsBlank())
+         {
+             return Result.Failure(CustomerErrors.NameRequired);
+         }
+--- a/src/Bookings.Infrastructure/Payments/PaymentGatewayClient.cs
++++ b/src/Bookings.Infrastructure/Payments/PaymentGatewayClient.cs
+@@ -22,7 +22,7 @@
+ {
+     public async Task<ChargeOutcome> ChargeAsync(ChargeRequest request, CancellationToken cancellationToken)
+     {
+-        if (request == null) throw new ArgumentNullException(nameof(request));
++        ArgumentNullException.ThrowIfNull(request);
+ 
+         ChargeBody body = new(request.BookingId.ToString(), request.Amount.Amount, request.Amount.Currency, request.CustomerEmail);
+         using HttpResponseMessage response = await http.PostAsJsonAsync("v2/charges", body, cancellationToken);
+--- a/src/Bookings.Infrastructure/Rates/CurrencyRatesClient.cs
++++ b/src/Bookings.Infrastructure/Rates/CurrencyRatesClient.cs
+@@ -1,4 +1,5 @@
+ using System.Globalization;
++using Bookings.Domain.Common;
+ 
+ namespace Bookings.Infrastructure.Rates;
+ 
+@@ -9,7 +10,7 @@
+ 
+     public decimal GetRate(string from, string to)
+     {
+-        if (string.IsNullOrWhiteSpace(from) || from == to)
++        if (from.IsBlank() || from == to)
+         {
+             return 1m;
+         }

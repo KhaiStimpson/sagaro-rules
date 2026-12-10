@@ -1,0 +1,4 @@
+Loading Bookings.slnx...
+10 of 10 baselined violations remain (0 fixed) across 1 baseline.
+
+  SR0001: 10 baselined → 10 (0 fixed). 3 new violations are NOT baselined.

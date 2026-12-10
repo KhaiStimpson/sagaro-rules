@@ -20,12 +20,22 @@ public sealed class Tour(TourId id, string name, Money pricePerPerson, TimeSpan 
 
     public TimeSpan Duration { get; } = duration;
 
+    public string Description { get; private set; } = string.Empty;
+
+    public string MeetingPoint { get; private set; } = string.Empty;
+
     public bool IsRetired { get; private set; }
 
     public void Reprice(Money price)
     {
         ArgumentNullException.ThrowIfNull(price);
         PricePerPerson = price;
+    }
+
+    public void Describe(string description, string meetingPoint)
+    {
+        Description = description.Trim();
+        MeetingPoint = meetingPoint.Trim();
     }
 
     public void Retire() => IsRetired = true;

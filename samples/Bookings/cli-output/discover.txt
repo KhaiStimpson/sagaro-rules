@@ -1,0 +1,10 @@
+Loading Bookings.slnx...
+Sagaro Rules found 1 suggestion.
+
+1. Use string.Empty instead of ""  (inconsistency)
+   83% of 6 uses are string.Empty, but 1 place in 1 file uses "". Enforce the majority?
+   id: inconsistency-ddb1cb5cbc8946d7
+   evidence: 83% of 6 uses are string.Empty
+     src/Bookings.Application/Legacy/LegacyBookingReport.cs:76:35  if (value == null) return "";
+
+Accept one with: sagaro-rules discover --accept <id> [--layer project]. Hide one with: sagaro-rules discover --dismiss <id> --reason "...".

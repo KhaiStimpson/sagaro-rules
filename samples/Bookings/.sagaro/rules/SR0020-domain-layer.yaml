@@ -4,6 +4,13 @@ title: Keep EF Core and ASP.NET Core out of the Domain
 severity: warning
 message: "Bookings.Domain must not use $namespace$ ($symbol$); configure persistence in Bookings.Infrastructure and keep the web in Bookings.Api"
 helpUrl: https://engineering.bookings.example/rules/SR0020-domain-layer.html
+examples:
+  bad: |
+    [Microsoft.EntityFrameworkCore.Owned]
+    public sealed record Money(decimal Amount, string Currency);
+  good: |
+    public sealed record Money(decimal Amount, string Currency);
+
 forbid:
   namespaces: [Microsoft.EntityFrameworkCore, Microsoft.AspNetCore]
 
