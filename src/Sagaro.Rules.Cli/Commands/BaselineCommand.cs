@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Microsoft.CodeAnalysis;
 using Sagaro.Rules.Cli.Baselines;
+using Sagaro.Rules.Cli.Store;
 using Sagaro.Rules.Cli.Workspace;
 using Sagaro.Rules.Core.Baselines;
 using Sagaro.Rules.Core.Rules;
@@ -66,6 +67,13 @@ internal static class BaselineCommand
             {
                 await env.Error.WriteLineAsync("--store needs the user rule store, and it is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false).").ConfigureAwait(false);
                 return ExitCodes.UsageError;
+            }
+
+            // Store baselines live under the repo's key: never write them under a guess (git didn't answer in time).
+            if (workspace.Rules.KnownRepo() is { KeyKnown: false })
+            {
+                await env.Error.WriteLineAsync(RepoIdentity.UnknownKeyMessage).ConfigureAwait(false);
+                return ExitCodes.Failed;
             }
 
             IReadOnlyDictionary<string, RuleViolations> violations = await BaselineService.CollectAsync(workspace, workspace.Solution, r => BaselineService.TargetFor(workspace, r, mode.Store).Root, cancellationToken).ConfigureAwait(false);

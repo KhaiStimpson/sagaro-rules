@@ -7,9 +7,15 @@ namespace Sagaro.Rules.Cli.Store;
 /// <summary>
 /// Which repo a folder is in, as the store sees it (docs/store.md, "Repo key"): the folder that holds <c>.git</c>
 /// (else the fallback the caller gives, usually the Sagaro root or the solution folder), and its key.
+/// <see cref="KeyKnown"/> is false when git didn't answer in time: <see cref="Key"/> is then only the path-based fallback,
+/// which may not be the repo's real key, so nothing may be written or linked under it (readers just see fewer rules).
 /// </summary>
-internal sealed record RepoIdentity(string Root, string Key, string? RemoteUrl, bool IsGitRepo)
+internal sealed record RepoIdentity(string Root, string Key, string? RemoteUrl, bool IsGitRepo, bool KeyKnown = true)
 {
+    /// <summary>What a command that would write under the repo's key says when <see cref="KeyKnown"/> is false.</summary>
+    public const string UnknownKeyMessage =
+        "git didn't answer in time, so Sagaro Rules can't tell which repo this is (the user store files a repo's rules under its origin URL). Nothing was written; try again in a moment.";
+
     private static readonly ConcurrentDictionary<string, RepoIdentity> Cache = new(StringComparer.OrdinalIgnoreCase);
 
     public string Name => RepoKey.NameOf(Key);
@@ -26,11 +32,15 @@ internal sealed record RepoIdentity(string Root, string Key, string? RemoteUrl, 
         }
 
         (string? url, bool answered) = gitRoot is null ? (null, true) : OriginUrl(root);
-        RepoIdentity identity = new(root, RepoKey.FromRemoteUrl(url) ?? RepoKey.ForLocalPath(root), url, gitRoot is not null);
+        RepoIdentity identity = From(root, gitRoot is not null, url, answered);
 
         // A git that didn't answer in time (a busy machine) isn't "no remote": don't remember that answer.
-        return answered ? Cache.GetOrAdd(cacheKey, identity) : identity;
+        return identity.KeyKnown ? Cache.GetOrAdd(cacheKey, identity) : identity;
     }
+
+    /// <summary>The identity for what git said: <paramref name="gitAnswered"/> false means the key is only a guess.</summary>
+    public static RepoIdentity From(string root, bool isGitRepo, string? originUrl, bool gitAnswered) =>
+        new(root, RepoKey.FromRemoteUrl(originUrl) ?? RepoKey.ForLocalPath(root), originUrl, isGitRepo, KeyKnown: gitAnswered);
 
     /// <summary>The nearest folder at or above <paramref name="directory"/> that holds <c>.git</c> (a folder, or a file in a worktree).</summary>
     public static string? FindGitRoot(string directory)

@@ -3,6 +3,7 @@ using Microsoft.CodeAnalysis;
 using Sagaro.Rules.Cli.Authoring;
 using Sagaro.Rules.Cli.Discovery;
 using Sagaro.Rules.Cli.Serve.Protocol;
+using Sagaro.Rules.Cli.Store;
 using Sagaro.Rules.Cli.Workspace;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Discovery;
@@ -104,6 +105,12 @@ internal static class DiscoverCommand
         {
             await env.Error.WriteLineAsync($"There's no suggestion with id {id}. Run sagaro-rules discover to list them.").ConfigureAwait(false);
             return ExitCodes.UsageError;
+        }
+
+        if (store && workspace.Rules.KnownRepo() is { KeyKnown: false })
+        {
+            await env.Error.WriteLineAsync(RepoIdentity.UnknownKeyMessage).ConfigureAwait(false);
+            return ExitCodes.Failed;
         }
 
         string file = store ? DiscoveryService.DismissInStore(workspace, suggestion, reason) : DiscoveryService.Dismiss(workspace.Root, suggestion, reason);

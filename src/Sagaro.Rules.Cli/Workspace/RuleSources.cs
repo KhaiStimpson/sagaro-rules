@@ -12,10 +12,19 @@ namespace Sagaro.Rules.Cli.Workspace;
 /// </summary>
 internal sealed class RuleSources
 {
+    private readonly Func<RepoIdentity, RepoIdentity> _resolveAgain;
+
     public RuleSources(UserStore? store, RepoIdentity? repo)
+        : this(store, repo, r => RepoIdentity.Resolve(r.Root, r.Root))
+    {
+    }
+
+    /// <summary>As above, with how to ask git again for a repo whose key wasn't known (tests pass a git that stays silent).</summary>
+    internal RuleSources(UserStore? store, RepoIdentity? repo, Func<RepoIdentity, RepoIdentity> resolveAgain)
     {
         Store = store;
         Repo = repo;
+        _resolveAgain = resolveAgain;
     }
 
     /// <summary>Repo rules only (the store is off, or not wanted).</summary>
@@ -25,7 +34,26 @@ internal sealed class RuleSources
     public UserStore? Store { get; }
 
     /// <summary>The repo the workspace is in, as the store keys it (null without a store).</summary>
-    public RepoIdentity? Repo { get; }
+    public RepoIdentity? Repo { get; private set; }
+
+    /// <summary>
+    /// The repo, asking git again if its key wasn't known when the workspace loaded (git was slow). Writers call this
+    /// before writing under the key; it is still unknown (<see cref="RepoIdentity.KeyKnown"/> false) if git is still slow.
+    /// </summary>
+    public RepoIdentity? KnownRepo()
+    {
+        if (Repo is { KeyKnown: false } guess && Store is { } store)
+        {
+            RepoIdentity again = _resolveAgain(guess);
+            if (again.KeyKnown)
+            {
+                Repo = again;
+                store.Remember(again);
+            }
+        }
+
+        return Repo;
+    }
 
     /// <summary>For a workspace rooted at <paramref name="root"/> (its Sagaro root or solution folder).</summary>
     public static RuleSources For(UserStore? store, string root)

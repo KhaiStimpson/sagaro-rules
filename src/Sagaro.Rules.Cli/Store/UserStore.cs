@@ -105,10 +105,16 @@ internal sealed class UserStore
     /// <summary>
     /// Records the clone in <c>repos.yaml</c> and writes (or removes) its MSBuild link: the link exists only while the
     /// store has entries for the repo, so a build elsewhere never acts on it. Cheap and idempotent; every command that
-    /// touches the store calls it.
+    /// touches the store calls it. Does nothing while the repo's key isn't known (git didn't answer): the fallback key
+    /// has no entries, and acting on it would delete the clone's link.
     /// </summary>
     public void Remember(RepoIdentity repo)
     {
+        if (!repo.KeyKnown)
+        {
+            return;
+        }
+
         bool hasEntries = HasEntries(repo.Key);
         if (hasEntries || File.Exists(Layout.IndexFile))
         {
