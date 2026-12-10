@@ -35,7 +35,9 @@ switches an inherited rule off.
 | 5 | project | `<project>/.sagaro/rules/` | that project | `project` | `project` |
 
 Precedence is **explicit**, by layer, not by how deep a file sits on disk: store files live outside the repo, so the
-old "deepest folder wins" rule can't order them. Every tool hands the loader `(path, text, layer)`; the analyzer gets
+old "deepest folder wins" rule can't order them. Inside the repo it still holds: every in-repo file outranks the store,
+and among them the deepest `.sagaro` folder wins (root, then `src`, then `src/App`), whether a tool labels a folder repo
+or project; two files with one id in folders at the same depth clash and neither runs. Every tool hands the loader `(path, text, layer)`; the analyzer gets
 the layer from `AdditionalFiles` metadata (`SagaroLayer`). A rule file without a layer (wired in by hand) is
 classified the old way: `.sagaro/rules/` at the shallowest folder is the repo layer, deeper ones are project layers.
 
