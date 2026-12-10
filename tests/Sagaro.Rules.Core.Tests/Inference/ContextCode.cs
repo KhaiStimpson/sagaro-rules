@@ -36,6 +36,12 @@ internal sealed class ContextCode
                 public string Name { get; set; } = "";
                 public void Rename(string name) => Name = name;
             }
+            public class Animal { }
+            public static class Vet
+            {
+                public static void Treat(Animal animal) { }
+                public static void Heal(Animal animal) { }
+            }
             public static class Api
             {
                 public static int Foo(int first, int second) => first - second;
@@ -43,7 +49,7 @@ internal sealed class ContextCode
             }
             public sealed class Code
             {
-                public void Run(Customer customer, IClock clock, IHttpClientFactory httpClientFactory, List<int> items, object x, int a, int b)
+                public void Run(Customer customer, IClock clock, IHttpClientFactory httpClientFactory, List<int> items, object x, int a, int b, Animal pet)
                 {
                     /*here*/
                 }

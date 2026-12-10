@@ -46,6 +46,7 @@ public sealed class BookingsDogfoodTests(BookingsBuild build)
         new("SR0012", "warning", Legacy + "LegacyReminderJob.cs", 36),
         new("SR0012", "warning", Infrastructure + "Rates/CurrencyRatesClient.cs", 18),
 
+        new("SR0013", "warning", Legacy + "LegacyRefundCalculator.cs", 41),
         new("SR0013", "warning", Legacy + "LegacyReminderJob.cs", 55),
 
         new("SR0014", "note", Application + "Bookings/CancelBooking.cs", 23),
@@ -111,6 +112,14 @@ public sealed class BookingsDogfoodTests(BookingsBuild build)
         BuildOutcome outcome = await build.OutcomeAsync();
 
         outcome.Diagnostics.ShouldNotContain(d => d.Id == "SR0012" && d.File.EndsWith("PaymentGatewayClient.cs", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Given_a_Task_typed_placeholder_When_Wait_is_called_on_a_Task_of_T_Then_it_is_reported()
+    {
+        BuildOutcome outcome = await build.OutcomeAsync();
+
+        outcome.Diagnostics.ShouldContain(d => d.Id == "SR0013" && d.File == Legacy + "LegacyRefundCalculator.cs" && d.Line == 41);
     }
 
     private static string Describe(SampleDiagnostic d) => $"{d.Id} {d.Level} {d.File}:{d.Line}";

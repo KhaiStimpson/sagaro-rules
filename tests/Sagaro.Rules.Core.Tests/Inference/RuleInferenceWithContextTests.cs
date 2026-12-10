@@ -122,6 +122,17 @@ public sealed class RuleInferenceWithContextTests
     }
 
     [Fact]
+    public void Given_an_argument_of_a_class_that_is_not_sealed_When_inferred_with_context_Then_the_placeholder_is_typed_after_the_parameter()
+    {
+        const string After = "Vet.Heal(pet)";
+
+        InferenceResult result = RuleInference.Infer("Vet.Treat(pet)", After, Context);
+
+        result.Match.ShouldBe("Contoso.Vet.Treat($animal:Contoso.Animal$)");
+        result.ShouldReproduceAfter(After);
+    }
+
+    [Fact]
     public void Given_a_context_position_outside_a_method_body_When_inferred_Then_it_falls_back_to_syntax_only()
     {
         InferenceContext outside = new(Context.Model, 0);

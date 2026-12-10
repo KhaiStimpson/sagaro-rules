@@ -36,4 +36,7 @@ public class LegacyRefundCalculator
     }
 
     public bool IsLegacyBooking(Booking booking) => booking.CreatedAt.LocalDateTime < PolicyChange && DateTime.Now.Year < 2027;
+
+    // Warms the rate cache before the nightly refund run; nobody reads the result.
+    public void WarmRates(HttpClient rates) => rates.GetStringAsync("https://rates.example.com/latest?to=AUD").Wait();
 }
