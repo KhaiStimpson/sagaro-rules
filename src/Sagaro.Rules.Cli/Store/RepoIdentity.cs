@@ -45,7 +45,10 @@ internal sealed record RepoIdentity(string Root, string Key, string? RemoteUrl, 
     {
         try
         {
-            ProcessStartInfo start = new("git") { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            // stdin is redirected and closed: otherwise git inherits ours, which under `serve` is the JSON-RPC pipe, and
+            // Git for Windows then didn't exit for minutes, holding up the workspace load. The output is read without
+            // blocking, so the timeout holds even if git never closes it.
+            ProcessStartInfo start = new("git") { WorkingDirectory = root, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
             foreach (string argument in new[] { "config", "--get", "remote.origin.url" })
             {
                 start.ArgumentList.Add(argument);
@@ -57,9 +60,16 @@ internal sealed record RepoIdentity(string Root, string Key, string? RemoteUrl, 
                 return null;
             }
 
-            string output = process.StandardOutput.ReadToEnd();
-            process.StandardError.ReadToEnd();
-            return process.WaitForExit(10_000) && process.ExitCode == 0 ? output.Trim() : null;
+            process.StandardInput.Close();
+            Task<string> output = process.StandardOutput.ReadToEndAsync();
+            Task<string> error = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(10_000))
+            {
+                process.Kill(entireProcessTree: true);
+                return null;
+            }
+
+            return process.ExitCode == 0 && output.Wait(1_000) && error.Wait(1_000) ? output.Result.Trim() : null;
         }
         catch (System.ComponentModel.Win32Exception)
         {
