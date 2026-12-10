@@ -22,16 +22,20 @@ public sealed class ProjectInfo(string name, string path)
             : [];
 }
 
-/// <summary>Builds the bridge's <c>InitialState</c>: <c>{ view, theme, workspaceRoot?, projects?, server?, persisted? }</c>.</summary>
+/// <summary>
+/// Builds the bridge's <c>InitialState</c>: <c>{ view, theme, workspaceRoot?, projects?, server?, capabilities?, persisted? }</c>.
+/// </summary>
 public static class InitialStateBuilder
 {
+    /// <summary>The state; <paramref name="capabilities"/> (<see cref="HostCapabilities.ToJson"/>) is null until the server has initialized.</summary>
     public static JObject Build(
         JObject view,
         GaugeTheme theme,
         string? workspaceRoot,
         IEnumerable<ProjectInfo>? projects,
         ServerSnapshot? server,
-        JToken? persisted)
+        JToken? persisted,
+        JObject? capabilities = null)
     {
         JObject state = new()
         {
@@ -55,6 +59,11 @@ public static class InitialStateBuilder
         if (server is not null)
         {
             state["server"] = server.ToJson();
+        }
+
+        if (capabilities is not null)
+        {
+            state["capabilities"] = capabilities.DeepClone();
         }
 
         if (persisted is not null && persisted.Type is not JTokenType.Null and not JTokenType.Undefined)

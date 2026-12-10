@@ -36,4 +36,10 @@ public sealed class ServerCapabilities
     public List<string> Methods { get; set; } = [];
 
     public List<string> Notifications { get; set; } = [];
+
+    /// <summary>Protocol 2: true when <c>listRules</c> and <c>createRule</c> include the user store's layers.</summary>
+    public bool StoreLayers { get; set; }
+
+    /// <summary>Protocol 2: the layers <c>createRule</c> accepts, lowest precedence first. Null from a v1 server.</summary>
+    public List<string>? Layers { get; set; }
 }

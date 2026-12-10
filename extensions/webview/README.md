@@ -1,6 +1,6 @@
 # Sagaro Rules webview
 
-The UI shared by both IDE extensions: the **rule editor** (with live preview and inference from a before/after example), the **discovery panel**, and a **server status strip**. The VS Code extension hosts it in a webview panel; the VS 2026 extension hosts it in WebView2 inside a tool window. Either way the UI talks only to its host, and the host talks to the `sagaro-rules serve` JSON-RPC process (protocol v1, see [`docs/protocol.md`](../../docs/protocol.md)).
+The UI shared by both IDE extensions: the **rule editor** (with live preview and inference from a before/after example), the **rules list** (every rule with its layer and whether it runs), the **discovery panel**, and a **server status strip**. The VS Code extension hosts it in a webview panel; the VS 2026 extension hosts it in WebView2 inside a tool window. Either way the UI talks only to its host, and the host talks to the `sagaro-rules serve` JSON-RPC process (protocol v2, see [`docs/protocol.md`](../../docs/protocol.md)).
 
 Built with Preact and esbuild, styled with [Gauge](https://github.com/KhaiStimpson/gauge-design-kit) (vendored in `src/styles/gauge/`, source commit in each file's header).
 
@@ -72,7 +72,7 @@ Requests the host answers itself:
 
 | Method | Params | Result |
 | --- | --- | --- |
-| `getInitialState` | `null` | `InitialState`: `{ view, theme?, workspaceRoot?, projects?, server?, persisted? }` |
+| `getInitialState` | `null` | `InitialState`: `{ view, theme?, workspaceRoot?, projects?, server?, capabilities?, persisted? }` |
 | `restartServer` | `null` | `null` once the restart has begun. Used by Retry / Reload workspace. Then report progress as usual (`host/serverStatus`, `sagaro/progress`, `sagaro/workspaceLoaded`). |
 
 UI notifications:
@@ -90,7 +90,7 @@ UI notifications:
 | --- | --- |
 | `{ type: "response", id, result }` | Success for request `id`. |
 | `{ type: "response", id, error: { code, message, data? } }` | Failure. Pass the server's JSON-RPC error through. `message` is shown to the user, so keep it plain. For `createRule`, `data.errors: ProtocolError[]` with `field` set puts the messages on the matching form fields. |
-| `{ type: "notification", method, params }` | Server notifications, forwarded unchanged: `sagaro/progress`, `sagaro/workspaceLoaded`, `sagaro/solutionChanged`, `sagaro/rulesChanged`. Host notifications: `host/serverStatus { status, message? }`, `host/themeChanged { theme }`, `host/navigate <ViewState>`. |
+| `{ type: "notification", method, params }` | Server notifications, forwarded unchanged: `sagaro/progress`, `sagaro/workspaceLoaded`, `sagaro/solutionChanged`, `sagaro/rulesChanged`. Host notifications: `host/serverStatus { status, message? }`, `host/themeChanged { theme }`, `host/navigate <ViewState>`, `host/capabilities { storeLayers, layers }`. |
 
 `ServerStatus` is `starting` (process launched) → `loading` (initialized, workspace loading) → `ready` (workspace loaded) / `failed` (process died, or `workspaceLoaded.error`) / `stopped`. The UI also derives `loading`/`ready`/`failed` from `sagaro/progress` and `sagaro/workspaceLoaded` itself, so the host must send `host/serverStatus` only for process-level changes (starting, crashed, stopped).
 
@@ -99,15 +99,22 @@ UI notifications:
 The host picks the view with `InitialState.view` (and can switch with `host/navigate`):
 
 ```ts
-{ view: "ruleEditor", mode: "create" | "edit", draft?: RuleDraft, layer?: "repo" | "project",
+{ view: "ruleEditor", mode: "create" | "edit", draft?: RuleDraft, layer?: RuleLayer,
   projectPath?: string | null, rulePath?: string,
   example?: { before?: string, after?: string, context?: { path, position } } }
 { view: "discovery" }
+{ view: "rules", focus?: "SR4001" }
 ```
+
+- *Rules*: every rule `listRules` returns, with its id, title, severity (as a word), a layer badge (*Repo*, *Project*, *Store: global*, *Store: this repo*, *Store: this project*), whether it runs (or what overrides or shadows it, as a link), its projects, and its file (opened with `openLocation`, so store files outside the workspace open too). It lists again on `sagaro/rulesChanged`. `focus` highlights one rule (from a diagnostic). **New rule…** and **Edit** open the editor in the same page (Edit reads the file with `readRule`).
 
 - *Create rule from selection*: `{ view: "ruleEditor", mode: "create", draft: <from generalizeSelection, if the server has it>, example: { before: <the selected code>, context: { path, position } } }`. `example` prefills "From an example" (focus lands on After) and `context` goes with `inferRule` while Before is unchanged, so placeholders get real names and types.
 - *Edit rule*: `mode: "edit"`, `draft` = the parsed rule file (id becomes read-only), `rulePath` = its file.
 - Discovery's **Create rule…** opens the editor inside the same page (with a way back); no host round trip.
+
+### Layers (protocol v2)
+
+Hosts send `protocolVersion: 2` in `initialize` and pass what the server offers as `InitialState.capabilities` (and `host/capabilities` each time a server initializes): `{ storeLayers: capabilities.storeLayers, layers: capabilities.layers }`, or `{ storeLayers: false, layers: ["repo", "project"] }` when the server answers protocol 1. Without it the editor's *Applies to* is the old *Whole repo / One project* switch; with the store it lists every layer with a one-line hint (Repo, Project, This repo, This project, Global) and shows the project picker for *Project* and *This project*. `createRule` gets the chosen `layer` (and `projectPath` for `project` and `userProject`); `projectsToReload` works as before.
 
 ### After `createRule`
 
@@ -131,7 +138,7 @@ The spike fixes method names and top-level fields; the nested shapes below are t
 `dev/index.html` runs the real UI against `src/dev/mockHost.ts`, which speaks the bridge with fixtures modelled on `samples/` (IsBlank / DateTime.Now / HttpClient). Build, then open the file directly in a browser (no server needed):
 
 ```
-dev/index.html?view=create|edit|discovery&theme=dark|light&server=ready|partial|loading|starting|failed
+dev/index.html?view=create|edit|discovery|rules&focus=SR4003&store=off&theme=dark|light&server=ready|partial|loading|starting|failed
                &latency=150&slow=discover&fail=discover,previewMatches&empty=1
 ```
 

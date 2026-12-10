@@ -70,6 +70,43 @@ describe("panels", () => {
     );
   });
 
+  it("keys the rules list as a singleton, focused on a rule or not", () => {
+    expect(panelKey({ view: "rules" }, "win32")).toBe("rules");
+    expect(panelKey({ view: "rules", focus: "SR4001" }, "win32")).toBe("rules");
+    expect(panelTitle({ view: "rules" }, "win32")).toBe("Sagaro rules");
+  });
+
+  it("focuses the open rules list on another rule (Show in the Rules view from a hover)", () => {
+    const panels = manager();
+    panels.open({ view: "rules" });
+    const [panel] = fake.createdPanels;
+    panel?.receive({ type: "notification", method: "ready", params: null });
+    panels.open({ view: "rules", focus: "SR4001" });
+    expect(fake.createdPanels).toHaveLength(1);
+    expect(panel?.posted.at(-1)).toEqual({
+      type: "notification",
+      method: "host/navigate",
+      params: { view: "rules", focus: "SR4001" },
+    });
+  });
+
+  it("tells ready panels the layers a (re)started server offers", () => {
+    const panels = manager();
+    panels.open({ view: "ruleEditor", mode: "create" });
+    const [panel] = fake.createdPanels;
+    panel?.receive({ type: "notification", method: "ready", params: null });
+    const capabilities = {
+      storeLayers: true,
+      layers: ["global", "userRepo", "userProject", "repo", "project"],
+    };
+    panels.broadcast("host/capabilities", capabilities);
+    expect(panel?.posted.at(-1)).toEqual({
+      type: "notification",
+      method: "host/capabilities",
+      params: capabilities,
+    });
+  });
+
   it("reuses the singleton panel, revealing it and navigating once the page is ready", async () => {
     const panels = manager();
     panels.open({ view: "ruleEditor", mode: "create" });

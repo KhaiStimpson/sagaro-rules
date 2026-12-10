@@ -76,6 +76,12 @@
         "category": "Sagaro Rules"
       },
       {
+        "command": "sagaroRules.showRules",
+        "title": "Show Rules",
+        "category": "Sagaro Rules",
+        "icon": "$(list-unordered)"
+      },
+      {
         "command": "sagaroRules.restartServer",
         "title": "Restart Server",
         "category": "Sagaro Rules"

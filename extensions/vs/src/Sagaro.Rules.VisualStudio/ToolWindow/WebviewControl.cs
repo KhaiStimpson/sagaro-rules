@@ -47,6 +47,7 @@ internal sealed class WebviewControl : UserControl, IBridgeHost, IDisposable
 
         _server.Notification += OnServerNotification;
         _server.SnapshotChanged += OnSnapshotChanged;
+        _server.Initialized += OnServerNotification;
         VSColorTheme.ThemeChanged += OnThemeChanged;
         Loaded += (_, _) => _package.JoinableTaskFactory.RunAsync(InitializeAsync).Task.FileAndForget("SagaroRules/WebviewInit");
     }
@@ -69,7 +70,8 @@ internal sealed class WebviewControl : UserControl, IBridgeHost, IDisposable
         InitialStateBuilder.WorkspaceRootOf(_server.Workspace),
         _server.ServerProjects ?? _projects, // the server's list (listProjects) once loaded, else the solution's
         _server.Snapshot,
-        _server.PersistedState);
+        _server.PersistedState,
+        _server.Capabilities);
 
     public Task RestartServerAsync() => _server.RestartAsync();
 
@@ -100,6 +102,7 @@ internal sealed class WebviewControl : UserControl, IBridgeHost, IDisposable
         _disposed = true;
         _server.Notification -= OnServerNotification;
         _server.SnapshotChanged -= OnSnapshotChanged;
+        _server.Initialized -= OnServerNotification;
         VSColorTheme.ThemeChanged -= OnThemeChanged;
         _router.Reset();
         _webView.Dispose();

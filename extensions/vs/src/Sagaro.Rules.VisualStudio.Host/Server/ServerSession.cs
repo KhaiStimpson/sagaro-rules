@@ -13,6 +13,9 @@ public interface IServerSessionListener
     /// <summary>A server notification, to forward to the UI.</summary>
     void OnNotification(string method, JToken? parameters);
 
+    /// <summary>A (re)started server answered <c>initialize</c>: the UI learns which rule layers it offers.</summary>
+    void OnInitialized(InitializeResult result);
+
     /// <summary>A line for the Output window: the server's stderr, or the host's own note.</summary>
     void OnLog(string line);
 
@@ -266,6 +269,13 @@ public sealed class ServerSession : IServerRequests, IDisposable
             _serverInfo = result;
             _connected.TrySetResult(connection);
         }
+
+        if (result.ProtocolVersion < ProtocolNames.ProtocolVersion)
+        {
+            _listener.OnLog($"The server speaks protocol {result.ProtocolVersion}, so rules go in the repo or a project only (no user store).");
+        }
+
+        _listener.OnInitialized(result);
 
         // A notification may already have moved the status on; only move Starting forward.
         SetSnapshot(s => s.Status == ServerStatus.Starting ? s.WithStatus(ServerStatus.Loading) : s, processLevel: false);

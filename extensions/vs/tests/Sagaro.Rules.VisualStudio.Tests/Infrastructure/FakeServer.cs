@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Nerdbank.Streams;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
+using Sagaro.Rules.VisualStudio.Host.Protocol;
 using Sagaro.Rules.VisualStudio.Host.Server;
 using StreamJsonRpc;
 
@@ -46,6 +47,16 @@ internal sealed class FakeServer : IServerProcess
     public TaskCompletionSource<bool> AllowInitialize { get; set; } = CompletedSource();
 
     public bool Killed { get; private set; }
+
+    /// <summary>What <c>initialize</c> answers: a protocol 1 server by default (no user store).</summary>
+    public JObject InitializeAnswer { get; set; } = new()
+    {
+        ["protocolVersion"] = 1,
+        ["serverVersion"] = "0.1.0-fake",
+        ["msBuildVersion"] = "18.0",
+        ["roslynVersion"] = "5.12",
+        ["capabilities"] = new JObject { ["methods"] = new JArray("initialize", "shutdown", "previewMatches", "listRules", "listProjects") },
+    };
 
     public Task NotifyAsync(string method, object parameters) => _rpc.NotifyWithParameterObjectAsync(method, parameters);
 
@@ -92,14 +103,7 @@ internal sealed class FakeServer : IServerProcess
         {
             owner.Received.Enqueue(("initialize", parameters));
             await owner.AllowInitialize.Task;
-            return new JObject
-            {
-                ["protocolVersion"] = 1,
-                ["serverVersion"] = "0.1.0-fake",
-                ["msBuildVersion"] = "18.0",
-                ["roslynVersion"] = "5.12",
-                ["capabilities"] = new JObject { ["methods"] = new JArray("initialize", "shutdown", "previewMatches", "listRules", "listProjects") },
-            };
+            return owner.InitializeAnswer.DeepClone();
         }
 
         [JsonRpcMethod("shutdown")]
@@ -197,6 +201,10 @@ internal sealed class RecordingListener : IServerSessionListener
     public void OnSnapshotChanged(ServerSnapshot snapshot, bool processLevel) => Snapshots.Enqueue(snapshot);
 
     public void OnNotification(string method, JToken? parameters) => Notifications.Enqueue((method, parameters));
+
+    public ConcurrentQueue<InitializeResult> Initialized { get; } = new();
+
+    public void OnInitialized(InitializeResult result) => Initialized.Enqueue(result);
 
     public void OnLog(string line) => Log.Enqueue(line);
 

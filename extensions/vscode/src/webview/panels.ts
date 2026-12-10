@@ -15,17 +15,19 @@ export function themeFor(kind: vscode.ColorThemeKind): Theme {
 }
 
 /**
- * Which panel a view opens in: discovery is a singleton, new rules share one editor, and each
- * existing rule file gets its own editor.
+ * Which panel a view opens in: discovery and the rules list are singletons, new rules share one
+ * editor, and each existing rule file gets its own editor.
  */
 export function panelKey(view: ViewState, platform: Platform): string {
   if (view.view === "discovery") return "discovery";
+  if (view.view === "rules") return "rules";
   if (view.mode === "edit" && view.rulePath) return `edit:${pathKey(view.rulePath, platform)}`;
   return "create";
 }
 
 export function panelTitle(view: ViewState, platform: Platform): string {
   if (view.view === "discovery") return "Rule suggestions";
+  if (view.view === "rules") return "Sagaro rules";
   if (view.mode === "edit") {
     const name = view.draft?.id ?? (view.rulePath ? pathApi(platform).basename(view.rulePath) : "rule");
     return `Edit ${name}`;

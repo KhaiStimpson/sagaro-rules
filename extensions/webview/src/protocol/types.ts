@@ -1,5 +1,5 @@
 /*
- * Sagaro Rules serve protocol v1: TypeScript mirror of the server's C# DTOs.
+ * Sagaro Rules serve protocol v2: TypeScript mirror of the server's C# DTOs.
  *
  * Source of truth: `src/Sagaro.Rules.Cli/Serve/Protocol` (C#), as recommended in
  * `docs/spikes/cli-serve.md`. Method, notification and top-level field names are exactly
@@ -11,7 +11,11 @@
  * Paths are absolute file system paths as the server sees them.
  */
 
-export const PROTOCOL_VERSION = 1;
+/**
+ * The version hosts send in `initialize`. The server answers `min(ours, its own)`; a server that
+ * answers 1 has no user store, so hosts fall back to the repo and project layers.
+ */
+export const PROTOCOL_VERSION = 2;
 
 export type Position = {
   line: number;
@@ -38,7 +42,31 @@ export type Severity = "error" | "warning" | "info" | "hidden";
 
 export const SEVERITIES: readonly Severity[] = ["error", "warning", "info", "hidden"];
 
-export type RuleLayer = "repo" | "project";
+/**
+ * Where a rule file lives, lowest precedence first (docs/store.md). `global`, `userRepo` and
+ * `userProject` are the user store (`~/.sagaro`, protocol v2); `repo` and `project` are in the repo.
+ */
+export type RuleLayer = "global" | "userRepo" | "userProject" | "repo" | "project";
+
+/** Every layer, lowest precedence first (the order of `capabilities.layers`). */
+export const RULE_LAYERS: readonly RuleLayer[] = ["global", "userRepo", "userProject", "repo", "project"];
+
+/** The layers a v1 server (or a server with the store off) offers. */
+export const REPO_LAYERS: readonly RuleLayer[] = ["repo", "project"];
+
+export function isRuleLayer(value: unknown): value is RuleLayer {
+  return typeof value === "string" && (RULE_LAYERS as readonly string[]).includes(value);
+}
+
+/** True for the user store's layers, whose files live outside the repo. */
+export function isStoreLayer(layer: RuleLayer): boolean {
+  return layer === "global" || layer === "userRepo" || layer === "userProject";
+}
+
+/** True for the layers that need a project (`createRule`'s `projectPath`). */
+export function isProjectLayer(layer: RuleLayer): boolean {
+  return layer === "project" || layer === "userProject";
+}
 
 /** One problem with a pattern, a template or a rule draft, reported by the server. */
 export type ProtocolError = {
@@ -105,13 +133,35 @@ export type InitializeParams = {
   warmUp?: boolean;
 };
 
+export type ServerCapabilities = {
+  /** Every request the server supports; check before calling a newer one. */
+  methods?: string[];
+  notifications?: string[];
+  previewRuleDrafts?: boolean;
+  /** v2: true when `listRules` and `createRule` include the user store's layers. */
+  storeLayers?: boolean;
+  /** v2: the layers `createRule` accepts, lowest precedence first. */
+  layers?: string[];
+};
+
 export type InitializeResult = {
   protocolVersion: number;
   serverVersion: string;
   msBuildVersion: string;
   roslynVersion: string;
-  capabilities: Record<string, unknown>;
+  capabilities: ServerCapabilities & Record<string, unknown>;
 };
+
+/**
+ * The layers a server offers, from its `initialize` answer: `capabilities.layers` when it speaks
+ * v2 with the store on, else the repo and project layers. Unknown names are dropped.
+ */
+export function layersFromInitialize(result: InitializeResult | undefined): RuleLayer[] {
+  const capabilities = result?.capabilities;
+  if (!result || result.protocolVersion < 2 || capabilities?.storeLayers !== true) return [...REPO_LAYERS];
+  const offered = Array.isArray(capabilities.layers) ? capabilities.layers.filter(isRuleLayer) : [];
+  return offered.length > 0 ? RULE_LAYERS.filter((l) => offered.includes(l)) : [...REPO_LAYERS];
+}
 
 // Notifications: server → client
 
@@ -129,6 +179,15 @@ export type WorkspaceDiagnostic = {
   path?: string;
 };
 
+/** v2 `workspaceLoaded.store`: where the user store is and which repo it knows this one as. */
+export type StoreInfo = {
+  /** The store folder (`~/.sagaro`, or `SAGARO_HOME`). */
+  home: string;
+  /** e.g. `github.com/owner/repo`, or `local/<hash>`. */
+  repoKey: string;
+  repoRoot: string;
+};
+
 export type WorkspaceLoadedParams = {
   workspace: string;
   projectCount: number;
@@ -139,6 +198,8 @@ export type WorkspaceLoadedParams = {
   error?: string;
   /** Projects that loaded only partly (e.g. missing build output). */
   projectsNotLoaded?: string[];
+  /** v2, store on: the user store this repo's store rules come from. */
+  store?: StoreInfo;
 };
 
 export type SolutionChangedParams = {
@@ -293,7 +354,7 @@ export type DismissSuggestionResult = {
 export type CreateRuleParams = {
   draft: RuleDraft;
   layer: RuleLayer;
-  /** The project's .csproj for the project layer; null for the repo layer. */
+  /** The project's .csproj for the `project` and `userProject` layers; null for the others. */
   projectPath: string | null;
   dryRun?: boolean;
 };
@@ -319,6 +380,8 @@ export type RuleSummary = {
   projects?: string[];
   /** Rule files that win over this one (same id, more specific layer). */
   overriddenBy?: string[];
+  /** v2: for a store rule, the in-repo rule file that hides it (same id, or the same rule). */
+  shadowedBy?: string;
 };
 
 export type RuleFileError = {
@@ -407,7 +470,7 @@ export type ReadRuleResult = {
   /** The rule as a draft; send it to createRule with its id to save it in place. */
   draft: RuleDraft;
   layer: RuleLayer;
-  /** The project's .csproj for a project rule; null for a repo rule. */
+  /** The project's .csproj for a project or user project rule; null for the other layers. */
   projectPath: string | null;
   /** Problems in the file (it may still load). */
   errors: ProtocolError[];

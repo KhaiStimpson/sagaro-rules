@@ -86,6 +86,38 @@ const scenarios = [
     },
   },
   {
+    name: "editor-store-layer",
+    query: "view=create",
+    sizes: ["wide", "narrow"],
+    act: async (p) => {
+      await p.getByLabel("Match pattern").fill("System.DateTime.UtcNow");
+      await p.getByLabel("Title").fill("Use IClock.Now instead of DateTime.UtcNow");
+      await p.getByRole("radio", { name: "This project" }).check();
+    },
+  },
+  {
+    name: "editor-repo-layers-only",
+    query: "view=create&store=off",
+    sizes: ["wide"],
+    themes: ["dark"],
+  },
+  {
+    name: "rules",
+    query: "view=rules",
+    sizes: ["wide", "narrow"],
+    act: async (p) => {
+      await p.getByText("6 rules, 4 from your store").waitFor();
+    },
+  },
+  {
+    name: "rules-focus",
+    query: "view=rules&focus=SR4003",
+    sizes: ["wide"],
+    act: async (p) => {
+      await p.getByText("Shadowed by").waitFor();
+    },
+  },
+  {
     name: "editor-preview-loading",
     query: "view=create&slow=previewMatches",
     sizes: ["wide"],

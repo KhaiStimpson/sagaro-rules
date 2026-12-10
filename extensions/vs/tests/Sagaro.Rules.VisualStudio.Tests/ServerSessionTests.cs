@@ -1,5 +1,6 @@
 using Newtonsoft.Json.Linq;
 using Sagaro.Rules.VisualStudio.Host.Bridge;
+using Sagaro.Rules.VisualStudio.Host.Protocol;
 using Sagaro.Rules.VisualStudio.Host.Server;
 using Sagaro.Rules.VisualStudio.Tests.Infrastructure;
 
@@ -25,7 +26,7 @@ public sealed class ServerSessionTests
         JToken parameters = _launcher.Current.Received.First(r => r.Method == "initialize").Params!;
         ((string?)parameters["workspace"]).ShouldBe(@"C:\repo\Shop.sln");
         ((string?)parameters["clientName"]).ShouldBe("vs");
-        ((int)parameters["protocolVersion"]!).ShouldBe(1);
+        ((int)parameters["protocolVersion"]!).ShouldBe(2);
         ((bool)parameters["watchFiles"]!).ShouldBeTrue();
         _launcher.Launches.Single().WorkingDirectory.ShouldBe(@"C:\repo");
     }
@@ -184,6 +185,36 @@ public sealed class ServerSessionTests
         session.Supports("generalizeSelection").ShouldBeFalse();
         await session.StopAsync();
         session.ServerInfo.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Given_a_v2_server_with_the_store_When_it_initializes_Then_the_listener_hears_its_layers()
+    {
+        _launcher.Configure = server =>
+        {
+            server.InitializeAnswer["protocolVersion"] = 2;
+            server.InitializeAnswer["capabilities"]!["storeLayers"] = true;
+            server.InitializeAnswer["capabilities"]!["layers"] = new JArray("global", "userRepo", "userProject", "repo", "project");
+        };
+        using ServerSession session = NewSession();
+
+        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+
+        InitializeResult result = _listener.Initialized.Single();
+        result.Capabilities.StoreLayers.ShouldBeTrue();
+        HostCapabilities.LayersOf(result).ShouldBe(["global", "userRepo", "userProject", "repo", "project"]);
+        _listener.Log.ShouldNotContain(l => l.Contains("no user store"));
+    }
+
+    [Fact]
+    public async Task Given_a_v1_server_When_it_initializes_Then_it_is_logged_and_only_repo_and_project_are_offered()
+    {
+        using ServerSession session = NewSession();
+
+        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+
+        HostCapabilities.LayersOf(_listener.Initialized.Single()).ShouldBe(["repo", "project"]);
+        _listener.Log.ShouldContain("The server speaks protocol 1, so rules go in the repo or a project only (no user store).");
     }
 
     [Fact]
