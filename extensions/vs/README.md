@@ -55,7 +55,9 @@ So the mechanism an extension can rely on is the modeline in the file. **Extensi
 
 at the top of every `.sagaro/rules/*.yaml` under the repo that lacks a modeline (the schema's own `$id`; works in VS Code with the Red Hat YAML extension too). The schema is also bundled in the VSIX (`schema/`) for reference.
 
-**Assumed, to verify in the GUI**: that completion and validation then appear for a rule file (needs the URL reachable: the repo is public, or point the modeline at a local copy). **Better, not done here**: (1) have the server's rule writer emit the modeline in files it creates; (2) register the schema in [SchemaStore](https://www.schemastore.org) with `fileMatch: ["**/.sagaro/rules/*.yaml"]`, which VS 2026 (schemaStore is on) and VS Code would then pick up with no line in the file. Without either, the rule editor tool window is the way to edit rules with validation.
+**Verified in the GUI (2026-12-10)**: with the modeline pointing at the schema, VS 2026 underlines an invalid value (`severity: loud`) and offers the schema's keys with their descriptions on Ctrl+Space ([validation](../../docs/screenshots/vs-yaml-schema-validation.png), [completion](../../docs/screenshots/vs-yaml-schema-completion.png); checked with a modeline to the repo's local `schema/` file). Every rule file Sagaro Rules writes now starts with the modeline (`RuleFileWriter.SchemaModeline`), and the samples carry it.
+
+**Still open**: the modeline's GitHub URL only resolves once the repo (or the schema) is published; until then a rule file outside this repo gets no schema in VS. Registering the schema in [SchemaStore](https://www.schemastore.org) with `fileMatch: ["**/.sagaro/rules/*.yaml"]` would make the modeline unnecessary (VS 2026 has schemaStore on; VS Code too). The rule editor tool window validates rules either way.
 
 ## Layout
 

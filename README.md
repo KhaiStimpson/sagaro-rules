@@ -94,6 +94,7 @@ To try it on this repo: open `samples/Bookings/Bookings.slnx` and look at the Pr
 | Page | What's in it |
 |---|---|
 | [design.md](docs/design.md) | Why it exists, the decisions, architecture, milestones, risks |
+| [proof.md](docs/proof.md) | Proof of done: every feature, the tests that cover it and a screenshot of it running |
 | [rule-format.md](docs/rule-format.md) | Rule format v1: every key, pattern kinds, how matching works, the YAML subset |
 | [diagnostics/](docs/diagnostics/README.md) | What each diagnostic means: [rules](docs/diagnostics/rule.md), [SR9000](docs/diagnostics/SR9000.md), [SR9999](docs/diagnostics/SR9999.md) |
 | [rules/](docs/rules/README.md) | A generated docs page for each of your rules |
