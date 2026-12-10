@@ -64,6 +64,24 @@ public sealed class ServeStoreTests(SharedStoreShop shop) : IClassFixture<Shared
         read["projectPath"]!.Value<string>()!.ShouldEndWith("Shop.Web.csproj");
     }
 
+    [Theory]
+    [InlineData("$a$.ToLower() == $b$.ToLower()", 1)]
+    [InlineData("!$s$.Any()", 1)]
+    [InlineData("\"gift\"", 1)]
+    [InlineData("if ($x$ == null) throw new System.ArgumentNullException(nameof($x$));", 1)]
+    public async Task Given_an_operator_literal_or_statement_pattern_When_previewing_Then_the_text_prefilter_doesnt_hide_its_matches(string pattern, int expected)
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        repo.Write("src/Shop.Web/Pricing.cs", "using System.Linq;\n\nnamespace Shop.Web;\n\npublic static class Pricing\n{\n    public static bool Same(string a, string b) => a.ToLower() == b.ToLower();\n\n    public static bool Gift(string c) => c == \"gift\";\n\n    public static bool None(System.Collections.Generic.IEnumerable<int> s) => !s.Any();\n\n    public static void Need(object x)\n    {\n        if (x == null) throw new System.ArgumentNullException(nameof(x));\n    }\n}\n");
+        await using ServeClient serve = ServeClient.Start();
+        await InitializeAsync(serve, repo.Root, protocolVersion: 2);
+
+        JToken preview = await serve.RequestAsync("previewMatches", new { pattern });
+
+        preview["errors"]!.Count().ShouldBe(0, preview.ToString());
+        preview["totalMatches"]!.Value<int>().ShouldBeGreaterThanOrEqualTo(expected, preview.ToString());
+    }
+
     private static async Task<JToken> InitializeAsync(ServeClient serve, string root, int protocolVersion) =>
         await serve.RequestAsync("initialize", new { workspace = root, clientName = "cli", protocolVersion, watchFiles = false, warmUp = false });
 }

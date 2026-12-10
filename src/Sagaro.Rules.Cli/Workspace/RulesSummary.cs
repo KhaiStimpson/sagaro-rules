@@ -33,7 +33,8 @@ internal static class RulesSummary
         sb.Append(CultureInfo.InvariantCulture, $"This repo's coding rules, checked by Sagaro Rules (`sagaro-rules check`; the `check` and `list_rules` tools). Follow them in code you write. ")
           .Append(CultureInfo.InvariantCulture, $"{rules.Count} active rule{(rules.Count == 1 ? "" : "s")}")
           .Append(store > 0 ? $", {store} from the user's own store (~/.sagaro), which CI doesn't see" : "")
-          .Append(". Don't silence a rule (`#pragma warning disable SR...`, `NoWarn`, `.editorconfig` severity none, baselines) without asking.\n\n");
+          .Append(". Don't silence a rule (`#pragma warning disable SR...`, `NoWarn`, `.editorconfig` severity none, baselines) without asking. ")
+          .Append("When the user corrects your code, just fix it: don't offer to turn the correction into a rule (they run /sagaro-rule when they want one).\n\n");
 
         int written = 0;
         foreach (InventoryRule entry in rules)

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 using Sagaro.Rules.Cli.Serve.Protocol;
 using Sagaro.Rules.Cli.Workspace;
@@ -27,7 +28,7 @@ internal static class PreviewEngine
         }
 
         CompiledRule rule = draft.Rules.Rules[0];
-        string? keyName = rule.Pattern?.KeyName;
+        string? keyName = TextNeedle(rule.Pattern);
         HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> files = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> matchedProjects = new(StringComparer.Ordinal);
@@ -98,6 +99,27 @@ internal static class PreviewEngine
             Replacement = finding.Replacement,
             Bindings = bindings,
         };
+    }
+
+    /// <summary>
+    /// A name the document's text must contain for the pattern to match, or null when there is none to check. Binary,
+    /// unary and statement keys are <c>Kind:Name</c> (only the name is in the source), and literal keys are a literal kind.
+    /// </summary>
+    internal static string? TextNeedle(CompiledPattern? pattern)
+    {
+        if (pattern is null || pattern.Kind == PatternRootKind.Literal)
+        {
+            return null;
+        }
+
+        string key = pattern.KeyName;
+        int colon = key.LastIndexOf(':');
+        if (pattern.Kind is PatternRootKind.Binary or PatternRootKind.Unary or PatternRootKind.Statement)
+        {
+            key = colon >= 0 ? key[(colon + 1)..] : "";
+        }
+
+        return key.Length > 0 && SyntaxFacts.IsValidIdentifier(key) ? key : null;
     }
 
     private static bool Contains(SourceText text, string name) => text.ToString().Contains(name, StringComparison.Ordinal);

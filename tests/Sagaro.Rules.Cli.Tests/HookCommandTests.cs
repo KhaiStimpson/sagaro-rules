@@ -105,6 +105,7 @@ public sealed class HookRepoTests(SharedStoreShop shop) : IClassFixture<SharedSt
         context.ShouldContain("- **SR4001** (warning, global (store)): Store rule SR4001.");
         context.ShouldContain("- **SR0003** (error, only in src/Shop.Web)");
         context.Length.ShouldBeLessThan(10_000);
+        context.ShouldContain("don't offer to turn the correction into a rule (they run /sagaro-rule when they want one)");
     }
 
     [Fact]

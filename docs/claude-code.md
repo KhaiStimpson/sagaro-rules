@@ -23,6 +23,29 @@ The plugin is in [`extensions/claude`](../extensions/claude); this repo is also 
 Rules Claude creates go to your store (`claude.newRuleLayer`, the user repo layer by default) and Claude offers to
 promote them into the repo (`claude.offerPromote`).
 
+## Skills
+
+**`/sagaro-from-reviews [PR | PR URL | owner/repo#N | last N | paste]`** (also `/sagaro-rules:sagaro-from-reviews`)
+
+1. Calls `settings` and stops when `claude.fromReviews` is `off`.
+2. Gets the comments: with `gh api repos/<o>/<r>/pulls/<n>/comments --paginate` (one PR, or the last N merged), or
+   the text you paste.
+3. `mine_reviews` clusters repeated suggestion blocks into ready drafts, using the PR bot's mining. It lists the other
+   comments with their code and parses `/rule` commands. Claude groups the comments that ask for the same change.
+4. Drafts one rule per group: a replace rule (from `infer_rule`), a ban, or a `require` or `forbid` rule. Each has a
+   message and `bad`/`good` examples.
+5. Runs `preview_matches` and `run_examples` on each draft, shows the YAML and match counts, and asks which to create.
+6. `create_rule` writes them to the store (`claude.newRuleLayer`), then Claude offers `promote` (`claude.offerPromote`).
+
+**`/sagaro-rule [correction]`** runs only when you type it (`disable-model-invocation: true`). Claude never offers to
+turn a correction into a rule on its own: the session summary and the MCP instructions tell it not to.
+
+1. Calls `settings` and stops when `claude.ruleFromCorrection` is `off`.
+2. Takes the correction (the argument, or your last correction in the session) and the code before and after it.
+   Checks `list_rules` for an existing rule.
+3. Drafts the rule (`infer_rule`, a ban, `require` or `forbid`), runs `preview_matches` and `run_examples`, and asks.
+4. `create_rule` writes it to the store, then Claude offers to promote it.
+
 ## MCP tools
 
 Tool names in Claude Code are `mcp__plugin_sagaro-rules_sagaro-rules__<tool>`.
@@ -40,6 +63,7 @@ Tool names in Claude Code are `mcp__plugin_sagaro-rules_sagaro-rules__<tool>`.
 | `discover` | `kinds?` | serve's `discover` |
 | `fix_all` | `rule?`, `dryRun?` (default true) | `sagaro-rules fix-all` |
 | `promote` | `id`, `layer?`, `pr?` | `sagaro-rules promote` |
+| `settings` | | the effective settings for this repo (the skills check them first) |
 | `mine_reviews` | `file` / `json` (GitHub review comments) or `text` (pasted); `repo?` | `sagaro-rules pr-scan` mining, plus the other comments and `/rule` commands |
 
 **`create_rule` only writes a rule the engine has checked**: the same draft (match, replace, require/forbid, scope) must

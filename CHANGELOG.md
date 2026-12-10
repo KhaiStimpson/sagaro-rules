@@ -9,7 +9,12 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 - **User rule store** (`~/.sagaro`, `SAGARO_HOME` overrides it; [docs/store.md](docs/store.md)): global, user repo and user project layers below the repo's two, keyed by the repo's normalized `origin` URL so clones and worktrees share them. Store baselines and `dismissed.yaml` merge with the repo's. Settings in `~/.sagaro/config.yaml`, overridden per repo; JSON schemas for `config.yaml` and `repos.yaml`.
 - **CLI**: every command reads the store (`--no-store`, `SAGARO_NO_STORE=1` or `store.enabled: false` to switch it off). New `check` (the solution, `--files`, or `--changed-since <ref>`; text or JSON; baselines respected), `list` (every rule with its layer and whether it runs), `promote` (store → repo with a repo id, examples checked; `--pr` opens a rule PR), `adopt` (repo → store), `export --format claude-md`, and `config`. `discover --accept`, `pr-scan --create` and `baseline` can target the store.
 - **Claude Code plugin** ([docs/claude-code.md](docs/claude-code.md)) in `extensions/claude`, with this repo as its marketplace. It bundles the CLI and adds `sagaro-rules mcp` (an MCP server over serve's handlers, with the workspace kept warm: `check`, `list_rules`, `explain_rule`, `preview_matches`, `infer_rule`, `create_rule` (only after a preview and passing examples), `validate_rule`, `run_examples`, `discover`, `fix_all`, `promote`, `mine_reviews`) and `sagaro-rules hook` (SessionStart rules summary, pre-PR check that reports or blocks, a permission prompt before a rule is silenced, and an optional post-edit check through the warm server). Every part has an off switch.
+- **Claude Code skills**: `/sagaro-from-reviews` (PR review comments via `gh`, or pasted → grouped → rules checked by the engine → your store, with an offer to promote) and `/sagaro-rule` (a correction from the session → a rule; only when you run it).
 - **Serve protocol v2**: store layers in `listRules`, `createRule` and `readRule`, `shadowedBy`, and the store's key in `workspaceLoaded`; v1 clients keep v1 behaviour.
+
+### Fixed
+
+- The live preview (`previewMatches`, the rule editor) found nothing for operator, unary and statement patterns: its text pre-filter looked for the index key (`Equality:ToLower`) instead of the name (`ToLower`). Found by Claude Code while drafting a rule from review comments.
 
 ### Changed
 
