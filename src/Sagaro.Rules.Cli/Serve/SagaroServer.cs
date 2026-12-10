@@ -65,7 +65,7 @@ internal sealed class SagaroServer : IDisposable
     /// <summary>Serves until <c>exit</c> or until <paramref name="input"/> ends.</summary>
     public static async Task<int> RunAsync(Stream input, Stream output, TextWriter log, CancellationToken cancellationToken)
     {
-        using SagaroServer server = new(input, output, new ServerLog(log));
+        using SagaroServer server = new(new Utf8BomSkippingStream(input), output, new ServerLog(log));
         server._log.Info($"sagaro-rules serve {ServerVersion} (protocol {ProtocolVersion})");
         server._rpc.StartListening();
         using CancellationTokenRegistration registration = cancellationToken.Register(() => server._exit.TrySetResult());

@@ -16,9 +16,8 @@ internal sealed class ServeClient : IAsyncDisposable
     private readonly ConcurrentDictionary<string, BlockingCollection<JToken>> _notifications = new(StringComparer.Ordinal);
     private readonly StringWriter _log = new();
 
-    private ServeClient()
+    private ServeClient(Stream client, Stream server)
     {
-        (Stream client, Stream server) = FullDuplexStream.CreatePair();
         Server = Task.Run(() => SagaroServer.RunAsync(server, server, _log, CancellationToken.None));
         JsonMessageFormatter formatter = new();
         formatter.JsonSerializer.ContractResolver = new DefaultContractResolver { NamingStrategy = new CamelCaseNamingStrategy() };
@@ -34,7 +33,14 @@ internal sealed class ServeClient : IAsyncDisposable
 
     public string Log => _log.ToString();
 
-    public static ServeClient Start() => new();
+    public static ServeClient Start()
+    {
+        (Stream client, Stream server) = FullDuplexStream.CreatePair();
+        return Start(client, server);
+    }
+
+    /// <summary>The server on <paramref name="server"/>; the client talks on <paramref name="client"/> (which may already hold bytes).</summary>
+    public static ServeClient Start(Stream client, Stream server) => new(client, server);
 
     public Task<JToken> RequestAsync(string method, object parameters) =>
         Rpc.InvokeWithParameterObjectAsync<JToken>(method, parameters, TestContext.Current.CancellationToken);

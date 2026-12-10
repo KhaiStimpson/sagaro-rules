@@ -7,7 +7,8 @@ and Visual Studio extensions, and the shared webview, whose TypeScript mirror is
 ## Transport
 
 - JSON-RPC 2.0 over the server's stdin/stdout with LSP framing (`Content-Length: n\r\n\r\n{json}`). Logs go to stderr;
-  nothing else is ever written to stdout.
+  nothing else is ever written to stdout. A UTF-8 BOM before the first header (a .NET Framework host with a UTF-8
+  console code page can write one) is skipped.
 - Every request and notification takes **one params object** (`vscode-jsonrpc`'s `RequestType<P, R>`); parameterless
   ones (`shutdown`, `exit`, `listRules`, `listProjects`) accept no params at all or `{}`.
 - `initialize`'s `capabilities.methods` lists every request the server supports; clients check it before calling a newer one.
