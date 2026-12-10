@@ -291,7 +291,7 @@ internal sealed class SagaroServer : IDisposable
     }
 
     [JsonRpcMethod("dismissSuggestion", UseSingleObjectParameterDeserialization = true)]
-    public async Task<object?> DismissSuggestionAsync(DismissSuggestionParams parameters, CancellationToken cancellationToken)
+    public async Task<DismissSuggestionResult> DismissSuggestionAsync(DismissSuggestionParams parameters, CancellationToken cancellationToken)
     {
         LoadedWorkspace workspace = await ReadyAsync(cancellationToken).ConfigureAwait(false);
         Suggestion? suggestion;
@@ -306,9 +306,14 @@ internal sealed class SagaroServer : IDisposable
             throw new LocalRpcException("That suggestion no longer applies. Run discovery again to refresh the list.") { ErrorCode = -32602 };
         }
 
+        // A new dismissed.yaml only reaches the analyzer once the projects re-evaluate their AdditionalFiles.
+        bool created = !File.Exists(DiscoveryService.DismissalPath(workspace.Root));
         string path = DiscoveryService.Dismiss(workspace.Root, suggestion, parameters.Reason);
         Notify("sagaro/rulesChanged", new RulesChangedParams { Paths = [path] });
-        return null;
+        return new DismissSuggestionResult
+        {
+            ProjectsToReload = created ? [.. RuleCreator.ProjectsUnderRoot(workspace.Root, workspace.ProjectsIn(_host.Current.Solution))] : [],
+        };
     }
 
     [JsonRpcMethod("createRule", UseSingleObjectParameterDeserialization = true)]

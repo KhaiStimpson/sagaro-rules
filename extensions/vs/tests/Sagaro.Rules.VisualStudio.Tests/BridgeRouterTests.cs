@@ -131,6 +131,31 @@ public sealed class BridgeRouterTests
     }
 
     [Fact]
+    public async Task Given_dismissSuggestion_creates_dismissed_yaml_Then_the_host_is_told_which_projects_to_reload()
+    {
+        using BridgeHarness harness = await BridgeHarness.StartAsync();
+        harness.Server.Handlers["dismissSuggestion"] = (_, _) => Task.FromResult<JToken?>(JObject.Parse(
+            """{ "projectsToReload": ["C:\\repo\\A\\A.csproj", "C:\\repo\\B\\B.csproj"] }"""));
+
+        await harness.RequestAsync(9, "dismissSuggestion", JObject.Parse("""{ "id": "S1" }"""));
+
+        harness.DismissalsCreated.Single().ShouldBe([@"C:\repo\A\A.csproj", @"C:\repo\B\B.csproj"]);
+    }
+
+    [Theory]
+    [InlineData("""{ "projectsToReload": [] }""")]
+    [InlineData("null")]
+    public async Task Given_dismissSuggestion_with_nothing_to_reload_or_an_older_server_Then_nothing_is_touched(string result)
+    {
+        using BridgeHarness harness = await BridgeHarness.StartAsync();
+        harness.Server.Handlers["dismissSuggestion"] = (_, _) => Task.FromResult<JToken?>(JToken.Parse(result));
+
+        await harness.RequestAsync(9, "dismissSuggestion", JObject.Parse("""{ "id": "S1" }"""));
+
+        harness.DismissalsCreated.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Given_a_dry_run_createRule_Then_nothing_is_touched()
     {
         using BridgeHarness harness = await BridgeHarness.StartAsync();

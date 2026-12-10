@@ -156,7 +156,7 @@
         "sagaroRules.reloadProjectsAfterCreate": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "After a rule file is created, touch the `.csproj` files it applies to (content unchanged) so the C# extension reloads them and the new rule runs right away."
+          "markdownDescription": "After a rule file is created, touch the `.csproj` files it applies to (content unchanged) so the C# extension reloads them and the new rule runs right away. Also after the first dismissed suggestion creates `.sagaro/dismissed.yaml`."
         }
       }
     },

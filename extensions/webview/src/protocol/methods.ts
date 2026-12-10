@@ -8,6 +8,7 @@ import type {
   DiscoverParams,
   DiscoverResult,
   DismissSuggestionParams,
+  DismissSuggestionResult,
   GeneralizeSelectionParams,
   GeneralizeSelectionResult,
   InferRuleParams,
@@ -36,7 +37,8 @@ export type ServerMethods = {
   previewMatches: { params: PreviewMatchesParams; result: PreviewMatchesResult };
   inferRule: { params: InferRuleParams; result: InferRuleResult };
   discover: { params: DiscoverParams; result: DiscoverResult };
-  dismissSuggestion: { params: DismissSuggestionParams; result: null };
+  /** `null` from servers older than `DismissSuggestionResult`. */
+  dismissSuggestion: { params: DismissSuggestionParams; result: DismissSuggestionResult | null };
   createRule: { params: CreateRuleParams; result: CreateRuleResult };
   listRules: { params: Record<string, never>; result: ListRulesResult };
   generalizeSelection: { params: GeneralizeSelectionParams; result: GeneralizeSelectionResult };

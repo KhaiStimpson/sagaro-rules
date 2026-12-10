@@ -72,7 +72,7 @@ export function createMockHost(options: MockHostOptions = {}): MockHost {
       case "dismissSuggestion": {
         const { id } = request.params as { id: string };
         suggestions = suggestions.filter((s) => s.id !== id);
-        return null;
+        return { projectsToReload: [] };
       }
       case "createRule":
         return createRule(request.params as Parameters<typeof createRule>[0]);

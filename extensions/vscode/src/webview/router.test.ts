@@ -34,6 +34,7 @@ function setup() {
     showInfo: vi.fn(),
     previewMaxResults: () => 50,
     ruleCreated: vi.fn(),
+    suggestionDismissed: vi.fn(),
   };
   const router = new WebviewRouter((m) => posted.push(m), server, host);
   return { posted, server, host, router };
@@ -191,6 +192,25 @@ describe("WebviewRouter", () => {
     t.server.calls[1]?.resolve(created);
     await flush();
     expect(t.host.ruleCreated).toHaveBeenCalledWith(created, ["C:\\a.cs", "C:\\b.cs"]);
+  });
+
+  it("reports a dismissal that created dismissed.yaml with the projects to reload", async () => {
+    t.router.receive({ type: "request", id: 14, method: "dismissSuggestion", params: { id: "S1" } });
+    await flush();
+    t.server.calls[0]?.resolve({ projectsToReload: ["C:\\a.csproj", "C:\\b.csproj"] });
+    await flush();
+    expect(t.host.suggestionDismissed).toHaveBeenCalledWith(["C:\\a.csproj", "C:\\b.csproj"]);
+  });
+
+  it("doesn't report a dismissal with nothing to reload, or from an older server", async () => {
+    t.router.receive({ type: "request", id: 15, method: "dismissSuggestion", params: { id: "S1" } });
+    t.router.receive({ type: "request", id: 16, method: "dismissSuggestion", params: { id: "S2" } });
+    await flush();
+    t.server.calls[0]?.resolve({ projectsToReload: [] });
+    t.server.calls[1]?.resolve(null);
+    await flush();
+    expect(t.host.suggestionDismissed).not.toHaveBeenCalled();
+    expect(t.posted).toContainEqual({ type: "response", id: 16, result: null });
   });
 
   it("doesn't report a dry run as created", async () => {

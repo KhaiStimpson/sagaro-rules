@@ -136,10 +136,15 @@ internal sealed class FakeServer : IServerProcess
         public Task<JToken?> ListRulesAsync(JToken? parameters, CancellationToken cancellationToken) =>
             owner.HandleAsync("listRules", parameters, cancellationToken);
 
-        /// <summary>Waits until cancelled (to test <c>$/cancelRequest</c>).</summary>
+        /// <summary>A handler's answer when the test set one; otherwise waits until cancelled (to test <c>$/cancelRequest</c>).</summary>
         [JsonRpcMethod("dismissSuggestion", UseSingleObjectParameterDeserialization = true)]
         public async Task<JToken?> DismissSuggestionAsync(JToken? parameters, CancellationToken cancellationToken)
         {
+            if (owner.Handlers.ContainsKey("dismissSuggestion"))
+            {
+                return await owner.HandleAsync("dismissSuggestion", parameters, cancellationToken);
+            }
+
             owner.Received.Enqueue(("dismissSuggestion", parameters));
             try
             {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { RuleCreatedDeps, RuleCreatedEvent } from "./ruleCreated";
-import { afterRuleCreated, DIAGNOSTIC_WAIT_MS, RecentPaths } from "./ruleCreated";
+import { afterDismissalFileCreated, afterRuleCreated, DIAGNOSTIC_WAIT_MS, RecentPaths } from "./ruleCreated";
 
 function deps(overrides: Partial<RuleCreatedDeps> = {}): RuleCreatedDeps {
   return {
@@ -89,5 +89,36 @@ describe("RecentPaths", () => {
     expect(recent.has("c:\\REPO\\.sagaro\\rules\\SR0004-x.yaml")).toBe(true);
     now = 1001;
     expect(recent.has("C:\\repo\\.sagaro\\rules\\SR0004-x.yaml")).toBe(false);
+  });
+});
+
+describe("afterDismissalFileCreated", () => {
+  const PROJECTS = ["C:\\repo\\A\\A.csproj", "C:\\repo\\B\\B.csproj"];
+
+  it("touches the projects so the analyzer sees the new dismissed.yaml", async () => {
+    const d = deps();
+    expect(await afterDismissalFileCreated(d, PROJECTS)).toBe("touched");
+    expect(d.touch).toHaveBeenCalledWith(PROJECTS);
+    expect(d.info).not.toHaveBeenCalled();
+  });
+
+  it("logs projects it couldn't touch", async () => {
+    const d = deps({
+      touch: vi.fn(async () => ({
+        touched: [],
+        failed: [{ path: "C:\\repo\\A\\A.csproj", message: "locked" }],
+      })),
+    });
+    await afterDismissalFileCreated(d, PROJECTS);
+    expect(d.log).toHaveBeenCalledWith(expect.stringContaining("C:\\repo\\A\\A.csproj"));
+  });
+
+  it("does nothing when reloading is off or there's nothing to reload", async () => {
+    const off = deps({ enabled: () => false });
+    expect(await afterDismissalFileCreated(off, PROJECTS)).toBe("disabled");
+    expect(off.touch).not.toHaveBeenCalled();
+    const none = deps();
+    expect(await afterDismissalFileCreated(none, [])).toBe("nothingToReload");
+    expect(none.touch).not.toHaveBeenCalled();
   });
 });

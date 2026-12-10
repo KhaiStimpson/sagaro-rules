@@ -280,6 +280,14 @@ export type DismissSuggestionParams = {
   reason?: string;
 };
 
+export type DismissSuggestionResult = {
+  /**
+   * The `.csproj` files to touch because this dismissal created `.sagaro/dismissed.yaml` (the
+   * analyzer only sees a new file once the projects re-evaluate). Empty when the file existed.
+   */
+  projectsToReload: string[];
+};
+
 // createRule
 
 export type CreateRuleParams = {

@@ -99,11 +99,17 @@ internal static class RuleCreator
             }
         }
 
+        return ProjectsUnderRoot(root, projects, p => scope.Count == 0 || scope.Any(g => g.IsMatch(p.AssemblyName)));
+    }
+
+    /// <summary>The csproj files of the projects whose rule root is <paramref name="root"/> (they read its <c>.sagaro</c>), sorted.</summary>
+    public static IReadOnlyList<string> ProjectsUnderRoot(string root, IReadOnlyList<Project> projects, Func<Project, bool>? filter = null)
+    {
         string fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
         return [.. projects
             .Where(p => p.FilePath is not null)
             .Where(p => ProjectRules.BaseDirectories(p).Contains(fullRoot, StringComparer.OrdinalIgnoreCase))
-            .Where(p => scope.Count == 0 || scope.Any(g => g.IsMatch(p.AssemblyName)))
+            .Where(p => filter is null || filter(p))
             .Select(p => p.FilePath!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase)];

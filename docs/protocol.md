@@ -173,10 +173,14 @@ suggestions of their own: the unused-wrapper suggestion's explanation says which
 
 ```json
 → { "id": "inconsistency-4f0c6a2e9b1d7a35", "reason": "both are fine here" }
-← null
+← { "projectsToReload": ["C:/src/shop/src/Shop.Core/Shop.Core.csproj", "C:/src/shop/src/Shop.Web/Shop.Web.csproj"] }
 ```
 
 Writes the entry (with the OS user name and the reason) to `<root>/.sagaro/dismissed.yaml` and sends `rulesChanged`.
+`projectsToReload` lists the csproj files of every project under the root, but only when this dismissal created
+`dismissed.yaml`: like a new rule file, a new `AdditionalFiles` item reaches the analyzer only once the projects
+re-evaluate, so hosts touch them as after `createRule`. It is empty when the file already existed. Servers before this
+field answered `null`; treat that as empty.
 
 ### `createRule`
 

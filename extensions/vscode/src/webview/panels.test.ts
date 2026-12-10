@@ -14,6 +14,7 @@ function host(): PanelHost {
     showInfo: vi.fn(),
     previewMaxResults: () => 200,
     ruleCreated: vi.fn(),
+    suggestionDismissed: vi.fn(),
   };
 }
 

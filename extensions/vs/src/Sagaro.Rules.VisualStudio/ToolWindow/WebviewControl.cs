@@ -87,6 +87,9 @@ internal sealed class WebviewControl : UserControl, IBridgeHost, IDisposable
     public void RuleCreated(IReadOnlyList<string> projectsToReload) =>
         _server.Touch.TouchAsync(projectsToReload).FileAndForget("SagaroRules/TouchProjects");
 
+    public void DismissalFileCreated(IReadOnlyList<string> projectsToReload) =>
+        _server.Touch.TouchAsync(projectsToReload).FileAndForget("SagaroRules/TouchProjects");
+
     public void Dispose()
     {
         if (_disposed)

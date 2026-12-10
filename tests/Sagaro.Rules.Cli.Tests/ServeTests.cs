@@ -152,6 +152,22 @@ public sealed class ServeTests
     }
 
     [Fact]
+    public async Task Given_no_dismissed_file_yet_When_dismissing_Then_every_project_under_the_root_is_to_be_reloaded_once()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        await using ServeClient serve = await StartAsync(repo);
+        JToken found = await serve.RequestAsync("discover", new { });
+        string id = found["suggestions"]![0]!["id"]!.Value<string>()!;
+
+        JToken first = await serve.RequestAsync("dismissSuggestion", new { id, reason = "both are fine" });
+        JToken again = await serve.RequestAsync("dismissSuggestion", new { id, reason = "still fine" });
+
+        File.Exists(repo.PathOf(".sagaro/dismissed.yaml")).ShouldBeTrue();
+        first["projectsToReload"]!.Values<string>().ShouldBe([repo.PathOf("src/Shop.Core/Shop.Core.csproj"), repo.PathOf("src/Shop.Web/Shop.Web.csproj")]);
+        again["projectsToReload"]!.Values<string>().ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Given_a_loaded_workspace_When_listing_projects_Then_each_has_its_assembly_name_and_csproj()
     {
         await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");

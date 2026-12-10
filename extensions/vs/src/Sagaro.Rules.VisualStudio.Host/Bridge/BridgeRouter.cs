@@ -26,6 +26,12 @@ public interface IBridgeHost
 
     /// <summary>A <c>createRule</c> succeeded: make the IDE pick the rule up (touch <paramref name="projectsToReload"/>).</summary>
     void RuleCreated(IReadOnlyList<string> projectsToReload);
+
+    /// <summary>
+    /// A <c>dismissSuggestion</c> created <c>.sagaro/dismissed.yaml</c>: touch <paramref name="projectsToReload"/> so the
+    /// analyzer sees the new file (only called when there is something to reload).
+    /// </summary>
+    void DismissalFileCreated(IReadOnlyList<string> projectsToReload);
 }
 
 /// <summary>
@@ -201,14 +207,22 @@ public sealed class BridgeRouter
         JToken? result = await _server.RequestAsync(method, parameters, cancellationToken).ConfigureAwait(false);
         if (method == ProtocolNames.CreateRule && result is JObject created && !IsDryRun(parameters))
         {
-            List<string> projects = created["projectsToReload"] is JArray array
-                ? [.. array.Where(t => t.Type == JTokenType.String).Select(t => (string)t!)]
-                : [];
-            _host.RuleCreated(projects);
+            _host.RuleCreated(ProjectsToReload(created));
+        }
+
+        // Older servers answer null; a dismissal into an existing dismissed.yaml has nothing to reload.
+        if (method == ProtocolNames.DismissSuggestion && result is JObject dismissed && ProjectsToReload(dismissed) is { Count: > 0 } projects)
+        {
+            _host.DismissalFileCreated(projects);
         }
 
         return result;
     }
+
+    private static List<string> ProjectsToReload(JObject result) =>
+        result["projectsToReload"] is JArray array
+            ? [.. array.Where(t => t.Type == JTokenType.String).Select(t => (string)t!)]
+            : [];
 
     private static bool IsDryRun(JToken? parameters) =>
         parameters is JObject p && p["dryRun"]?.Type == JTokenType.Boolean && (bool)p["dryRun"]!;

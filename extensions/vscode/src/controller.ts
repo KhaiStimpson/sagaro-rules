@@ -16,7 +16,7 @@ import type {
 } from "./protocol";
 import { ProjectTouchQueue } from "./reload/projectTouch";
 import type { RuleCreatedEvent } from "./reload/ruleCreated";
-import { afterRuleCreated, RecentPaths } from "./reload/ruleCreated";
+import { afterDismissalFileCreated, afterRuleCreated, RecentPaths } from "./reload/ruleCreated";
 import {
   isRuleFile,
   parseRuleFile,
@@ -103,6 +103,7 @@ export class SagaroController implements vscode.Disposable {
         },
         previewMaxResults: () => readSettings().previewMaxResults,
         ruleCreated: (result, matchPaths) => void this.onRuleCreatedInEditor(result, matchPaths),
+        suggestionDismissed: (projects) => void this.onDismissalFileCreated(projects),
       },
       this.platform,
     );
@@ -465,6 +466,11 @@ export class SagaroController implements vscode.Disposable {
       }
     }
     await this.runAfterCreated({ id, path, projectsToReload, matchPaths, origin: "file" });
+  }
+
+  private async onDismissalFileCreated(projectsToReload: readonly string[]): Promise<void> {
+    const outcome = await afterDismissalFileCreated(this.ruleCreatedDeps(), projectsToReload);
+    this.log(`dismissed.yaml created: ${outcome} (${projectsToReload.length} project file(s)).`);
   }
 
   private async runAfterCreated(event: RuleCreatedEvent): Promise<void> {

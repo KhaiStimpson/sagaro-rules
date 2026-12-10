@@ -24,6 +24,8 @@ export type RouterHost = {
   previewMaxResults(): number;
   /** A rule was written; `matchPaths` are the files the last preview matched. */
   ruleCreated(result: CreateRuleResult, matchPaths: string[]): void;
+  /** A dismissal created `.sagaro/dismissed.yaml`; touch these so the analyzer sees it. */
+  suggestionDismissed(projectsToReload: string[]): void;
 };
 
 const SERVER_METHOD_SET: ReadonlySet<string> = new Set(SERVER_METHODS);
@@ -47,6 +49,13 @@ function isCreateRuleResult(value: unknown): value is CreateRuleResult {
     typeof value["path"] === "string" &&
     Array.isArray(value["projectsToReload"])
   );
+}
+
+/** `dismissSuggestion`'s `projectsToReload` (empty for older servers, which answer `null`). */
+function dismissalProjects(value: unknown): string[] {
+  if (!isRecord(value) || !Array.isArray(value["projectsToReload"])) return [];
+  const projects: unknown[] = value["projectsToReload"];
+  return projects.filter((p): p is string => typeof p === "string");
 }
 
 function matchPaths(result: unknown): string[] {
@@ -148,6 +157,10 @@ export class WebviewRouter {
         !(isRecord(params) && params["dryRun"] === true)
       ) {
         this.host.ruleCreated(result, this.lastMatchPaths);
+      }
+      if (method === "dismissSuggestion") {
+        const projects = dismissalProjects(result);
+        if (projects.length > 0) this.host.suggestionDismissed(projects);
       }
       return result;
     } finally {

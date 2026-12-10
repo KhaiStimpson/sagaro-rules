@@ -83,6 +83,26 @@ export async function afterRuleCreated(
   return "restarted";
 }
 
+export type DismissalReloadOutcome = "disabled" | "nothingToReload" | "touched";
+
+/**
+ * The first dismissal creates `.sagaro/dismissed.yaml`, which the analyzer only sees once the
+ * projects re-evaluate (the same gap as a new rule file): touch `dismissSuggestion`'s
+ * `projectsToReload`. Quietly: the suggestion is already gone from the panel.
+ */
+export async function afterDismissalFileCreated(
+  deps: Pick<RuleCreatedDeps, "enabled" | "touch" | "log">,
+  projectsToReload: readonly string[],
+): Promise<DismissalReloadOutcome> {
+  if (!deps.enabled()) return "disabled";
+  if (projectsToReload.length === 0) return "nothingToReload";
+  const report = await deps.touch(projectsToReload);
+  if (report.failed.length > 0) {
+    deps.log(`Couldn't touch ${report.failed.map((f) => f.path).join(", ")}.`);
+  }
+  return "touched";
+}
+
 /** Remembers paths for a while, e.g. rule files we created, so the file watcher skips them. */
 export class RecentPaths {
   private readonly seen = new Map<string, number>();

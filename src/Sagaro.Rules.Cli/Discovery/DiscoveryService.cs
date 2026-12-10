@@ -38,9 +38,12 @@ internal static class DiscoveryService
         new HashSet<string>(DismissalFile.ReadFromRepo(root).Select(d => d.Id), StringComparer.Ordinal);
 
     /// <summary>Adds (or replaces) an entry in <c>&lt;root&gt;/.sagaro/dismissed.yaml</c>; returns the file's path.</summary>
+    /// <summary><c>&lt;root&gt;/.sagaro/dismissed.yaml</c>.</summary>
+    public static string DismissalPath(string root) => Path.Combine(root, ".sagaro", "dismissed.yaml");
+
     public static string Dismiss(string root, Suggestion suggestion, string? reason)
     {
-        string path = Path.Combine(root, ".sagaro", "dismissed.yaml");
+        string path = DismissalPath(root);
         string? existing = File.Exists(path) ? File.ReadAllText(path) : null;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, DismissalFile.Dismiss(existing, DismissedSuggestion.From(suggestion, Environment.UserName, reason)));
