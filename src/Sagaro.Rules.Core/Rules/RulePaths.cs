@@ -37,6 +37,23 @@ public static class RulePaths
         return file.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase) ? file.Substring(root.Length + 1) : null;
     }
 
+    /// <summary>
+    /// A store file's path from the store folder on (<c>global/rules/SR4001-x.yaml</c>,
+    /// <c>repos/github.com/o/r/rules/SR4001-x.yaml</c>); the file name when it isn't laid out like the store.
+    /// </summary>
+    public static string StoreDisplayPath(string path)
+    {
+        string p = Normalize(path);
+        int global = p.LastIndexOf("/global/rules/", StringComparison.OrdinalIgnoreCase);
+        if (global >= 0)
+        {
+            return p.Substring(global + 1);
+        }
+
+        int repos = p.LastIndexOf("/repos/", StringComparison.OrdinalIgnoreCase);
+        return repos >= 0 && p.IndexOf("/rules/", repos, StringComparison.OrdinalIgnoreCase) > repos ? p.Substring(repos + 1) : FileName(path);
+    }
+
     /// <summary>The file name after the last <c>/</c> or <c>\</c>, whatever OS the path came from.</summary>
     public static string FileName(string path)
     {

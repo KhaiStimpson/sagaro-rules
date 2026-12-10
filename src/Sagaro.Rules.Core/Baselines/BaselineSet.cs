@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Rules;
 
@@ -15,9 +16,9 @@ public sealed class BaselineSet
     private static readonly object Gate = new();
     private static readonly Dictionary<string, BaselineSet> ByKey = new(StringComparer.Ordinal);
 
-    private readonly Dictionary<string, (string Root, HashSet<string> Fingerprints)> _byRule;
+    private readonly Dictionary<string, List<(string Root, HashSet<string> Fingerprints)>> _byRule;
 
-    private BaselineSet(Dictionary<string, (string Root, HashSet<string> Fingerprints)> byRule, ImmutableArray<string> errors)
+    private BaselineSet(Dictionary<string, List<(string Root, HashSet<string> Fingerprints)>> byRule, ImmutableArray<string> errors)
     {
         _byRule = byRule;
         Errors = errors;
@@ -30,12 +31,18 @@ public sealed class BaselineSet
     /// <summary>Baseline files that couldn't be read, as <c>path: reason</c>.</summary>
     public ImmutableArray<string> Errors { get; }
 
-    /// <summary>Builds the set from (path, text) pairs; anything that isn't a baseline file is skipped.</summary>
-    public static BaselineSet Create(IEnumerable<RuleFile> files)
+    /// <summary>
+    /// Builds the set from (path, text) pairs; anything that isn't a baseline file is skipped. A file with a
+    /// <see cref="RuleFile.BaseDirectory"/> (a store baseline) is relative to that folder, else to the folder holding its
+    /// <c>.sagaro</c>. Two baselines for one rule (the repo's and the store's) are merged.
+    /// </summary>
+    public static BaselineSet Create(IEnumerable<RuleFile> files) => Create(files, f => BaselineFile.IsBaselineFile(f.Path));
+
+    private static BaselineSet Create(IEnumerable<RuleFile> files, Func<RuleFile, bool> isBaseline)
     {
-        Dictionary<string, (string Root, HashSet<string> Fingerprints)> byRule = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, List<(string Root, HashSet<string> Fingerprints)>> byRule = new(StringComparer.OrdinalIgnoreCase);
         ImmutableArray<string>.Builder errors = ImmutableArray.CreateBuilder<string>();
-        foreach (RuleFile file in files.Where(f => BaselineFile.IsBaselineFile(f.Path)))
+        foreach (RuleFile file in files.Where(isBaseline))
         {
             BaselineParseResult parsed = BaselineFile.Parse(file.Text, RulePaths.FileNameWithoutExtension(file.Path));
             if (parsed.Baseline is not { } baseline)
@@ -44,21 +51,32 @@ public sealed class BaselineSet
                 continue;
             }
 
-            byRule[baseline.RuleId] = (BaselineFile.RootOf(file.Path), new HashSet<string>(baseline.Entries.Select(e => e.Fingerprint), StringComparer.Ordinal));
+            if (!byRule.TryGetValue(baseline.RuleId, out List<(string Root, HashSet<string> Fingerprints)>? sets))
+            {
+                byRule[baseline.RuleId] = sets = [];
+            }
+
+            sets.Add((file.BaseDirectory is { Length: > 0 } b ? RulePaths.Normalize(b).TrimEnd('/') : BaselineFile.RootOf(file.Path), new HashSet<string>(baseline.Entries.Select(e => e.Fingerprint), StringComparer.Ordinal)));
         }
 
         return byRule.Count == 0 && errors.Count == 0 ? Empty : new BaselineSet(byRule, errors.ToImmutable());
     }
 
     /// <summary>The baselines among a project's AdditionalFiles, parsed once per distinct content (the analyzer calls this per compilation).</summary>
-    public static BaselineSet FromAdditionalFiles(ImmutableArray<AdditionalText> additionalFiles, CancellationToken cancellationToken)
+    public static BaselineSet FromAdditionalFiles(ImmutableArray<AdditionalText> additionalFiles, CancellationToken cancellationToken) =>
+        FromAdditionalFiles(additionalFiles, options: null, cancellationToken);
+
+    /// <summary>As above, also taking store baselines (<c>SagaroKind=baseline</c> metadata, <see cref="SagaroFileMetadata"/>).</summary>
+    public static BaselineSet FromAdditionalFiles(ImmutableArray<AdditionalText> additionalFiles, AnalyzerConfigOptionsProvider? options, CancellationToken cancellationToken)
     {
         List<RuleFile> files = [];
         foreach (AdditionalText file in additionalFiles)
         {
-            if (BaselineFile.IsBaselineFile(file.Path) && file.GetText(cancellationToken)?.ToString() is { } text)
+            SagaroFileMetadata metadata = SagaroFileMetadata.Of(file, options);
+            bool isBaseline = metadata.Kind == SagaroFileKind.Baseline || (metadata.Kind is null && BaselineFile.IsBaselineFile(file.Path));
+            if (isBaseline && file.GetText(cancellationToken)?.ToString() is { } text)
             {
-                files.Add(new RuleFile(file.Path, text));
+                files.Add(new RuleFile(file.Path, text, layer: null, metadata.BaseDirectory ?? (metadata.Kind is null ? null : "")));
             }
         }
 
@@ -76,7 +94,7 @@ public sealed class BaselineSet
             }
         }
 
-        BaselineSet created = Create(files);
+        BaselineSet created = Create(files, _ => true);
         lock (Gate)
         {
             if (ByKey.Count >= CacheCapacity)
@@ -107,17 +125,24 @@ public sealed class BaselineSet
         ImmutableHashSet<RuleFinding>.Builder baselined = ImmutableHashSet.CreateBuilder<RuleFinding>();
         foreach (IGrouping<string, RuleFinding> group in fileFindings.GroupBy(f => RuleIds.Normalize(f.Rule.Id), StringComparer.OrdinalIgnoreCase))
         {
-            if (!_byRule.TryGetValue(group.Key, out (string Root, HashSet<string> Fingerprints) baseline)
-                || RulePaths.RelativeTo(baseline.Root, filePath!) is not { } relative)
+            if (!_byRule.TryGetValue(group.Key, out List<(string Root, HashSet<string> Fingerprints)>? baselines))
             {
                 continue;
             }
 
-            foreach (FingerprintedFinding fingerprinted in BaselineFingerprint.ForFile(group, relative))
+            foreach ((string root, HashSet<string> fingerprints) in baselines)
             {
-                if (baseline.Fingerprints.Contains(fingerprinted.Entry.Fingerprint))
+                if (RulePaths.RelativeTo(root, filePath!) is not { } relative)
                 {
-                    baselined.Add(fingerprinted.Finding);
+                    continue;
+                }
+
+                foreach (FingerprintedFinding fingerprinted in BaselineFingerprint.ForFile(group, relative))
+                {
+                    if (fingerprints.Contains(fingerprinted.Entry.Fingerprint))
+                    {
+                        baselined.Add(fingerprinted.Finding);
+                    }
                 }
             }
         }

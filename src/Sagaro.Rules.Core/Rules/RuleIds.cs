@@ -15,6 +15,14 @@ public static class RuleIds
     public const string PoolFirstId = "SR0001";
     public const string PoolLastId = "SR4999";
 
+    /// <summary>New repo and project rules take ids from <c>SR0001</c>-<c>SR3999</c>.</summary>
+    public const int RepoPoolLast = 3999;
+    public const string RepoPoolLastId = "SR3999";
+
+    /// <summary>New store rules (<c>~/.sagaro</c>) take ids from <c>SR4000</c>-<c>SR4999</c>, so they never collide with new repo rules.</summary>
+    public const int StorePoolFirst = 4000;
+    public const string StorePoolFirstId = "SR4000";
+
     /// <summary>Discovery: a rule the codebase already implies.</summary>
     public const string SuggestionId = "SR9000";
 
@@ -65,6 +73,12 @@ public static class RuleIds
 
     /// <summary>True when <paramref name="id"/> is one of the ids repo and project rules may claim.</summary>
     public static bool IsInPool(string? id) => TryParse(id, out int number) && number is >= PoolFirst and <= PoolLast;
+
+    /// <summary>True when <paramref name="id"/> is in the range new store rules take (<c>SR4000</c>-<c>SR4999</c>).</summary>
+    public static bool IsInStorePool(string? id) => TryParse(id, out int number) && number is >= StorePoolFirst and <= PoolLast;
+
+    /// <summary>The (first, last) pool numbers a new rule at <paramref name="store"/> layers takes its id from.</summary>
+    public static (int First, int Last) RangeFor(bool store) => store ? (StorePoolFirst, PoolLast) : (PoolFirst, RepoPoolLast);
 
     /// <summary>Trimmed and upper-cased, the form diagnostics use.</summary>
     public static string Normalize(string? id) => (id ?? "").Trim().ToUpperInvariant();

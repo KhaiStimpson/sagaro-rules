@@ -58,6 +58,7 @@ public static class CompiledRuleSetCache
         foreach (RuleFile file in files.OrderBy(f => f.Path, StringComparer.Ordinal).ThenBy(f => f.Text, StringComparer.Ordinal))
         {
             all.Append(file.Path.Length).Append(':').Append(file.Path).Append(file.Text.Length).Append(':').Append(file.Text);
+            all.Append('|').Append(file.Layer is { } layer ? (int)layer : -1).Append('|').Append(file.BaseDirectory).Append('|');
         }
 
         using SHA256 sha = SHA256.Create();

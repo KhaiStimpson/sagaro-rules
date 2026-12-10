@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Core.Discovery;
@@ -86,12 +87,18 @@ public static class DismissalFile
         Render(Parse(existingText ?? "").Where(e => e.Id != entry.Id).Append(entry));
 
     /// <summary>Dismissed ids from a project's AdditionalFiles (how the analyzer sees the file).</summary>
-    public static ImmutableHashSet<string> LoadIds(ImmutableArray<AdditionalText> files, CancellationToken cancellationToken)
+    public static ImmutableHashSet<string> LoadIds(ImmutableArray<AdditionalText> files, CancellationToken cancellationToken) =>
+        LoadIds(files, options: null, cancellationToken);
+
+    /// <summary>Dismissed ids from a project's AdditionalFiles, the store's <c>dismissed.yaml</c> (<c>SagaroKind=dismissed</c>) included.</summary>
+    public static ImmutableHashSet<string> LoadIds(ImmutableArray<AdditionalText> files, AnalyzerConfigOptionsProvider? options, CancellationToken cancellationToken)
     {
         ImmutableHashSet<string>.Builder ids = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
         foreach (AdditionalText file in files)
         {
-            if (IsDismissalFile(file.Path) && file.GetText(cancellationToken)?.ToString() is { } text)
+            SagaroFileMetadata metadata = SagaroFileMetadata.Of(file, options);
+            bool isDismissal = metadata.Kind == SagaroFileKind.Dismissed || (metadata.Kind is null && IsDismissalFile(file.Path));
+            if (isDismissal && file.GetText(cancellationToken)?.ToString() is { } text)
             {
                 ids.UnionWith(Parse(text).Select(e => e.Id));
             }

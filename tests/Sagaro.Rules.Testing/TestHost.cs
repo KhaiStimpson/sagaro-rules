@@ -5,6 +5,8 @@ using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CodeRefactorings;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Sagaro.Rules.Core.Authoring;
+using Sagaro.Rules.Core.Rules;
 using Sagaro.Rules.Engine;
 using Sagaro.Rules.Engine.Discovery;
 using Shouldly;
@@ -18,6 +20,8 @@ namespace Sagaro.Rules.Testing;
 public sealed class TestHost
 {
     private static readonly ImmutableArray<MetadataReference> References = TestReferences.Framework;
+
+    private readonly Dictionary<string, Dictionary<string, string>> _metadata = new(StringComparer.OrdinalIgnoreCase);
 
     public TestHost()
     {
@@ -67,6 +71,33 @@ public sealed class TestHost
         return this;
     }
 
+    /// <summary>
+    /// Adds a store file the way the package and install-local wire it: an AdditionalFiles entry with <c>SagaroKind</c>,
+    /// <c>SagaroLayer</c> and <c>SagaroBaseDirectory</c> metadata (read through <c>CompilerVisibleItemMetadata</c>).
+    /// </summary>
+    public TestHost WithStoreFile(string path, string text, string kind, string? layer, string baseDirectory)
+    {
+        Dictionary<string, string> metadata = new()
+        {
+            ["build_metadata.AdditionalFiles.SagaroKind"] = kind,
+            ["build_metadata.AdditionalFiles.SagaroBaseDirectory"] = baseDirectory,
+        };
+        if (layer is not null)
+        {
+            metadata["build_metadata.AdditionalFiles.SagaroLayer"] = layer;
+        }
+
+        _metadata[path] = metadata;
+        return WithRuleFile(path, text);
+    }
+
+    /// <summary>Adds a store rule (built with <see cref="RuleBuilder.InStore"/>) with its layer metadata.</summary>
+    public TestHost WithStoreRule(RuleBuilder rule)
+    {
+        RuleFile file = rule.ToRuleFile();
+        return WithStoreFile(file.Path, file.Text, "rule", RuleLayers.ToName(file.Layer!.Value), file.BaseDirectory!);
+    }
+
     /// <summary>Analyzer diagnostics in source order. With no analyzers given, runs every Sagaro analyzer.</summary>
     public async Task<ImmutableArray<Diagnostic>> DiagnosticsAsync(params DiagnosticAnalyzer[] analyzers)
     {
@@ -84,7 +115,7 @@ public sealed class TestHost
             additional.Add(new InMemoryAdditionalText(document.FilePath!, (await document.GetTextAsync().ConfigureAwait(false)).ToString()));
         }
 
-        CompilationWithAnalyzers withAnalyzers = compilation.WithAnalyzers([.. analyzers], new AnalyzerOptions([.. additional]));
+        CompilationWithAnalyzers withAnalyzers = compilation.WithAnalyzers([.. analyzers], new AnalyzerOptions([.. additional], new MetadataOptionsProvider(_metadata)));
         ImmutableArray<Diagnostic> all = await withAnalyzers.GetAnalyzerDiagnosticsAsync().ConfigureAwait(false);
         return [.. all.OrderBy(d => d.Location.SourceSpan.Start)];
     }
@@ -175,5 +206,21 @@ public sealed class TestHost
 
         public override Task<IEnumerable<Diagnostic>> GetAllDiagnosticsAsync(Project project, CancellationToken cancellationToken) =>
             Task.FromResult<IEnumerable<Diagnostic>>(all);
+    }
+
+    /// <summary>Per-file <c>build_metadata.AdditionalFiles.*</c> values, as the compiler passes them from the generated editorconfig.</summary>
+    private sealed class MetadataOptionsProvider(Dictionary<string, Dictionary<string, string>> byPath) : AnalyzerConfigOptionsProvider
+    {
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Values([]);
+
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => GlobalOptions;
+
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) =>
+            byPath.TryGetValue(textFile.Path, out Dictionary<string, string>? values) ? new Values(values) : GlobalOptions;
+
+        private sealed class Values(Dictionary<string, string> values) : AnalyzerConfigOptions
+        {
+            public override bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value) => values.TryGetValue(key, out value);
+        }
     }
 }

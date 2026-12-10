@@ -33,8 +33,8 @@ public sealed class DiscoveryAnalyzer : DiagnosticAnalyzer
         context.RegisterCompilationStartAction(start =>
         {
             // Don't suggest a rule that already exists, or one the team has dismissed.
-            ImmutableArray<Rule> existing = RuleLoader.Load(start.Options.AdditionalFiles, start.CancellationToken).Rules;
-            ImmutableHashSet<string> dismissed = DismissalFile.LoadIds(start.Options.AdditionalFiles, start.CancellationToken);
+            ImmutableArray<Rule> existing = RuleLoader.Load(start.Options.AdditionalFiles, start.Options.AnalyzerConfigOptionsProvider, start.CancellationToken).Rules;
+            ImmutableHashSet<string> dismissed = DismissalFile.LoadIds(start.Options.AdditionalFiles, start.Options.AnalyzerConfigOptionsProvider, start.CancellationToken);
             start.RegisterSymbolAction(ctx => AnalyzeMethod(ctx, existing, dismissed), SymbolKind.Method);
         });
     }

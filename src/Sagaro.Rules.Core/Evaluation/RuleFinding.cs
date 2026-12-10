@@ -37,8 +37,13 @@ public sealed class RuleFinding
     /// <summary>The rule's message (or title) with placeholders filled from the matched code.</summary>
     public string Message { get; }
 
-    /// <summary>The message with the rule id and file it came from, as diagnostics show it: <c>... (SR0001, SR0001-x.yaml)</c>.</summary>
-    public string DisplayMessage => $"{Message} ({Rule.Id}, {Rule.FileName})";
+    /// <summary>
+    /// The message with the rule id and file it came from, as diagnostics show it: <c>... (SR0001, SR0001-x.yaml)</c>, or for
+    /// a store rule <c>... (SR4001, user store: repos/github.com/o/r/rules/SR4001-x.yaml)</c>.
+    /// </summary>
+    public string DisplayMessage => Rule.IsFromStore
+        ? $"{Message} ({Rule.Id}, user store: {RulePaths.StoreDisplayPath(Rule.Path)})"
+        : $"{Message} ({Rule.Id}, {Rule.FileName})";
 
     /// <summary>The filled <c>replace</c> template; null for a ban rule.</summary>
     public string? Replacement { get; }

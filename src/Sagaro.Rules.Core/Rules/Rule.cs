@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
+using Sagaro.Rules.Core.Authoring;
 
 namespace Sagaro.Rules.Core.Rules;
 
@@ -53,11 +54,20 @@ public sealed class Rule
     /// <summary>File the rule came from.</summary>
     public string Path { get; set; } = "";
 
-    /// <summary>Directory depth of <see cref="BaseDirectory"/>; the deepest (most specific) layer wins.</summary>
-    public int Depth { get; set; }
+    /// <summary>The layer the rule was loaded from (set by <see cref="RuleLoader"/>); a higher layer wins for the same id.</summary>
+    public RuleLayer Layer { get; set; } = RuleLayer.Repo;
 
-    /// <summary>The folder that holds the rule's <c>.sagaro</c> folder (project dir or repo root); scope globs are relative to it.</summary>
-    public string BaseDirectory => RulePaths.BaseDirectoryOf(Path);
+    /// <summary>True when the rule comes from the user store (<c>~/.sagaro</c>), not the repo.</summary>
+    public bool IsFromStore => RuleLayers.IsStore(Layer);
+
+    /// <summary>Set for store rules: the folder their scope globs are relative to (see <see cref="RuleFile.BaseDirectory"/>).</summary>
+    public string? BaseDirectoryOverride { get; set; }
+
+    /// <summary>
+    /// The folder scope globs are relative to (forward slashes): the folder holding the rule's <c>.sagaro</c> folder
+    /// (project dir or repo root), or, for a store rule, the repo root or project folder it applies to.
+    /// </summary>
+    public string BaseDirectory => BaseDirectoryOverride is { Length: > 0 } b ? RulePaths.Normalize(b).TrimEnd('/') : RulePaths.BaseDirectoryOf(Path);
 
     public string FileName => RulePaths.FileName(Path);
 
