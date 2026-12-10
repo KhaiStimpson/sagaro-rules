@@ -2,7 +2,11 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace Sagaro.Rules.Core.Rules;
 
-/// <summary>A problem with one rule file, reported as SR9999 by the analyzer.</summary>
+/// <summary>
+/// A problem with one rule file, reported as SR9999 by the analyzer. The analyzer reports it in every project that
+/// loads the rule (Roslyn has no per-solution diagnostics, and the IDE needs it per project); tools that look at a
+/// whole solution (the CLI, IDE panels) should dedupe on <see cref="Key"/>.
+/// </summary>
 public sealed class RuleLoadError
 {
     public RuleLoadError(string path, string message)
@@ -33,6 +37,9 @@ public sealed class RuleLoadError
 
     /// <summary>True when the rule still loads (e.g. an unknown key); false when the rule can't run.</summary>
     public bool IsWarning { get; }
+
+    /// <summary>Stable identity for deduping across projects: path, 1-based line and message (<c>path|line|message</c>).</summary>
+    public string Key => $"{Path}|{Line}|{Message}";
 
     public override string ToString() => $"{System.IO.Path.GetFileName(Path)}({Line}): {Message}";
 }

@@ -258,6 +258,9 @@ Turning on a rule in a big codebase must not produce 2,000 warnings at once. `sa
 | PR platform | GitHub vs Azure DevOps decides which bot to build first. **Open.** |
 | Distribution | Internal NuGet feed? **Open.** |
 | Many repos vs monorepo | Decides how much weight rule packs carry. **Open.** |
+| A rule's examples are often written as whole methods (dogfood F3) | The examples runner turns an undeclared name into a parameter only when its placeholder has a type; `$x$` examples need a method-shaped snippet. Open: infer a type from use, or at least say so in the failure. See `samples/Bookings/FINDINGS.md`. |
+| One error-severity rule hides the rest of the build (dogfood F5) | `dotnet build` stops at the first project with an error, so downstream projects' diagnostics never appear. Open for the CLI: analyze each project's compilation itself, regardless of severity. |
+| SR9999 repeats once per project (dogfood F4) | Roslyn has no per-solution diagnostics, so the analyzer reports a broken repo rule in every project. Kept (the IDE needs it per project); whole-solution tools dedupe on `RuleLoadError.Key`. |
 | Diagnostic ID pool size | Thousands of declared descriptors cost little, and 4,999 repo rules is plenty. Packs reserve blocks. |
 
 ## 14. Milestones
