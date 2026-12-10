@@ -137,6 +137,14 @@ The sessions found two problems, each fixed with a test:
 - **An earlier session showed Claude offering, unprompted, to make a correction into a rule.** The brief says it must not, so the session summary and the MCP instructions now say so ([claude-correction-no-offer.png](screenshots/claude-correction-no-offer.png) is the retake).
 - **The live preview found nothing for an `==` pattern** (`$a$.ToLower() == $b$.ToLower()`), which Claude reported as a probable bug. Preview's text pre-filter searched each file for the index key `Equality:ToLower`. It now uses the name, and `ServeStoreTests` covers binary, unary, literal and statement patterns.
 
+### 7.4 install-local, package and IDE extensions (PR 4)
+
+| Item | What was built | Tests | Screenshots |
+|---|---|---|---|
+| The package adds store rules to local builds, labelled as store rules, with an MSBuild opt-out; CI has no store | `buildTransitive/Sagaro.Rules.Store.targets`: global, user repo and user project rules, store baselines and dismissals, each with `SagaroKind`, `SagaroLayer` and `SagaroBaseDirectory` metadata (`CompilerVisibleItemMetadata`). The repo key comes from the link file. `SagaroRulesUseStore=false` and `SAGARO_NO_STORE` switch it off | Package: `StoreWiringTests` (real MSBuild evaluation: every layer and its metadata, no link → global only, three ways off), `PackageContentsTests`; Engine: `StoreRuleTests` (metadata → layer, the message names the store file, store baselines) | |
+| `install-local` / `uninstall-local`: the per-user ImportBefore props; only repos with store entries; skips projects with the package; cheap and safe | `InstallLocalCommand` + `Sagaro.Rules.Local.props`. Copies the analyzer and the wiring to `~/.sagaro/msbuild/local/`, and writes `…\MSBuild\Current\Imports\Microsoft.Common.props\ImportBefore\Sagaro.Rules.Store.props` | Package: `InstallLocalWiringTests` (runs the real `install-local`, then real MSBuild: a linked repo without the package gets the analyzer, its rules and the store's; an unlinked repo gets nothing; a repo with the package gets no second analyzer and each file once; `SagaroRulesUseStore=false`; **a real `dotnet build` fails on an error-severity store rule**); Cli: `InstallLocalCommandTests` | Failed build in a repo whose only props are empty: [store-install-local-build-fails.png](screenshots/store-install-local-build-fails.png). Squiggle and Problems entry in VS Code (C# Dev Kit), no package: [store-install-local-vscode-squiggles.png](screenshots/store-install-local-vscode-squiggles.png) |
+| Serve sees store edits | The server watches the store folder and sends `sagaro/rulesChanged` (VS Code only forwards workspace file events) | Cli: `ServeStoreTests` | |
+
 ## Not done yet
 
 - **Rule packs**: deferred (Decisions table).

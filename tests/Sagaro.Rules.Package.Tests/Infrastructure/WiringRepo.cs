@@ -85,6 +85,16 @@ internal sealed class WiringRepo : IDisposable
     public WiringRepo WithImportBefore(string propsFile)
     {
         _properties.Add($"-p:CustomBeforeMicrosoftCommonProps={propsFile}");
+
+        // Not the developer's own per-user ImportBefore folder (they may have run install-local).
+        _properties.Add("-p:ImportUserLocationsByWildcardBeforeMicrosoftCommonProps=false");
+        return this;
+    }
+
+    /// <summary>An extra MSBuild argument, e.g. -p:Name=Value.</summary>
+    public WiringRepo WithProperty(string argument)
+    {
+        _properties.Add(argument);
         return this;
     }
 

@@ -54,7 +54,7 @@ internal static class InstallLocalCommand
             <SagaroStoreHome Condition="'$(SagaroStoreHome)' == '' and '$(SAGARO_HOME)' == ''">{SecurityElement.Escape(storeHome)}</SagaroStoreHome>
           </PropertyGroup>
           <Import Project="{SecurityElement.Escape(Path.Combine(localFolder, "Sagaro.Rules.Local.props"))}"
-                  Condition="'$(SagaroRulesUseStore)' != 'false' and '$(SAGARO_NO_STORE)' == '' and Exists('{SecurityElement.Escape(Path.Combine(localFolder, "Sagaro.Rules.Local.props"))}')" />
+                  Condition="'$(_SagaroLocalImported)' != 'true' and '$(SagaroRulesUseStore)' != 'false' and '$(SAGARO_NO_STORE)' == '' and Exists('{SecurityElement.Escape(Path.Combine(localFolder, "Sagaro.Rules.Local.props"))}')" />
         </Project>
 
         """;

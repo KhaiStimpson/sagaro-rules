@@ -13,6 +13,8 @@
     Evaluation cost: at most 16 Exists checks to find .git, and one Exists for the link. Nothing runs.
   -->
   <PropertyGroup>
+    <!-- Imported once per project, even with two installs (two stores) on one machine. -->
+    <_SagaroLocalImported>true</_SagaroLocalImported>
     <_SagaroLocalDir>$(MSBuildThisFileDirectory)</_SagaroLocalDir>
   </PropertyGroup>
 

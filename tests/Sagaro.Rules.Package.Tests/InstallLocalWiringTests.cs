@@ -77,6 +77,27 @@ public sealed class InstallLocalWiringTests
     }
 
     [Fact]
+    public async Task Given_two_installs_on_one_machine_When_evaluating_Then_the_analyzer_and_rules_are_added_once()
+    {
+        using WiringRepo repo = Installed(new WiringRepo(withPackage: false))
+            .WithStoreFile($"repos/{Key}/rules/SR4002-repo.yaml")
+            .LinkedAs(Key)
+            .WithFile("repo/.sagaro/rules/SR0001-repo.yaml")
+            .WithProject("repo/App.csproj");
+        string otherStore = repo.FullPath("other-home");
+        string otherImportBefore = repo.FullPath("other-importbefore");
+        Directory.CreateDirectory(otherStore);
+        ProcessResult second = await DotNet.RunAsync(repo.FullPath(repo.RepoFolder), new Dictionary<string, string?> { ["SAGARO_HOME"] = otherStore }, RepoPaths.Cli, "install-local", "--import-before-dir", otherImportBefore);
+        second.ExitCode.ShouldBe(0, second.Output);
+        repo.WithProperty($"-p:CustomAfterMicrosoftCommonProps={Path.Combine(otherImportBefore, "Sagaro.Rules.Store.props")}");
+
+        WiringEvaluation evaluation = await repo.EvaluateAsync("repo/App.csproj");
+
+        evaluation.Analyzers.Count.ShouldBe(2);
+        evaluation.AdditionalFiles.Order(StringComparer.Ordinal).ShouldBe([$"home/repos/{Key}/rules/SR4002-repo.yaml", "repo/.sagaro/rules/SR0001-repo.yaml"]);
+    }
+
+    [Fact]
     public async Task Given_an_error_rule_in_the_store_and_no_package_When_building_Then_the_build_fails_with_the_store_rule()
     {
         using WiringRepo repo = Installed(new WiringRepo(withPackage: false))
