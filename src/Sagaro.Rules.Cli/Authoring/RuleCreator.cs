@@ -99,7 +99,11 @@ internal static class RuleCreator
             {
                 string id = RuleIds.Normalize(rule.Id);
                 taken.Add(id);
-                if (id == wantedId && (existingPath is null || IsIn(file.Path, folder)))
+                // Editing: the file in the target folder, else (as before the store) any rule file in the repo for a
+                // repo or project draft. A store file is only edited at its own layer: a repo rule with a store rule's
+                // id (enabled: false for a global rule, say) is a new file that overrides it, never the store file.
+                bool editable = IsIn(file.Path, folder) || (!store && file.Layer is not RuleLayer.Global and not RuleLayer.UserRepo and not RuleLayer.UserProject);
+                if (id == wantedId && editable && (existingPath is null || IsIn(file.Path, folder)))
                 {
                     existingPath = file.Path;
                     existingLayer = file.Layer;

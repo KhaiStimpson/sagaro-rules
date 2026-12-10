@@ -10,12 +10,16 @@ Turn what reviewers keep saying into Sagaro rules, so the analyzer says it next 
 deterministic engine (the `sagaro-rules` MCP tools) before it is written. Never write rule files by hand.
 
 The tools are the plugin's MCP server: `settings`, `mine_reviews`, `infer_rule`, `preview_matches`, `run_examples`,
-`create_rule`, `list_rules`, `promote` (full names `mcp__plugin_sagaro-rules_sagaro-rules__<tool>`).
+`validate_rule`, `create_rule`, `list_rules`, `promote` (full names `mcp__plugin_sagaro-rules_sagaro-rules__<tool>`).
 
 ## 1. Is it switched on?
 
 Call `settings`. If `claude.fromReviews` is `off`, say "/sagaro-from-reviews is switched off (claude.fromReviews: off).
 Turn it on with: sagaro-rules config set claude.fromReviews on" and stop.
+
+If `settings` isn't there or refuses the call, the plugin's MCP server is off or not running. Say "The Sagaro Rules MCP
+server isn't available (claude.mcp may be off). Turn it on with: sagaro-rules config set claude.mcp on, then restart
+Claude Code" and stop. Don't fall back to writing rules by hand.
 
 ## 2. Get the comments
 

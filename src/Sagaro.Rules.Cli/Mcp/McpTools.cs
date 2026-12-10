@@ -115,11 +115,19 @@ internal sealed class McpTools : IDisposable
         {
             return Fail(e.Message, e.ErrorData);
         }
-        catch (ArgumentException e)
+        catch (Exception e) when (IsToolFailure(e))
         {
             return Fail(e.Message);
         }
     }
+
+    /// <summary>
+    /// Failures a tool call can expect, which the model should read as the tool's answer: bad or missing arguments
+    /// (wrong JSON types included), files that aren't there or can't be read, and a workspace that isn't ready. Anything
+    /// else is a bug, and McpServer answers it as a JSON-RPC error (the server keeps running either way).
+    /// </summary>
+    private static bool IsToolFailure(Exception e) =>
+        e is ArgumentException or FormatException or JsonException or IOException or UnauthorizedAccessException or InvalidOperationException;
 
     /// <summary>The same check the CLI runs, on the warm snapshot (used by the tool and by the hooks' pipe).</summary>
     internal async Task<CheckReport> RunCheckAsync(string[]? files, string? changedSince, bool wholeFiles, CancellationToken cancellationToken)
@@ -139,7 +147,42 @@ internal sealed class McpTools : IDisposable
         }
 
         LoadedWorkspace workspace = await _server.WorkspaceAsync(cancellationToken).ConfigureAwait(false);
-        return await CheckCommand.CheckAsync(workspace, _server.CurrentSolution, changes, wholeFiles || files is { Length: > 0 }, cancellationToken).ConfigureAwait(false);
+        Solution solution = _server.CurrentSolution;
+        if (files is { Length: > 0 })
+        {
+            solution = WithDiskText(solution, files.Select(f => Path.GetFullPath(f, _directory)));
+        }
+
+        return await CheckCommand.CheckAsync(workspace, solution, changes, wholeFiles || files is { Length: > 0 }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <paramref name="solution"/> with the named files as they are on disk now. The file watcher catches up only after a
+    /// quiet period, and a check right after an edit (the post-edit hook) must see the edit.
+    /// </summary>
+    internal static Solution WithDiskText(Solution solution, IEnumerable<string> paths)
+    {
+        foreach (string path in paths)
+        {
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
+            string? text = null;
+            foreach (DocumentId id in solution.GetDocumentIdsWithFilePath(path))
+            {
+                text ??= File.ReadAllText(path);
+                if (solution.GetDocument(id)?.TryGetText(out Microsoft.CodeAnalysis.Text.SourceText? current) == true && current.ToString() == text)
+                {
+                    continue;
+                }
+
+                solution = solution.WithDocumentText(id, Microsoft.CodeAnalysis.Text.SourceText.From(text));
+            }
+        }
+
+        return solution;
     }
 
     private async Task<object> CheckAsync(JsonObject args, CancellationToken cancellationToken)

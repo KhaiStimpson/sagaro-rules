@@ -35,7 +35,9 @@ switches an inherited rule off.
 | 5 | project | `<project>/.sagaro/rules/` | that project | `project` | `project` |
 
 Precedence is **explicit**, by layer, not by how deep a file sits on disk: store files live outside the repo, so the
-old "deepest folder wins" rule can't order them. Every tool hands the loader `(path, text, layer)`; the analyzer gets
+old "deepest folder wins" rule can't order them. Inside the repo it still holds: every in-repo file outranks the store,
+and among them the deepest `.sagaro` folder wins (root, then `src`, then `src/App`), whether a tool labels a folder repo
+or project; two files with one id in folders at the same depth clash and neither runs. Every tool hands the loader `(path, text, layer)`; the analyzer gets
 the layer from `AdditionalFiles` metadata (`SagaroLayer`). A rule file without a layer (wired in by hand) is
 classified the old way: `.sagaro/rules/` at the shallowest folder is the repo layer, deeper ones are project layers.
 
@@ -58,7 +60,8 @@ Store rules for a repo are found by its **key**, so every clone and worktree of 
 
 - The git `origin` URL, normalized: no scheme, user, port or `.git`; `host:path` becomes `host/path`; lower case.
   `git@github.com:Owner/Repo.git`, `https://github.com/owner/repo` and `ssh://git@github.com:22/Owner/Repo` are all
-  `github.com/owner/repo`.
+  `github.com/owner/repo`. Characters other than letters, digits and `-_.~` are dropped, then empty, `.` and `..`
+  parts; an origin that leaves no host or no path this way is treated as no origin.
 - A repo with no `origin` (or no git at all): `local/<16 hex>`, a SHA-256 of its root path (lower case, forward
   slashes). Moving such a repo loses its store rules; give it a remote, or move `repos/local/<hash>` by hand.
 
@@ -132,8 +135,10 @@ claude:
 
 - **`sagaro-rules promote <id> [--layer repo|project] [--pr]`** moves a store rule into the repo: a new id from
   `SR0001`–`SR3999`, the file in `<root>/.sagaro/rules/` (or the project's, for `--layer project`; the default for a
-  user project rule), its examples run against the project, and the store copy removed once they pass (if they fail,
-  nothing changes). `--pr` instead cuts a branch `sagaro-rules/SRxxxx-<slug>` from the default branch in a temporary
+  user project rule), its examples run against the project, and once they pass the store copy is removed if it is a user
+  repo or user project rule (if they fail, nothing changes). The effective copy is promoted (a user repo rule over a
+  global one with the same id). A global rule stays in the store for your other repos; in this repo it's then the same
+  rule as the promoted one and is skipped. `--pr` instead cuts a branch `sagaro-rules/SRxxxx-<slug>` from the default branch in a temporary
   worktree (your checkout isn't touched), commits the one file, pushes and opens a PR titled
   `feat(rules): add SRxxxx <title>` with `gh`, like the PR bot. The store copy stays until the PR merges; after that
   it is a duplicate of the repo rule and is skipped.

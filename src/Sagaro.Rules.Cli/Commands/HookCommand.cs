@@ -18,7 +18,14 @@ namespace Sagaro.Rules.Cli.Commands;
 /// </summary>
 internal static partial class HookCommand
 {
-    private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(110);
+    /// <summary>The pre-pr hook's <c>timeout</c> in extensions/claude/hooks/hooks.json: Claude Code kills the hook after it.</summary>
+    public const int PrePrHookTimeoutSeconds = 180;
+
+    /// <summary>
+    /// How long pre-pr may take in all (git, the warm server or a fresh check), safely under
+    /// <see cref="PrePrHookTimeoutSeconds"/>: a killed hook doesn't block, so the hook has to answer itself in time.
+    /// </summary>
+    public static readonly TimeSpan PrePrDeadline = TimeSpan.FromSeconds(PrePrHookTimeoutSeconds - 30);
 
     public static Command Create(CliEnvironment env, Func<TextReader>? input = null)
     {
@@ -51,8 +58,17 @@ internal static partial class HookCommand
     }
 
     /// <summary>The answer for one hook event, or null for "nothing to add".</summary>
-    public static async Task<JsonObject?> RunAsync(CliEnvironment env, string name, JsonObject hook, CancellationToken cancellationToken)
+    public static Task<JsonObject?> RunAsync(CliEnvironment env, string name, JsonObject hook, CancellationToken cancellationToken) =>
+        RunAsync(env, name, hook, PrePrDeadline, cancellationToken);
+
+    /// <summary>The answer for one hook event, with pre-pr given <paramref name="prePrDeadline"/> in all.</summary>
+    internal static async Task<JsonObject?> RunAsync(CliEnvironment env, string name, JsonObject hook, TimeSpan prePrDeadline, CancellationToken cancellationToken)
     {
+        if (name == "pre-pr" && !IsPullRequestCreation(hook))
+        {
+            return null; // most Bash calls: answer before any git call or settings read
+        }
+
         string directory = hook["cwd"]?.GetValue<string>() is { Length: > 0 } cwd && Directory.Exists(cwd) ? cwd : env.CurrentDirectory;
         RepoIdentity repo = RepoIdentity.Resolve(directory);
         StoreSettings settings = env.StoreHome is null ? StoreSettings.Defaults : new UserStore(env.StoreHome).SettingsFor(repo.Key);
@@ -61,7 +77,7 @@ internal static partial class HookCommand
             return name switch
             {
                 "session-start" => SessionStart(env, settings, directory),
-                "pre-pr" => await PrePrAsync(env, settings, repo, directory, hook, cancellationToken).ConfigureAwait(false),
+                "pre-pr" => await PrePrAsync(env, settings, repo, directory, hook, prePrDeadline, cancellationToken).ConfigureAwait(false),
                 "silencing" => settings.SilencingAsk ? Silencing(directory, hook) : null,
                 "post-edit" => settings.PostEdit ? await PostEditAsync(repo, directory, hook, cancellationToken).ConfigureAwait(false) : null,
                 _ => null,
@@ -107,7 +123,7 @@ internal static partial class HookCommand
         return PrTool().IsMatch(tool);
     }
 
-    private static async Task<JsonObject?> PrePrAsync(CliEnvironment env, StoreSettings settings, RepoIdentity repo, string directory, JsonObject hook, CancellationToken cancellationToken)
+    private static async Task<JsonObject?> PrePrAsync(CliEnvironment env, StoreSettings settings, RepoIdentity repo, string directory, JsonObject hook, TimeSpan deadline, CancellationToken cancellationToken)
     {
         string mode = settings.PrePr;
         if (mode == "off" || !IsPullRequestCreation(hook))
@@ -115,8 +131,26 @@ internal static partial class HookCommand
             return null;
         }
 
-        string baseRef = await BaseRefAsync(directory, hook, cancellationToken).ConfigureAwait(false);
-        (HookReport? report, string? error) = await CheckChangesAsync(env, repo, directory, baseRef, cancellationToken).ConfigureAwait(false);
+        using CancellationTokenSource timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timer.CancelAfter(deadline);
+        string baseRef = "the base branch";
+        HookReport? report;
+        string? error;
+        try
+        {
+            baseRef = await BaseRefAsync(directory, hook, timer.Token).WaitAsync(timer.Token).ConfigureAwait(false);
+            (report, error) = await CheckChangesAsync(env, repo, directory, baseRef, deadline, timer.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (timer.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            (report, error) = (null, null);
+        }
+
+        if (report is null && error is null)
+        {
+            return Unfinished(mode, baseRef, deadline);
+        }
+
         if (report is null)
         {
             return new JsonObject { ["systemMessage"] = $"Sagaro Rules couldn't check this PR's changes: {error}" };
@@ -156,19 +190,54 @@ internal static partial class HookCommand
         return answer;
     }
 
-    /// <summary>The check, through the warm MCP server when it runs, else a fresh <c>check</c> (loads the solution).</summary>
-    private static async Task<(HookReport? Report, string? Error)> CheckChangesAsync(CliEnvironment env, RepoIdentity repo, string directory, string baseRef, CancellationToken cancellationToken)
+    /// <summary>The answer when the check didn't finish by the deadline: a blocking mode denies the PR, report mode says so.</summary>
+    private static JsonObject Unfinished(string mode, string baseRef, TimeSpan deadline)
     {
-        JsonObject? warm = await HookPipe.CheckAsync(repo.Root, new JsonObject { ["changedSince"] = baseRef }, CheckTimeout, cancellationToken).ConfigureAwait(false);
-        if (warm?["ok"]?.GetValue<bool>() == true)
+        string what = $"Sagaro Rules couldn't finish checking the changes since {baseRef} within {deadline.TotalSeconds:0} seconds";
+        if (mode is "blockErrors" or "blockNew")
         {
-            return (warm["report"].Deserialize<HookReport>(CliJson.Options), null);
+            return new JsonObject
+            {
+                ["systemMessage"] = $"{what}. The PR wasn't created: PRs are only created after the check here (claude.prePr: {mode}).",
+                ["hookSpecificOutput"] = new JsonObject
+                {
+                    ["hookEventName"] = "PreToolUse",
+                    ["permissionDecision"] = "deny",
+                    ["permissionDecisionReason"] = $"{what}, so the PR wasn't created (claude.prePr: {mode}). "
+                        + $"Run the check tool with changedSince: {baseRef} (the MCP server keeps the solution loaded, so the next try is fast), fix what it finds, then create the PR again. "
+                        + "If the check can't finish, tell the user; they can switch to report mode with: sagaro-rules config set claude.prePr report",
+                },
+            };
+        }
+
+        return new JsonObject { ["systemMessage"] = $"{what}, so the PR is created unchecked. Run the check tool (or sagaro-rules check --changed-since {baseRef}) to see the findings." };
+    }
+
+    /// <summary>
+    /// The check, through the warm MCP server when one is listening, else a fresh <c>check</c> (loads the solution). A
+    /// server that took the request but didn't answer in time isn't retried with a fresh check: that would only be slower.
+    /// (null, null) means the deadline passed.
+    /// </summary>
+    private static async Task<(HookReport? Report, string? Error)> CheckChangesAsync(CliEnvironment env, RepoIdentity repo, string directory, string baseRef, TimeSpan deadline, CancellationToken cancellationToken)
+    {
+        PipeReply warm = await HookPipe.AskAsync(repo.Root, new JsonObject { ["changedSince"] = baseRef }, deadline, cancellationToken).ConfigureAwait(false);
+        switch (warm.Status)
+        {
+            case PipeStatus.TimedOut:
+                return (null, null);
+            case PipeStatus.Answered when warm.Answer!["ok"]?.GetValue<bool>() == true:
+                return (warm.Answer["report"].Deserialize<HookReport>(CliJson.Options), null);
+            case PipeStatus.Answered:
+                return (null, "the running MCP server's check failed: " + (warm.Answer!["error"]?.GetValue<string>() ?? "no reason given"));
         }
 
         StringWriter output = new();
         StringWriter error = new();
         CliEnvironment child = new(output, error, directory, storeHome: env.StoreHome);
-        int exit = await CliApp.RunAsync(["check", "--changed-since", baseRef, "--fail-on", "none", "--format", "json"], child, cancellationToken).ConfigureAwait(false);
+
+        // WaitAsync: answer at the deadline even if the solution load doesn't stop at once (the process exits after the answer).
+        int exit = await CliApp.RunAsync(["check", "--changed-since", baseRef, "--fail-on", "none", "--format", "json"], child, cancellationToken).WaitAsync(cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested(); // a check stopped by the deadline isn't a check failure
         if (exit != ExitCodes.Ok)
         {
             return (null, error.ToString().Split('\n').LastOrDefault(l => l.Trim().Length > 0)?.Trim() ?? $"check exited {exit}");

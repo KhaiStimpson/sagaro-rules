@@ -12,6 +12,8 @@ public sealed class RepoKeyTests
     [InlineData("ssh://git@github.com:22/Owner/Repo", "github.com/owner/repo")]
     [InlineData("https://dev.azure.com/org/proj/_git/repo", "dev.azure.com/org/proj/_git/repo")]
     [InlineData("git@gitlab.example.com:group/sub/repo.git", "gitlab.example.com/group/sub/repo")]
+    [InlineData("https://u:ab/cd@github.com/Owner/Repo", "github.com/owner/repo")]
+    [InlineData("https://github.com/owner/repo@v2", "github.com/owner/repov2")]
     public void Given_a_remote_url_When_normalized_Then_every_spelling_gives_one_key(string url, string expected)
     {
         RepoKey.FromRemoteUrl(url).ShouldBe(expected);
@@ -23,9 +25,31 @@ public sealed class RepoKeyTests
     [InlineData(@"C:\src\repo")]
     [InlineData("../other")]
     [InlineData("https://github.com")]
+    [InlineData("https://h/.%./.%./")]
+    [InlineData("https://../owner/repo")]
+    [InlineData("https://.%./owner/repo")]
+    [InlineData("git@..:owner/repo")]
     public void Given_no_usable_remote_When_normalized_Then_there_is_no_key(string? url)
     {
         RepoKey.FromRemoteUrl(url).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("https://h/.%./.%./tmp/x")]
+    [InlineData("https://h/a/.%./b")]
+    [InlineData("https://h/..%/repo")]
+    [InlineData("ssh://git@./owner/repo")]
+    [InlineData("https://h/~/repo")]
+    public void Given_a_hostile_remote_When_normalized_Then_the_key_is_null_or_a_safe_relative_path(string url)
+    {
+        string? key = RepoKey.FromRemoteUrl(url);
+
+        if (key is not null)
+        {
+            RepoKey.IsValid(key).ShouldBeTrue();
+            key.Split('/').ShouldNotContain("..");
+            key.Split('/').ShouldNotContain(".");
+        }
     }
 
     [Fact]

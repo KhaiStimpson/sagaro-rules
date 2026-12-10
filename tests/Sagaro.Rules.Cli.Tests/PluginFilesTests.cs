@@ -30,6 +30,20 @@ public sealed partial class PluginFilesTests
     }
 
     [Fact]
+    public void Given_the_pre_pr_hooks_When_read_Then_their_timeout_is_the_one_the_hook_keeps_its_deadline_under()
+    {
+        JsonNode hooks = Read(Path.Combine(Plugin, "hooks", "hooks.json"))["hooks"]!;
+        List<int> timeouts = [.. hooks["PreToolUse"]!.AsArray()
+            .SelectMany(g => g!["hooks"]!.AsArray())
+            .Where(h => h!["command"]!.GetValue<string>().EndsWith(" hook pre-pr", StringComparison.Ordinal))
+            .Select(h => h!["timeout"]!.GetValue<int>())];
+
+        timeouts.ShouldNotBeEmpty();
+        timeouts.ShouldAllBe(t => t == Sagaro.Rules.Cli.Commands.HookCommand.PrePrHookTimeoutSeconds);
+        Sagaro.Rules.Cli.Commands.HookCommand.PrePrDeadline.ShouldBeLessThan(TimeSpan.FromSeconds(Sagaro.Rules.Cli.Commands.HookCommand.PrePrHookTimeoutSeconds));
+    }
+
+    [Fact]
     public void Given_the_mcp_config_When_read_Then_it_runs_the_bundled_cli_in_the_project()
     {
         JsonNode server = Read(Path.Combine(Plugin, ".mcp.json"))["mcpServers"]!["sagaro-rules"]!;
@@ -56,7 +70,7 @@ public sealed partial class PluginFilesTests
     [Theory]
     [InlineData("sagaro-from-reviews", false)]
     [InlineData("sagaro-rule", true)]
-    public void Given_the_skills_When_read_Then_each_checks_its_setting_and_only_sagaro_rule_is_user_only(string name, bool userOnly)
+    public void Given_the_skills_When_read_Then_each_checks_its_setting_and_the_server_and_only_sagaro_rule_is_user_only(string name, bool userOnly)
     {
         string text = File.ReadAllText(Path.Combine(Plugin, "skills", name, "SKILL.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
         string frontmatter = text.Split("---\n")[1];
@@ -67,6 +81,8 @@ public sealed partial class PluginFilesTests
         text.ShouldContain("preview_matches");
         text.ShouldContain("create_rule");
         text.ShouldContain("Never write rule files by hand.");
+        text.ShouldContain("sagaro-rules config set claude.mcp on");
+        text.ShouldContain("`validate_rule`");
     }
 
     private static JsonNode Read(string path) => JsonNode.Parse(File.ReadAllText(path))!;

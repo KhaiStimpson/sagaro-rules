@@ -50,7 +50,8 @@ internal static class PromoteCommand
         string start = Path.GetFullPath(request.Path ?? env.CurrentDirectory, env.CurrentDirectory);
         RuleInventory inventory = RuleInventory.Scan(start, env.Store);
         string wanted = RuleIds.Normalize(request.Id);
-        InventoryRule? entry = inventory.Rules.FirstOrDefault(r => r.Rule.IsFromStore && r.Rule.Id == wanted);
+        // The inventory lists the lowest layer first: the copy that runs is the last one (a user repo rule over a global one).
+        InventoryRule? entry = inventory.Rules.LastOrDefault(r => r.Rule.IsFromStore && r.Rule.Id == wanted);
         if (entry is null)
         {
             string ids = string.Join(", ", inventory.Rules.Where(r => r.Rule.IsFromStore).Select(r => r.Rule.Id).Distinct());
@@ -129,7 +130,15 @@ internal static class PromoteCommand
 
             Directory.CreateDirectory(folder);
             await File.WriteAllTextAsync(newPath, content, cancellationToken).ConfigureAwait(false);
-            File.Delete(rule.Path);
+
+            // A global rule belongs to every repo the store knows: it stays, and here it's now the same rule as the
+            // promoted one, so it's skipped. Only this repo's own store copy (user repo or user project) moves.
+            bool keptGlobal = rule.Layer == RuleLayer.Global;
+            if (!keptGlobal)
+            {
+                File.Delete(rule.Path);
+            }
+
             string storeBaseline = env.Store.Layout.BaselineFile(inventory.Repo.Key, wanted);
             bool hadBaseline = File.Exists(storeBaseline);
             if (hadBaseline)
@@ -138,7 +147,10 @@ internal static class PromoteCommand
             }
 
             env.Store.Remember(inventory.Repo);
-            await env.Output.WriteLineAsync($"Promoted {wanted} to {newId} in {RepoPath.Relative(inventory.Repo.Root, newPath)} ({RuleLayers.ToLabel(target)} layer) and removed it from your store. {examples}").ConfigureAwait(false);
+            string fromStore = keptGlobal
+                ? $"{wanted} stays in your store's global layer for your other repos; here it's the same rule as {newId} and is skipped."
+                : "removed it from your store.";
+            await env.Output.WriteLineAsync($"Promoted {wanted} to {newId} in {RepoPath.Relative(inventory.Repo.Root, newPath)} ({RuleLayers.ToLabel(target)} layer){(keptGlobal ? "." : " and")} {fromStore} {examples}").ConfigureAwait(false);
             if (hadBaseline)
             {
                 await env.Output.WriteLineAsync($"Its store baseline was removed (fingerprints include the rule id). Record one for the repo with: sagaro-rules baseline {newId}").ConfigureAwait(false);
