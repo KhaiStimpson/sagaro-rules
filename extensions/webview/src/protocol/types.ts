@@ -377,3 +377,30 @@ export type ValidateRuleResult = {
   /** The rule file the draft becomes. */
   content: string;
 };
+
+// listProjects / readRule
+
+export type ProjectInfo = {
+  /** Assembly name (what scope.projects globs match). */
+  name: string;
+  /** Absolute .csproj path. */
+  path: string;
+};
+
+export type ListProjectsResult = {
+  projects: ProjectInfo[];
+};
+
+export type ReadRuleParams = {
+  path: string;
+};
+
+export type ReadRuleResult = {
+  /** The rule as a draft; send it to createRule with its id to save it in place. */
+  draft: RuleDraft;
+  layer: RuleLayer;
+  /** The project's .csproj for a project rule; null for a repo rule. */
+  projectPath: string | null;
+  /** Problems in the file (it may still load). */
+  errors: ProtocolError[];
+};

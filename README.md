@@ -54,11 +54,13 @@ In VS Code, a newly created rule file shows up after a project reload (a known g
 src/Sagaro.Rules.Core/        rules (parse, load, layer), pattern compiler + matcher, wrapper discovery, rule file writer; no host glue
 src/Sagaro.Rules.Engine/      analyzer, code fix, create-rule refactoring, discovery (SR9000); Roslyn host glue over Core
 src/Sagaro.Rules.Package/     packs the Sagaro.Rules NuGet package: Engine + Core as analyzers, buildTransitive rule wiring
+src/Sagaro.Rules.Cli/         the sagaro-rules tool: test, discover, fix-all, baseline, pr-scan, serve (docs/cli.md, docs/protocol.md)
 src/Sagaro.Rules.PrBot/       GitHub App: /rule comments, suggestion blocks and merged suggestions become rule PRs (docs/pr-bot.md)
 tests/Sagaro.Rules.Testing/   shared test kit: A.Rule() builder, in-memory TestHost, snippets
 tests/Sagaro.Rules.Core.Tests/    parser, loader/layering, id pool, pattern compiler, rule file writer
 tests/Sagaro.Rules.Engine.Tests/  analyzer, code fixes, layering, discovery, invalid rules (in-memory workspace)
 tests/Sagaro.Rules.Package.Tests/ package layout, Roslyn 4.8 compatibility, rule wiring, consumer build (slow: Category=Integration)
+tests/Sagaro.Rules.Cli.Tests/    CLI commands and serve end to end on restored temp copies of Fixtures/ (slow: Category=Integration)
 tests/Sagaro.Rules.PrBot.Tests/  PR bot: signatures, idempotency, the three flows end to end on replayed payloads, GitHub contract suite
 samples/.sagaro/rules/             repo-level rules (every project under samples/)
 samples/Contoso.Orders/.sagaro/rules/   project-level rules (same id overrides the repo rule)

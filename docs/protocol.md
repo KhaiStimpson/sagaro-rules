@@ -9,7 +9,8 @@ and Visual Studio extensions, and the shared webview, whose TypeScript mirror is
 - JSON-RPC 2.0 over the server's stdin/stdout with LSP framing (`Content-Length: n\r\n\r\n{json}`). Logs go to stderr;
   nothing else is ever written to stdout.
 - Every request and notification takes **one params object** (`vscode-jsonrpc`'s `RequestType<P, R>`); parameterless
-  ones (`shutdown`, `exit`, `listRules`) accept no params or `{}`.
+  ones (`shutdown`, `exit`, `listRules`, `listProjects`) accept no params at all or `{}`.
+- `initialize`'s `capabilities.methods` lists every request the server supports; clients check it before calling a newer one.
 - JSON is camelCase; absent optional fields are left out. Paths are absolute file system paths as the server sees them.
   Positions are LSP-style: zero-based `line` and `character` (UTF-16). `TextSpan`s (`{ start, length }`) are offsets into
   a text the client sent (a pattern or snippet).
@@ -26,7 +27,8 @@ Expected failures come back as JSON-RPC errors whose `message` is a plain senten
 |---|---|---|
 | `-32001` | `createRule` with a draft that can't run | `{ "errors": ProtocolError[] }`, each with `field` (`match`, `replace`, `message`, `scope.include`, `examples.bad`, `id`, `projectPath`, ...) so the UI can put it on the right form field |
 | `-32002` | A request before `initialize`, or after the workspace failed to load (`message` is the load error) | |
-| `-32602` | `dismissSuggestion` with an id discovery no longer produces | |
+| `-32602` | `dismissSuggestion` with an id discovery no longer produces; `readRule` on a missing file or one without an id | |
+| `-32800` | The request was cancelled (`$/cancelRequest`) | |
 
 `ProtocolError`: `{ message, field?, span? }`.
 
@@ -40,7 +42,8 @@ Answers at once; the workspace loads in the background and every other request w
 → { "workspace": "C:/src/shop/Shop.slnx", "clientName": "vscode", "protocolVersion": 1, "watchFiles": false, "warmUp": true }
 ← { "protocolVersion": 1, "serverVersion": "0.1.0", "msBuildVersion": "10.0.403", "roslynVersion": "5.12.0-1.26502.2",
     "capabilities": { "methods": ["initialize", "shutdown", "previewMatches", "inferRule", "generalizeSelection", "discover",
-                                   "dismissSuggestion", "createRule", "listRules", "runExamples", "validateRule"],
+                                   "dismissSuggestion", "createRule", "listRules", "listProjects", "readRule",
+                                   "runExamples", "validateRule"],
                       "notifications": ["exit", "sagaro/progress", "sagaro/workspaceLoaded", "sagaro/solutionChanged",
                                         "sagaro/rulesChanged", "sagaro/didChange", "sagaro/didChangeWatchedFiles"],
                       "previewRuleDrafts": true } }
@@ -203,6 +206,30 @@ Writes the entry (with the OS user name and the reason) to `<root>/.sagaro/dismi
 
 Every rule file the projects load, sorted by id. `projects`: where this file is the effective rule (and its scope allows
 the project). `overriddenBy`: files that win over it in some project (same id, more specific layer). `errors`: the SR9999 problems.
+
+### `listProjects`
+
+The projects the server analyzes (projects referenced only as analyzers are left out), for project pickers and for
+touching csproj files after `createRule`.
+
+```json
+→ (no params, or {})
+← { "projects": [ { "name": "Shop.Core", "path": "C:/src/shop/src/Shop.Core/Shop.Core.csproj" },
+                  { "name": "Shop.Web", "path": "C:/src/shop/src/Shop.Web/Shop.Web.csproj" } ] }
+```
+
+### `readRule`
+
+A rule file as a draft, to edit it: send the draft back to `createRule` (it keeps its `id`, so the file is overwritten).
+
+```json
+→ { "path": "C:/src/shop/src/Shop.Web/.sagaro/rules/SR0003-no-new-httpclient.yaml" }
+← { "draft": { "id": "SR0003", "title": "Don't new up HttpClient", "severity": "error", "message": "...",
+               "match": "new System.Net.Http.HttpClient()", "examples": { "bad": "...", "good": "..." } },
+    "layer": "project", "projectPath": "C:/src/shop/src/Shop.Web/Shop.Web.csproj", "errors": [] }
+```
+
+A file that doesn't exist, or has no `id`, fails with `-32602`.
 
 ### `runExamples`
 

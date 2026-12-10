@@ -54,22 +54,31 @@ internal static class RuleTestRunner
             return RuleTestOutcome.From(RuleExampleRunner.Run(rule, [], null, cancellationToken), project.Name);
         }
 
-        RuleExampleResult result = RuleExampleRunner.Run(rule, [.. compilation.References, compilation.ToMetadataReference()], null, cancellationToken);
+        // The project's implicit usings (obj/*.GlobalUsings.g.cs) apply to the examples too, as they do to its code.
+        List<string> globalUsings = [];
+        List<string> sources = [];
+        foreach (Document document in project.Documents)
+        {
+            if (document.FilePath is not { } path)
+            {
+                continue;
+            }
+
+            bool isGlobalUsings = path.EndsWith(".GlobalUsings.g.cs", StringComparison.OrdinalIgnoreCase);
+            if (isGlobalUsings || !SolutionScan.IsGenerated(path))
+            {
+                string text = (await document.GetTextAsync(cancellationToken).ConfigureAwait(false)).ToString();
+                (isGlobalUsings ? globalUsings : sources).Add(text);
+            }
+        }
+
+        RuleExampleResult result = RuleExampleRunner.Run(rule, [.. compilation.References, compilation.ToMetadataReference()], globalUsings, cancellationToken);
         if (result.Passed || result.Skipped)
         {
             return RuleTestOutcome.From(result, project.Name);
         }
 
-        List<string> sources = [];
-        foreach (Document document in project.Documents)
-        {
-            if (document.FilePath is { } path && !SolutionScan.IsGenerated(path))
-            {
-                sources.Add((await document.GetTextAsync(cancellationToken).ConfigureAwait(false)).ToString());
-            }
-        }
-
-        RuleExampleResult withSource = RuleExampleRunner.Run(rule, compilation.References, sources, cancellationToken);
+        RuleExampleResult withSource = RuleExampleRunner.Run(rule, compilation.References, [.. globalUsings, .. sources], cancellationToken);
         return RuleTestOutcome.From(withSource.Failures.Length < result.Failures.Length ? withSource : result, project.Name);
     }
 

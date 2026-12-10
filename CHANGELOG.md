@@ -9,6 +9,8 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 - `Sagaro.Rules` NuGet package (local `.nupkg`): Engine and Core as analyzers, and `buildTransitive` props/targets that add `.sagaro/rules/**/*.yaml` (repo root and project), `.sagaro/dismissed.yaml` and `.sagaro/baseline/*.json` as `AdditionalFiles` with no csproj edits.
 - Package verification: a consumer sample built from the package only, a Roslyn 4.8 compiler variant, and a reference check that keeps the analyzers loadable on Roslyn 4.8 hosts.
 - GitHub Actions CI: format, build, test, pack and consumer verification.
+- `sagaro-rules` .NET tool (`Sagaro.Rules.Cli`): `test`, `discover`, `fix-all`, `baseline`, `pr-scan` and `serve` (the JSON-RPC server the IDE extensions bundle). See `docs/cli.md` and `docs/protocol.md`.
+- Baselines: `.sagaro/baseline/<id>.json` records a rule's current violations by a line-shift-stable fingerprint; the analyzer reports them as hidden and new ones at full severity.
 
 ## [0.1.0] - Unreleased
 

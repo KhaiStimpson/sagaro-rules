@@ -12,10 +12,13 @@ import type {
   GeneralizeSelectionResult,
   InferRuleParams,
   InferRuleResult,
+  ListProjectsResult,
   ListRulesResult,
   PreviewMatchesParams,
   PreviewMatchesResult,
   ProgressParams,
+  ReadRuleParams,
+  ReadRuleResult,
   RulesChangedParams,
   RunExamplesParams,
   RunExamplesResult,
@@ -39,6 +42,8 @@ export type ServerMethods = {
   generalizeSelection: { params: GeneralizeSelectionParams; result: GeneralizeSelectionResult };
   runExamples: { params: RunExamplesParams; result: RunExamplesResult };
   validateRule: { params: ValidateRuleParams; result: ValidateRuleResult };
+  listProjects: { params: Record<string, never>; result: ListProjectsResult };
+  readRule: { params: ReadRuleParams; result: ReadRuleResult };
 };
 
 export const SERVER_METHODS: readonly (keyof ServerMethods)[] = [
@@ -51,6 +56,8 @@ export const SERVER_METHODS: readonly (keyof ServerMethods)[] = [
   "generalizeSelection",
   "runExamples",
   "validateRule",
+  "listProjects",
+  "readRule",
 ];
 
 /** Notifications the server sends; hosts forward them to the UI unchanged. */
