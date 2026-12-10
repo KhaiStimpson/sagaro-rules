@@ -25,18 +25,17 @@ public sealed class BookingsRuleExampleTests
             .Where(p => File.ReadAllText(p).Contains("examples:", StringComparison.Ordinal))
             .Select(p => Path.GetRelativePath(BookingsBuild.SampleRoot, p).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)
-            .Select(p => new TheoryDataRow<string>(p) { Skip = NeedsProjectReferences(p) });
+            .Where(p => !NeedsProjectReferences(p))
+            .Select(p => new TheoryDataRow<string>(p));
 
     /// <summary>
     /// forbid/require examples name EF Core and ASP.NET Core types, which this in-process run (framework references only)
-    /// can't bind. `sagaro-rules test samples/Bookings` runs them with each project's references, in CI.
+    /// can't bind. Sagaro.Rules.Cli.Tests' BookingsSampleTests runs them through `sagaro-rules test` with each project's references.
     /// </summary>
-    private static string? NeedsProjectReferences(string relativePath)
+    private static bool NeedsProjectReferences(string relativePath)
     {
         string text = File.ReadAllText(Path.Combine(BookingsBuild.SampleRoot, relativePath)).Replace("\r", "", StringComparison.Ordinal);
-        return text.Contains("\nforbid:", StringComparison.Ordinal) || text.Contains("\nrequire:", StringComparison.Ordinal)
-            ? "Needs the project's EF Core / ASP.NET Core references; run by `sagaro-rules test` in CI"
-            : null;
+        return text.Contains("\nforbid:", StringComparison.Ordinal) || text.Contains("\nrequire:", StringComparison.Ordinal);
     }
 
     [Theory]

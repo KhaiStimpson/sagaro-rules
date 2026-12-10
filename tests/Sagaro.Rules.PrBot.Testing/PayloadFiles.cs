@@ -20,9 +20,10 @@ public static class PayloadFiles
 
     /// <summary>
     /// The full path of a payload: a bare name is looked up in <see cref="Folder"/> first, anything else (or a bare name
-    /// not found there) as a path relative to the current directory or absolute. Null when no such file exists.
+    /// not found there) as a path relative to <paramref name="baseDirectory"/> (default: the current directory) or absolute.
+    /// Null when no such file exists.
     /// </summary>
-    public static string? Find(string nameOrPath)
+    public static string? Find(string nameOrPath, string? baseDirectory = null)
     {
         if (Path.GetFileName(nameOrPath) == nameOrPath)
         {
@@ -33,7 +34,7 @@ public static class PayloadFiles
             }
         }
 
-        string fullPath = Path.GetFullPath(nameOrPath);
+        string fullPath = baseDirectory is null ? Path.GetFullPath(nameOrPath) : Path.GetFullPath(nameOrPath, baseDirectory);
         return File.Exists(fullPath) ? fullPath : null;
     }
 

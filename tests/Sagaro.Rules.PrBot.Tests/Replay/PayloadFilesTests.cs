@@ -29,12 +29,13 @@ public sealed class PayloadFilesTests : IDisposable
     }
 
     [Fact]
-    public void Given_a_path_relative_to_the_current_directory_When_found_Then_it_resolves_to_the_full_path()
+    public void Given_a_path_relative_to_the_base_directory_When_found_Then_it_resolves_to_the_full_path()
     {
         string file = TempPayload();
-        string relative = Path.GetRelativePath(Environment.CurrentDirectory, file);
+        string baseDirectory = AppContext.BaseDirectory;
+        string relative = Path.GetRelativePath(baseDirectory, file);
 
-        PayloadFiles.Find(relative).ShouldBe(file);
+        PayloadFiles.Find(relative, baseDirectory).ShouldBe(file);
     }
 
     [Theory]
