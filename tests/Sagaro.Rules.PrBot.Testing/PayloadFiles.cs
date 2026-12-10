@@ -18,6 +18,32 @@ public static class PayloadFiles
 
     public static string Read(string fileName) => File.ReadAllText(Path.IsPathRooted(fileName) ? fileName : Path.Combine(Folder, fileName));
 
+    /// <summary>
+    /// The full path of a payload: a bare name is looked up in <see cref="Folder"/> first, anything else (or a bare name
+    /// not found there) as a path relative to the current directory or absolute. Null when no such file exists.
+    /// </summary>
+    public static string? Find(string nameOrPath)
+    {
+        if (Path.GetFileName(nameOrPath) == nameOrPath)
+        {
+            string inFolder = Path.Combine(Folder, nameOrPath);
+            if (File.Exists(inFolder))
+            {
+                return inFolder;
+            }
+        }
+
+        string fullPath = Path.GetFullPath(nameOrPath);
+        return File.Exists(fullPath) ? fullPath : null;
+    }
+
+    /// <summary>The payload file names in <see cref="Folder"/>, sorted.</summary>
+    public static IReadOnlyList<string> Available() =>
+        [.. Directory.EnumerateFiles(Folder, "*.json").Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)];
+
+    /// <summary>One plain line for a payload <see cref="Find"/> didn't find, listing the ones that exist.</summary>
+    public static string NotFoundMessage(string nameOrPath) => $"No payload named {nameOrPath}. Available: {string.Join(", ", Available())}";
+
     /// <summary><c>pull_request_review_comment.rule-command.json</c> → <c>pull_request_review_comment</c>.</summary>
     public static string EventOf(string fileName) => Path.GetFileName(fileName).Split('.')[0];
 

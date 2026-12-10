@@ -23,6 +23,19 @@ if (payloads.Count == 0)
     payloads = [PayloadFiles.RuleCommand, PayloadFiles.SuggestionRule, PayloadFiles.MergedPullRequest];
 }
 
+List<string> resolved = [];
+foreach (string payload in payloads)
+{
+    string? path = PayloadFiles.Find(payload);
+    if (path is null)
+    {
+        await Console.Error.WriteLineAsync(PayloadFiles.NotFoundMessage(payload));
+        return 2;
+    }
+
+    resolved.Add(path);
+}
+
 FakeGitHubApi github = PayloadFiles.SeededGitHub();
 if (seed is not null)
 {
@@ -34,7 +47,7 @@ await using BotHost bot = await BotHost.StartAsync(github);
 ReplayPrinter printer = new(Console.Out);
 printer.Header(seed ?? Path.Combine("Payloads", "seed", "contoso-orders.json"));
 int step = 0;
-foreach (string payload in payloads)
+foreach (string payload in resolved)
 {
     int before = github.Activity.Count;
     string json = PayloadFiles.Read(payload);
@@ -49,3 +62,4 @@ foreach (string payload in payloads)
 }
 
 printer.Footer();
+return 0;
