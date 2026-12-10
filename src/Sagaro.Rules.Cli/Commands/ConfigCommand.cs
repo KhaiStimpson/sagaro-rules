@@ -123,11 +123,23 @@ internal static class ConfigCommand
 
         RepoIdentity? repo = forRepo ? RepoIdentity.Resolve(env.CurrentDirectory) : null;
         string file = repo is null ? store.Layout.ConfigFile : store.Layout.RepoConfigFile(repo.Key);
-        (StoreSettings? changed, string? error) = StoreSettings.Parse(UserStore.ReadOrNull(file)).With(key, value);
+        string? existing = UserStore.ReadOrNull(file);
+        (StoreSettings? changed, string? error) = StoreSettings.Parse(existing).With(key, value);
         if (changed is null)
         {
             env.Error.WriteLine(error);
             return ExitCodes.UsageError;
+        }
+
+        // The file is written from its settings, so anything else in it goes: say what.
+        IReadOnlyList<string> lost = StoreSettings.LostOnRewrite(existing);
+        if (lost.Count > 0)
+        {
+            env.Error.WriteLine($"Warning: {file} is rewritten from its settings, which drops {(lost.Count == 1 ? "this" : "these")}:");
+            foreach (string item in lost)
+            {
+                env.Error.WriteLine("  " + item);
+            }
         }
 
         UserStore.Write(file, changed.Render());

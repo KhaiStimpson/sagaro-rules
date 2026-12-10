@@ -139,6 +139,43 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         answer["report"]!["findings"]!.AsArray().Select(f => f!["ruleId"]!.GetValue<string>()).ShouldBe(["SR0002"]);
     }
 
+    [Fact]
+    public async Task Given_a_file_just_edited_on_disk_When_it_is_checked_Then_the_check_sees_the_edit_before_the_watcher_does()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        using StoreHome store = new();
+        store.Rule("global/rules", "SR4001", "System.Console.WriteLine($x$)");
+        repo.Write("src/Shop.Web/Edited.cs", "namespace Shop.Web;\n\npublic static class Edited\n{\n    public static void Say() { }\n}\n");
+        using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
+        JsonObject args = new() { ["files"] = new JsonArray("src/Shop.Web/Edited.cs") };
+        JsonObject before = await CallAsync(tools, "check", (JsonObject)args.DeepClone());
+
+        repo.Write("src/Shop.Web/Edited.cs", "namespace Shop.Web;\n\npublic static class Edited\n{\n    public static void Say() => System.Console.WriteLine(1);\n}\n");
+        JsonObject after = await CallAsync(tools, "check", (JsonObject)args.DeepClone());
+
+        Text(before).ShouldContain("No rule violations.");
+        Text(after).ShouldContain("\"ruleId\": \"SR4001\"");
+    }
+
+    [Fact]
+    public async Task Given_bad_arguments_or_a_missing_file_When_a_tool_is_called_Then_it_answers_with_an_error_result_not_a_protocol_error()
+    {
+        using McpTools tools = new(Env(shop.Repo.Root, shop.Store.Home), shop.Repo.Root);
+        using McpServer server = new(tools, TextWriter.Null);
+
+        JsonObject missing = (await server.HandleAsync(Request(1, "tools/call", new JsonObject { ["name"] = "mine_reviews", ["arguments"] = new JsonObject { ["file"] = "no-such-file.json" } }), Ct))!;
+        JsonObject wrongType = (await server.HandleAsync(Request(2, "tools/call", new JsonObject { ["name"] = "explain_rule", ["arguments"] = new JsonObject { ["id"] = 2 } }), Ct))!;
+        JsonObject badJson = (await server.HandleAsync(Request(3, "tools/call", new JsonObject { ["name"] = "validate_rule", ["arguments"] = new JsonObject { ["rule"] = new JsonObject { ["severity"] = new JsonArray() } } }), Ct))!;
+
+        foreach (JsonObject response in new[] { missing, wrongType, badJson })
+        {
+            response["error"].ShouldBeNull(response.ToJsonString());
+            response["result"]!["isError"]!.GetValue<bool>().ShouldBeTrue();
+        }
+
+        Text(missing["result"]!.AsObject()).ShouldContain("no-such-file.json");
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static CliEnvironment Env(string directory, string storeHome) => new(new StringWriter(), new StringWriter(), directory, storeHome: storeHome);

@@ -57,15 +57,18 @@ internal static class AdoptCommand
         string folder = store.Layout.RulesFolder(layer, inventory.Repo!.Key, null);
         List<string> taken = [.. store.AllStoreIds(), .. inventory.Rules.Select(r => r.Rule.Id)];
         HashSet<string> already = new(StringComparer.Ordinal);
+        Dictionary<string, string> idsInFolder = new(StringComparer.Ordinal);
         foreach (string existing in Directory.Exists(folder) ? Directory.GetFiles(folder).Where(RuleLoader.IsYaml) : [])
         {
             if (RuleParser.Parse(existing, File.ReadAllText(existing)).Rule is { } stored)
             {
                 already.Add(RuleLoader.DefinitionKey(stored));
+                idsInFolder.TryAdd(RuleIds.Normalize(stored.Id), existing);
             }
         }
 
-        int adopted = 0;
+        // Plan every copy first, so a clash refuses the whole adopt instead of leaving half of it written.
+        List<(Rule Source, Rule Copy, string File)> planned = [];
         foreach (Rule source in candidates.OrderBy(r => r.Id, StringComparer.Ordinal))
         {
             Rule copy = RuleParser.Parse(source.Path, File.ReadAllText(source.Path)).Rule!;
@@ -76,15 +79,25 @@ internal static class AdoptCommand
             }
 
             string newId = keepIds ? RuleIds.Normalize(source.Id) : RuleFileWriter.NextFreeId(taken, layer);
+            if (keepIds && idsInFolder.TryGetValue(newId, out string? clash))
+            {
+                env.Error.WriteLine($"Your store's {RuleLayers.ToLabel(layer)} layer already has a different rule {newId} (user store: {Path.GetRelativePath(store.Home, clash).Replace('\\', '/')}). Nothing was adopted. Drop --keep-ids to take a new store id, or remove that file first.");
+                return ExitCodes.UsageError;
+            }
+
             taken.Add(newId);
             copy.Id = newId;
-            string file = Path.Combine(folder, RuleFileWriter.FileName(newId, copy.Title.Length > 0 ? copy.Title : newId));
-            Directory.CreateDirectory(folder);
-            File.WriteAllText(file, RuleFileWriter.Render(copy, $"# Adopted from {inventory.Repo.Key} {source.Id} ({RepoPath.Relative(inventory.Root, source.Path)})"));
-            env.Output.WriteLine($"  {source.Id} -> {newId}  {copy.Title}  (user store: {Path.GetRelativePath(store.Home, file).Replace('\\', '/')})");
-            adopted++;
+            planned.Add((source, copy, Path.Combine(folder, RuleFileWriter.FileName(newId, copy.Title.Length > 0 ? copy.Title : newId))));
         }
 
+        foreach ((Rule source, Rule copy, string file) in planned)
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(file, RuleFileWriter.Render(copy, $"# Adopted from {inventory.Repo.Key} {source.Id} ({RepoPath.Relative(inventory.Root, source.Path)})"));
+            env.Output.WriteLine($"  {source.Id} -> {copy.Id}  {copy.Title}  (user store: {Path.GetRelativePath(store.Home, file).Replace('\\', '/')})");
+        }
+
+        int adopted = planned.Count;
         store.Remember(inventory.Repo);
         env.Output.WriteLine(adopted == 0
             ? "Nothing new to adopt."

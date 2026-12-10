@@ -18,7 +18,7 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 
 ### Changed
 
-- **Layering is by explicit layer, not folder depth.** The analyzer reads each rule file's layer from `AdditionalFiles` metadata (`SagaroLayer`); files without it are layered as before. A repo rule with a store rule's id shadows it (and `check` warns); a store rule identical to a repo rule is skipped.
+- **Layering is by explicit layer, not folder depth.** The analyzer reads each rule file's layer from `AdditionalFiles` metadata (`SagaroLayer`); files without it are layered as before. Inside the repo the deepest `.sagaro` folder still wins, in the CLI and the analyzer alike. A repo rule with a store rule's id shadows it (and `check` warns); a store rule identical to a repo rule is skipped.
 - New repo and project rules take ids from `SR0001`–`SR3999`; `SR4000`–`SR4999` are for the store. Existing rules anywhere in `SR0001`–`SR4999` keep working.
 
 ## [0.1.0] - Unreleased

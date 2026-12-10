@@ -39,7 +39,7 @@ The full design is [store.md](store.md); the Claude Code side is [extensions/cla
 | Question | Decision |
 |---|---|
 | Rules without the package or a `.sagaro` folder | **A user store at `~/.sagaro`** (`SAGARO_HOME` overrides it) with three layers under the repo's two: global → user repo → user project → repo → project. A higher layer replaces the same id. Baselines and `dismissed.yaml` get store equivalents, merged with the repo's. |
-| Precedence | **Explicit layers, not path depth.** Every rule file is loaded with its layer (`RuleFile.Layer`; `SagaroLayer` metadata on `AdditionalFiles` for the analyzer). Files without a layer keep the old depth rule. `SagaroRoot` and its `.git` boundary are unchanged: the store is a separate lookup by repo key. |
+| Precedence | **Explicit layers, not path depth.** Every rule file is loaded with its layer (`RuleFile.Layer`; `SagaroLayer` metadata on `AdditionalFiles` for the analyzer). Files without a layer keep the old depth rule, and among in-repo files the deepest `.sagaro` folder still wins. `SagaroRoot` and its `.git` boundary are unchanged: the store is a separate lookup by repo key. |
 | Repo key | **The normalized `origin` URL** (`github.com/owner/repo`), so clones and worktrees share rules; a hash of the root path without a remote. `~/.sagaro/repos.yaml` indexes keys to names and paths. |
 | Ids | New repo and project rules take `SR0001`–`SR3999`; new store rules `SR4000`–`SR4999`. `promote` renumbers into the repo range. |
 | Shadowing | A repo rule with a store rule's id shadows it, and `check` warns. A store rule identical to a repo rule is skipped (no double reports after `promote --pr` or `adopt`). |

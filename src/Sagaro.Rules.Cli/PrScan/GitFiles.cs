@@ -24,10 +24,11 @@ internal sealed class GitFiles(string repository)
     {
         try
         {
-            ProcessStartInfo start = new("git") { WorkingDirectory = repository, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            ProcessStartInfo start = new("git") { WorkingDirectory = repository, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
             start.ArgumentList.Add("show");
             start.ArgumentList.Add(spec);
             using Process process = Process.Start(start)!;
+            process.StandardInput.Close(); // never share our stdin: in mcp it is the protocol stream (see ProcessRunner)
             Task<string> error = process.StandardError.ReadToEndAsync();
             string output = process.StandardOutput.ReadToEnd();
             process.WaitForExit();

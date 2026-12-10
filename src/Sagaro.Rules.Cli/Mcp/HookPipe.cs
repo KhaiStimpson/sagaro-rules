@@ -47,7 +47,14 @@ internal static class HookPipe
     }
 
     /// <summary>Asks the warm server for a check; null when no server is listening (or it doesn't answer in time).</summary>
-    public static async Task<JsonObject?> CheckAsync(string repoRoot, JsonObject request, TimeSpan timeout, CancellationToken cancellationToken)
+    public static async Task<JsonObject?> CheckAsync(string repoRoot, JsonObject request, TimeSpan timeout, CancellationToken cancellationToken) =>
+        (await AskAsync(repoRoot, request, timeout, cancellationToken).ConfigureAwait(false)).Answer;
+
+    /// <summary>
+    /// Asks the warm server for a check, and says what happened: no server to connect to, an answer, no answer within
+    /// <paramref name="timeout"/> (or before <paramref name="cancellationToken"/> fired), or a connection that broke.
+    /// </summary>
+    public static async Task<PipeReply> AskAsync(string repoRoot, JsonObject request, TimeSpan timeout, CancellationToken cancellationToken)
     {
         using NamedPipeClientStream pipe = new(".", NameFor(repoRoot), PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         try
@@ -55,16 +62,31 @@ internal static class HookPipe
             using CancellationTokenSource connect = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             connect.CancelAfter(TimeSpan.FromMilliseconds(500));
             await pipe.ConnectAsync(connect.Token).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or TimeoutException or UnauthorizedAccessException)
+        {
+            return new PipeReply(PipeStatus.NoServer, null);
+        }
+
+        try
+        {
             using CancellationTokenSource answer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             answer.CancelAfter(timeout);
             StreamWriter writer = new(pipe, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
             await writer.WriteLineAsync(request.ToJsonString().AsMemory(), answer.Token).ConfigureAwait(false);
             using StreamReader reader = new(pipe, new UTF8Encoding(false));
-            return await reader.ReadLineAsync(answer.Token).ConfigureAwait(false) is { } line ? JsonNode.Parse(line) as JsonObject : null;
+
+            // WaitAsync: give up at the deadline even if a pipe read doesn't notice the cancellation.
+            string? line = await reader.ReadLineAsync(answer.Token).AsTask().WaitAsync(answer.Token).ConfigureAwait(false);
+            return line is not null && JsonNode.Parse(line) is JsonObject json ? new PipeReply(PipeStatus.Answered, json) : new PipeReply(PipeStatus.Dropped, null);
         }
-        catch (Exception e) when (e is OperationCanceledException or IOException or TimeoutException or JsonException or UnauthorizedAccessException)
+        catch (OperationCanceledException)
         {
-            return null;
+            return new PipeReply(PipeStatus.TimedOut, null);
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return new PipeReply(PipeStatus.Dropped, null);
         }
     }
 
@@ -103,6 +125,25 @@ internal static class HookPipe
         }
     }
 }
+
+/// <summary>What became of a check request over the pipe.</summary>
+internal enum PipeStatus
+{
+    /// <summary>No server listens for this repo.</summary>
+    NoServer,
+
+    /// <summary>The server answered (<see cref="PipeReply.Answer"/>; its <c>ok</c> says whether the check ran).</summary>
+    Answered,
+
+    /// <summary>The server took the request but didn't answer in time.</summary>
+    TimedOut,
+
+    /// <summary>The connection broke, or the answer wasn't JSON.</summary>
+    Dropped,
+}
+
+/// <summary>A pipe request's outcome, and the server's answer when there is one.</summary>
+internal sealed record PipeReply(PipeStatus Status, JsonObject? Answer);
 
 /// <summary>A check's findings as the hooks read them (from the pipe, or from <c>check --format json</c>).</summary>
 internal sealed record HookReport(IReadOnlyList<HookFinding> Findings, int Baselined, IReadOnlyList<string> Warnings)

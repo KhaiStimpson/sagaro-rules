@@ -82,11 +82,16 @@ and print nothing when they have nothing to add or are switched off. A hook's ow
   10,000-character limit; past that it lists how many more rules there are.
 - **pre-pr** takes the base from `--base`/`-B` (or a PR tool's `base`), else `origin/HEAD`, and checks the lines changed
   since the merge base, untracked files included. It asks the running MCP server over a per-repo named pipe (current
-  user only) and falls back to a fresh `check` when there is none. `report` shows the findings to you and Claude and lets
-  the PR be created; `blockErrors` denies it when a finding is an error, `blockNew` when there is any finding.
+  user only) and falls back to a fresh `check` only when no server takes the request (none listening, or the connection
+  breaks). `report` shows the findings to you and Claude and lets the PR be created; `blockErrors` denies it when a
+  finding is an error, `blockNew` when there is any finding. The whole check has 150 seconds, inside the hook's
+  180-second timeout: if it doesn't finish, `blockErrors` and `blockNew` deny the PR (Claude can run the `check` tool
+  and try again) and `report` says the PR went unchecked.
 - **silencing** compares the file before and after the edit (Edit, MultiEdit and Write), so moving an existing
   `#pragma` doesn't trigger it, and adding one does. Bash commands that edit files aren't inspected.
 - **post-edit** only uses the warm MCP server: with no server it stays quiet rather than load the solution on every edit.
+  The server reads the edited file from disk before checking it, so the check sees the edit even before its file watcher
+  has caught up.
 
 ## Using it without Claude Code
 

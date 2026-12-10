@@ -1,5 +1,9 @@
+using System.Diagnostics;
+using System.IO.Pipes;
 using System.Text.Json.Nodes;
 using Sagaro.Rules.Cli.Commands;
+using Sagaro.Rules.Cli.Mcp;
+using Sagaro.Rules.Cli.Store;
 using Sagaro.Rules.Cli.Tests.Infrastructure;
 
 namespace Sagaro.Rules.Cli.Tests;
@@ -88,6 +92,93 @@ public sealed class HookCommandTests
         (await HookCommand.RunAsync(Env(Path.GetTempPath(), store.Home), "post-edit", hook, TestContext.Current.CancellationToken)).ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData("blockErrors")]
+    [InlineData("blockNew")]
+    public async Task Given_a_server_that_takes_the_request_but_never_answers_When_a_pr_is_created_in_a_blocking_mode_Then_the_hook_denies_it_at_its_deadline(string mode)
+    {
+        using StoreHome store = new();
+        store.Write("config.yaml", $"claude:\n  prePr: {mode}\n");
+        string dir = Directory.CreateTempSubdirectory("sagaro-hook-").FullName;
+        using CancellationTokenSource stop = new();
+        Task server = SilentServerAsync(RepoIdentity.Resolve(dir).Root, stop.Token);
+        Stopwatch watch = Stopwatch.StartNew();
+
+        JsonObject? answer = await HookCommand.RunAsync(Env(dir, store.Home), "pre-pr", PrHook(dir), TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        watch.Stop();
+        await stop.CancelAsync();
+        await server;
+
+        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(30));
+        answer!["hookSpecificOutput"]!["permissionDecision"]!.GetValue<string>().ShouldBe("deny");
+        answer["hookSpecificOutput"]!["permissionDecisionReason"]!.GetValue<string>().ShouldContain("couldn't finish checking");
+        answer["hookSpecificOutput"]!["permissionDecisionReason"]!.GetValue<string>().ShouldContain($"claude.prePr: {mode}");
+    }
+
+    [Fact]
+    public async Task Given_a_server_that_never_answers_When_a_pr_is_created_in_report_mode_Then_the_hook_says_the_check_didnt_finish_and_lets_it_through()
+    {
+        using StoreHome store = new();
+        string dir = Directory.CreateTempSubdirectory("sagaro-hook-").FullName;
+        using CancellationTokenSource stop = new();
+        Task server = SilentServerAsync(RepoIdentity.Resolve(dir).Root, stop.Token);
+
+        JsonObject? answer = await HookCommand.RunAsync(Env(dir, store.Home), "pre-pr", PrHook(dir), TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        await stop.CancelAsync();
+        await server;
+
+        answer!["hookSpecificOutput"].ShouldBeNull();
+        answer["systemMessage"]!.GetValue<string>().ShouldContain("couldn't finish checking");
+        answer["systemMessage"]!.GetValue<string>().ShouldContain("created unchecked");
+    }
+
+    [Fact]
+    public void Given_the_pre_pr_deadline_When_compared_with_the_hook_timeout_Then_it_leaves_time_to_start_and_answer()
+    {
+        (TimeSpan.FromSeconds(HookCommand.PrePrHookTimeoutSeconds) - HookCommand.PrePrDeadline).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromSeconds(20));
+    }
+
+    [Theory]
+    [InlineData("Bash", "dotnet test")]
+    [InlineData("PowerShell", "git status")]
+    public async Task Given_a_shell_command_that_isnt_a_pr_When_the_pre_pr_hook_runs_Then_it_answers_before_looking_up_the_repo(string tool, string command)
+    {
+        // A folder no repo lookup could resolve: the hook only gets through by not looking.
+        const string NoFolder = "no\0folder";
+        JsonObject hook = new() { ["tool_name"] = tool, ["tool_input"] = new JsonObject { ["command"] = command } };
+
+        JsonObject? answer = await HookCommand.RunAsync(new CliEnvironment(new StringWriter(), new StringWriter(), NoFolder, storeHome: null), "pre-pr", hook, TestContext.Current.CancellationToken);
+
+        answer.ShouldBeNull();
+    }
+
+    internal static JsonObject PrHook(string directory) =>
+        new() { ["cwd"] = directory, ["tool_name"] = "Bash", ["tool_input"] = new JsonObject { ["command"] = "gh pr create --base main --fill" } };
+
+    /// <summary>A hook pipe server for <paramref name="repoRoot"/> that reads requests and never answers.</summary>
+    private static async Task SilentServerAsync(string repoRoot, CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            NamedPipeServerStream pipe = new(HookPipe.NameFor(repoRoot), PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            try
+            {
+                await pipe.WaitForConnectionAsync(cancellationToken);
+                using StreamReader reader = new(pipe, leaveOpen: true);
+                await reader.ReadLineAsync(cancellationToken);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            finally
+            {
+                await pipe.DisposeAsync();
+            }
+        }
+    }
+
     internal static CliEnvironment Env(string directory, string? storeHome) => new(new StringWriter(), new StringWriter(), directory, storeHome: storeHome);
 }
 
@@ -139,5 +230,21 @@ public sealed class HookRepoTests(SharedStoreShop shop) : IClassFixture<SharedSt
         report["hookSpecificOutput"]!["additionalContext"]!.GetValue<string>().ShouldContain("src/Shop.Web/Added.cs(5,33): error SR4001");
         blocked!["hookSpecificOutput"]!["permissionDecision"]!.GetValue<string>().ShouldBe("deny");
         off.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Given_no_server_and_a_fresh_check_slower_than_the_deadline_When_a_pr_is_created_under_blockErrors_Then_the_hook_denies_it_in_time()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop", restore: false);
+        using StoreHome store = new();
+        store.Write("config.yaml", "claude:\n  prePr: blockErrors\n");
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+
+        JsonObject? answer = await HookCommand.RunAsync(HookCommandTests.Env(repo.Root, store.Home), "pre-pr", HookCommandTests.PrHook(repo.Root), TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
+        watch.Stop();
+
+        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(30));
+        answer!["hookSpecificOutput"]!["permissionDecision"]!.GetValue<string>().ShouldBe("deny");
+        answer["hookSpecificOutput"]!["permissionDecisionReason"]!.GetValue<string>().ShouldContain("couldn't finish checking");
     }
 }

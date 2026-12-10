@@ -45,7 +45,7 @@ internal sealed record RepoIdentity(string Root, string Key, string? RemoteUrl, 
     {
         try
         {
-            ProcessStartInfo start = new("git") { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            ProcessStartInfo start = new("git") { WorkingDirectory = root, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
             foreach (string argument in new[] { "config", "--get", "remote.origin.url" })
             {
                 start.ArgumentList.Add(argument);
@@ -57,6 +57,7 @@ internal sealed record RepoIdentity(string Root, string Key, string? RemoteUrl, 
                 return null;
             }
 
+            process.StandardInput.Close(); // never share our stdin: in mcp it is the protocol stream (see ProcessRunner)
             string output = process.StandardOutput.ReadToEnd();
             process.StandardError.ReadToEnd();
             return process.WaitForExit(10_000) && process.ExitCode == 0 ? output.Trim() : null;

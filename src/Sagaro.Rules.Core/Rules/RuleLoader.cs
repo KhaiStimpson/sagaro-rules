@@ -8,13 +8,16 @@ namespace Sagaro.Rules.Core.Rules;
 /// <summary>
 /// Finds rule files and resolves layering. Every file has a layer (<see cref="RuleLayer"/>, docs/store.md): global,
 /// user repo and user project in the user store, then repo and project in the repo. When two layers define the same
-/// id, the higher layer wins, so a project's <c>.sagaro/rules/</c> overrides the repo root's, and the repo overrides the
-/// store. A file loaded without a layer gets one from its path: a <c>.sagaro/rules/</c> folder at the shallowest depth
+/// id, the higher layer wins, so the repo overrides the store; among in-repo files the deepest <c>.sagaro</c> folder
+/// wins (a project's <c>.sagaro/rules/</c> overrides <c>src</c>'s, which overrides the root's). A file loaded without a layer gets one from its path: a <c>.sagaro/rules/</c> folder at the shallowest depth
 /// is the repo layer, deeper ones are project layers. A winning file that is broken (or claims an id another file at
 /// its layer also claims) switches the id off. A store rule that is the same rule as an in-repo rule is skipped.
 /// </summary>
 public static class RuleLoader
 {
+    /// <summary>Above every store layer's precedence: in-repo files rank from here by folder depth.</summary>
+    private const int InRepoRankBase = 100;
+
     public static bool IsRuleFile(string path)
     {
         string p = path.Replace('\\', '/');
@@ -110,7 +113,7 @@ public static class RuleLoader
                 location.Span, location.LineSpan, isWarning: true));
         }
 
-        foreach (IGrouping<(string Id, RuleLayer Layer), Rule> sameLayer in all.Where(r => RuleIds.IsInPool(r.Id)).GroupBy(r => (r.Id, r.Layer)))
+        foreach (IGrouping<(string Id, int Rank), Rule> sameLayer in all.Where(r => RuleIds.IsInPool(r.Id)).GroupBy(r => (r.Id, Rank(r))))
         {
             List<Rule> claimants = [.. sameLayer.OrderBy(r => r.Path, StringComparer.OrdinalIgnoreCase)];
             if (claimants.Count < 2)
@@ -133,8 +136,8 @@ public static class RuleLoader
         List<Rule> winners = [];
         foreach (IGrouping<string, Rule> byId in all.Where(r => RuleIds.IsInPool(r.Id)).GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase))
         {
-            int top = byId.Max(r => RuleLayers.Precedence(r.Layer));
-            List<Rule> atTop = [.. byId.Where(r => RuleLayers.Precedence(r.Layer) == top)];
+            int top = byId.Max(Rank);
+            List<Rule> atTop = [.. byId.Where(r => Rank(r) == top)];
             if (!RuleLayers.IsStore(atTop[0].Layer))
             {
                 foreach (Rule hidden in byId.Where(r => r.IsFromStore))
@@ -206,6 +209,14 @@ public static class RuleLoader
 
         return layers;
     }
+
+    /// <summary>
+    /// Precedence for the same id: the store's layers by layer, then every in-repo file above them by how deep its
+    /// <c>.sagaro</c> folder is, so the deepest folder wins whether a file is labelled repo or project (root,
+    /// <c>src</c> and <c>src/App</c> rank in that order, as they always have). Two in-repo files at one depth clash.
+    /// </summary>
+    private static int Rank(Rule rule) =>
+        rule.IsFromStore ? RuleLayers.Precedence(rule.Layer) : InRepoRankBase + DepthOf(rule.Path);
 
     private static int DepthOf(string path) => RulePaths.BaseDirectoryOf(path).Count(c => c == '/');
 
