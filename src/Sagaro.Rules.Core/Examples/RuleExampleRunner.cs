@@ -149,12 +149,17 @@ public static class RuleExampleRunner
         return new Wrapped(tree, shape, firstLine - removedLines);
     }
 
-    /// <summary>Same code, ignoring whitespace and comments (usings aside, since the fix may add one the good example spells differently).</summary>
+    /// <summary>
+    /// Same code, ignoring whitespace and comments (usings aside, since the fix may add one the good example spells differently).
+    /// Compares tokens, not nodes: <see cref="SyntaxFactory.AreEquivalent(SyntaxNode, SyntaxNode, bool)"/> compares green slots,
+    /// and the parser sometimes stores a one-statement list as a one-element list node where a rewritten tree stores the bare
+    /// statement, so identical code can compare unequal.
+    /// </summary>
     private static bool SameCode(SyntaxTree a, SyntaxTree b)
     {
-        SyntaxList<MemberDeclarationSyntax> left = ((CompilationUnitSyntax)a.GetRoot()).Members;
-        SyntaxList<MemberDeclarationSyntax> right = ((CompilationUnitSyntax)b.GetRoot()).Members;
-        return left.Count == right.Count && left.Zip(right, (x, y) => SyntaxFactory.AreEquivalent(x, y, topLevel: false)).All(same => same);
+        List<SyntaxToken> left = [.. ((CompilationUnitSyntax)a.GetRoot()).Members.SelectMany(m => m.DescendantTokens())];
+        List<SyntaxToken> right = [.. ((CompilationUnitSyntax)b.GetRoot()).Members.SelectMany(m => m.DescendantTokens())];
+        return left.Count == right.Count && left.Zip(right, (x, y) => SyntaxFactory.AreEquivalent(x, y)).All(same => same);
     }
 
     /// <summary>The example's own code from a wrapped tree, on one line with whitespace collapsed.</summary>
