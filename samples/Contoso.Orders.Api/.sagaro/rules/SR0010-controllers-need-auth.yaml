@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
 # Project rule: every controller in Contoso.Orders.Api says who may call it.
 id: SR0010
 title: "Controllers need [Authorize] or [AllowAnonymous]"

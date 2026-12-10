@@ -8,6 +8,12 @@ namespace Sagaro.Rules.Core.Authoring;
 /// <summary>Renders a draft as a <c>.sagaro/rules/SRxxxx-slug.yaml</c> file and picks its id and location.</summary>
 public static class RuleFileWriter
 {
+    /// <summary>
+    /// The first line of every rule file the tools write. Editors without a schema mapping for <c>.sagaro/rules</c>
+    /// (notably VS 2026's YAML editor, which honours only this modeline) get completion and validation from it.
+    /// </summary>
+    public const string SchemaModeline = "# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json";
+
     private static readonly Regex IdRegex = new(@"^SR(\d{4})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>The rule file's contents.</summary>
@@ -51,16 +57,22 @@ public static class RuleFileWriter
             rule.Scope = scope;
         }
 
-        return Render(rule, "# Created by Sagaro Rules" + (draft.CreatedFrom is null ? "" : " from " + draft.CreatedFrom));
+        return Render(rule, CreatedByComment(draft));
     }
+
+    /// <summary><c># Created by Sagaro Rules</c>, plus <c> from ...</c> when the draft says where it came from.</summary>
+    public static string CreatedByComment(RuleDraft draft) =>
+        "# Created by Sagaro Rules" + (draft.CreatedFrom is null ? "" : " from " + draft.CreatedFrom);
 
     /// <summary>
     /// A rule file for every field of <paramref name="rule"/> in format v1 (docs/rule-format.md); parsing the result gives
-    /// the same rule. <paramref name="headerComment"/> (e.g. <c># Created by ...</c>) goes on the first line.
+    /// the same rule. The first line is <see cref="SchemaModeline"/>; <paramref name="headerComment"/>
+    /// (e.g. <c># Created by ...</c>) goes on the second.
     /// </summary>
     public static string Render(Rule rule, string? headerComment = null)
     {
         StringBuilder sb = new();
+        sb.Append(SchemaModeline).Append('\n');
         if (headerComment is not null)
         {
             sb.Append(headerComment).Append('\n');

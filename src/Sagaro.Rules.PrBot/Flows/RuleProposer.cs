@@ -93,8 +93,7 @@ public sealed partial class RuleProposer(IGitHubApi github, IOptions<PrBotOption
         }
 
         rule.Examples = examples;
-        string header = yaml[..yaml.IndexOf('\n', StringComparison.Ordinal)];
-        return RuleFileWriter.Render(rule, header);
+        return RuleFileWriter.Render(rule, RuleFileWriter.CreatedByComment(draft));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Opened rule PR #{Number} in {Repository} for {RuleId}")]

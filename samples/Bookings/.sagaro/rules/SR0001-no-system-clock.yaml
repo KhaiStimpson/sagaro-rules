@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
 # Team standard "Time": read the time through IClock, never the system clock, so tests can fake it.
 # DateTime.Now is also local time, which is wrong on a server. Application/Legacy has a pile of these; they're
 # baselined and burn down over time.

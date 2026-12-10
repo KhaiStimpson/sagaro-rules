@@ -184,7 +184,7 @@ Writes the entry (with the OS user name and the reason) to `<root>/.sagaro/dismi
 → { "draft": { "title": "No Console.WriteLine", "match": "System.Console.WriteLine($x$)" }, "layer": "project",
     "projectPath": "C:/src/shop/src/Shop.Web/Shop.Web.csproj", "dryRun": false }
 ← { "id": "SR0004", "path": "C:/src/shop/src/Shop.Web/.sagaro/rules/SR0004-no-console-writeline.yaml",
-    "content": "# Created by Sagaro Rules\nid: SR0004\n...", "projectsToReload": ["C:/src/shop/src/Shop.Web/Shop.Web.csproj"] }
+    "content": "# yaml-language-server: $schema=...\n# Created by Sagaro Rules\nid: SR0004\n...", "projectsToReload": ["C:/src/shop/src/Shop.Web/Shop.Web.csproj"] }
 ```
 
 - A new rule gets the next free id (across the root's and every project's rules) and goes in the root's

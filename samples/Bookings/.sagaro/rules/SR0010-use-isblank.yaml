@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
 # We have IsBlank() (Bookings.Domain.Common.StringExtensions, with [NotNullWhen(false)] so nullable flow survives).
 # Reviewers kept asking for it, so it's a replace rule with a code fix.
 id: SR0010

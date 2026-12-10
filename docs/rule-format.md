@@ -106,6 +106,15 @@ Every name that refers to a namespace, type or member in a forbidden namespace (
 The engine ships with no dependencies, so it reads a YAML subset: `key: value` scalars (plain, `"double"` or `'single'` quoted), `|` block scalars, `- item` lists and `[a, b]` flow lists, and one level of nested maps (`examples`, `scope`, `require`, `forbid`). Comments start with `#`. Unknown keys are reported (SR9999, as a warning in the message) but don't stop the rule loading.
 
 Editors get autocomplete and validation from [`schema/sagaro-rule.schema.json`](../schema/sagaro-rule.schema.json).
+Rule files the tools write (the IDE extensions, the code action, `pr-scan --create`, the PR bot) start with its
+modeline, so editors without a schema mapping for `.sagaro/rules` (notably Visual Studio 2026, whose YAML editor honours
+nothing else) still get it; the "Created by" comment follows on line 2:
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
+# Created by Sagaro Rules
+id: SR0004
+```
 
 ## Details the engine pins down
 

@@ -212,6 +212,7 @@ Repetition mining ([design.md](design.md) 8.4): review suggestions that keep com
 1. Suggested 4 times by 3 reviewers. Create a rule?  sagaro-rules pr-scan ... --create 1
    string.IsNullOrWhiteSpace($name$)  ->  $name$.IsBlank()
    Reviewers: alice, bob, carol. PRs: #12, #15, #19, #23.
+   | # yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
    | # Created by Sagaro Rules from string.IsNullOrWhiteSpace(name) → name.IsBlank()
    | id: SRxxxx
    | title: "Use $name$.IsBlank() instead of string.IsNullOrWhiteSpace"

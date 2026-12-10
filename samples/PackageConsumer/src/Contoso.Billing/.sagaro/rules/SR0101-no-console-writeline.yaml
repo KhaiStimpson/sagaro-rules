@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
 # Project rule: same id as the repo rule, so this one wins in Contoso.Billing.
 id: SR0101
 title: "Billing: no console output"

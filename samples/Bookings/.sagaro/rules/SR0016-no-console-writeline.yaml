@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
 # Team standard "Logging": ILogger with [LoggerMessage]. Console output is lost in the container logs' noise.
 id: SR0016
 title: "Don't write to the console"

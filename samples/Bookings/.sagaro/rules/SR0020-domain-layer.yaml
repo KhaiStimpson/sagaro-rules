@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
 # Team standard "Layers": the Domain knows nothing about persistence or the web. Mapping lives in Infrastructure.
 id: SR0020
 title: Keep EF Core and ASP.NET Core out of the Domain

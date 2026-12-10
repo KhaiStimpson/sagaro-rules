@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
 # Team standard "Endpoints": every endpoint says who may call it. There is no fallback policy, so a controller
 # without either attribute is silently public.
 id: SR0021

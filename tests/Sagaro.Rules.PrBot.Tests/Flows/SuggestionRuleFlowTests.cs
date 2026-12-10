@@ -1,3 +1,4 @@
+using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Rules;
 using Sagaro.Rules.PrBot.Tests.Infrastructure;
 
@@ -41,6 +42,19 @@ public sealed class SuggestionRuleFlowTests
         await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.SuggestionRule));
 
         bot.GitHub.Commits().ShouldHaveSingleItem().ShouldCompile();
+    }
+
+    [Fact]
+    public async Task Given_a_suggestion_with_rule_replace_When_delivered_Then_the_rule_file_starts_with_the_schema_modeline_once_then_who_created_it()
+    {
+        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
+
+        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.SuggestionRule));
+
+        string[] lines = bot.GitHub.Commits().ShouldHaveSingleItem().Text!.Split('\n');
+        lines[0].ShouldBe(RuleFileWriter.SchemaModeline);
+        lines[1].ShouldStartWith("# Created by Sagaro Rules");
+        lines.Count(l => l.Contains("yaml-language-server", StringComparison.Ordinal)).ShouldBe(1);
     }
 
     [Fact]

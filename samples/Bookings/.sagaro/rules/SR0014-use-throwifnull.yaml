@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
 # Team standard "Guards": one line, and the parameter name can't drift from the check.
 id: SR0014
 title: Use ArgumentNullException.ThrowIfNull

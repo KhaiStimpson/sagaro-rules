@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
 # Repo rule: every project in this repo.
 id: SR0100
 title: "Don't use DateTime.Now"
