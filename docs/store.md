@@ -133,8 +133,10 @@ claude:
 
 - **`sagaro-rules promote <id> [--layer repo|project] [--pr]`** moves a store rule into the repo: a new id from
   `SR0001`–`SR3999`, the file in `<root>/.sagaro/rules/` (or the project's, for `--layer project`; the default for a
-  user project rule), its examples run against the project, and the store copy removed once they pass (if they fail,
-  nothing changes). `--pr` instead cuts a branch `sagaro-rules/SRxxxx-<slug>` from the default branch in a temporary
+  user project rule), its examples run against the project, and once they pass the store copy is removed if it is a user
+  repo or user project rule (if they fail, nothing changes). The effective copy is promoted (a user repo rule over a
+  global one with the same id). A global rule stays in the store for your other repos; in this repo it's then the same
+  rule as the promoted one and is skipped. `--pr` instead cuts a branch `sagaro-rules/SRxxxx-<slug>` from the default branch in a temporary
   worktree (your checkout isn't touched), commits the one file, pushes and opens a PR titled
   `feat(rules): add SRxxxx <title>` with `gh`, like the PR bot. The store copy stays until the PR merges; after that
   it is a duplicate of the repo rule and is skipped.

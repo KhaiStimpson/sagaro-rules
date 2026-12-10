@@ -295,8 +295,9 @@ SR4003  user project (store)  warning  Rule SR4003
 `sagaro-rules promote <id> [path] [--layer repo|project] [--project <csproj>] [--pr] [--base <branch>]` moves a store rule
 into the repo ([store.md](store.md#moving-rules-between-the-store-and-the-repo)): a new id from `SR0001`–`SR3999`, the
 file in the root's `.sagaro/rules/` (or the project's, the default for a user project rule), its examples run against
-the project it will apply to, and the store copy (and its store baseline) removed. If the examples fail, nothing
-changes and it exits 1.
+the project it will apply to, and its store baseline removed. The effective copy is promoted (a user repo rule over a
+global one with the same id); a user repo or user project copy is removed from the store, while a global rule stays for
+your other repos and is skipped here as a duplicate. If the examples fail, nothing changes and it exits 1.
 
 `--pr` cuts `sagaro-rules/SRxxxx-<slug>` from origin's default branch (or `--base`) in a temporary git worktree, commits
 the one file as `feat(rules): add SRxxxx <title>`, pushes it and opens the PR with `gh pr create` (`SAGARO_GH` overrides
@@ -305,7 +306,7 @@ of the repo rule and is skipped.
 
 ```text
 > sagaro-rules promote SR4001
-Promoted SR4001 to SR0004 in .sagaro/rules/SR0004-no-console-writeline.yaml (repo layer) and removed it from your store. Its examples pass against Shop.Core.
+Promoted SR4001 to SR0004 in .sagaro/rules/SR0004-no-console-writeline.yaml (repo layer). SR4001 stays in your store's global layer for your other repos; here it's the same rule as SR0004 and is skipped. Its examples pass against Shop.Core.
 Commit it and open a PR: rules are reviewed like code.
 ```
 
@@ -314,7 +315,9 @@ Commit it and open a PR: rules are reviewed like code.
 `sagaro-rules adopt [path] [--layer global|user-repo] [--rule <id>]... [--keep-ids]` copies the repo's rules (every
 repo-layer rule, or the ids given) into your store: the global layer by default, so they follow you to other repos.
 Each copy takes a store id (`SR4000`–`SR4999`, unless `--keep-ids`) and a `# Adopted from <key> <id>` line; rules the
-layer already has are skipped. In this repo the copies are duplicates of the repo's rules and don't report twice.
+layer already has are skipped. With `--keep-ids`, a different rule with the same id already in that layer stops the adopt
+(exit 2, nothing written) rather than being overwritten. In this repo the copies are duplicates of the repo's rules and
+don't report twice.
 
 ## `export`
 
