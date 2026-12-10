@@ -32,6 +32,22 @@ Status: **0.1.0 built and verified, not published** (see [section 17](#17-built-
 | YAML schema in VS 2026 | VS 2026's YAML editor runs Red Hat's yaml-language-server with fixed settings and **has no schema hook except the `# yaml-language-server: $schema=` modeline** in the file. Rule files that Sagaro Rules writes start with that line (`RuleFileWriter.SchemaModeline`), and the VS extension's *Add YAML Schema Line to Rule Files* adds it to existing ones. VS Code also gets the schema through the Red Hat YAML extension. |
 | Help links | Every diagnostic has one: `SR9000` and `SR9999` link to their own pages, every rule id to the shared [rule page](diagnostics/rule.md), and a rule's `helpUrl` wins. |
 
+### Decisions for the user store and Claude Code (2026-12-10)
+
+The full design is [store.md](store.md); the Claude Code side is [extensions/claude](../extensions/claude/README.md).
+
+| Question | Decision |
+|---|---|
+| Rules without the package or a `.sagaro` folder | **A user store at `~/.sagaro`** (`SAGARO_HOME` overrides it) with three layers under the repo's two: global → user repo → user project → repo → project. A higher layer replaces the same id. Baselines and `dismissed.yaml` get store equivalents, merged with the repo's. |
+| Precedence | **Explicit layers, not path depth.** Every rule file is loaded with its layer (`RuleFile.Layer`; `SagaroLayer` metadata on `AdditionalFiles` for the analyzer). Files without a layer keep the old depth rule. `SagaroRoot` and its `.git` boundary are unchanged: the store is a separate lookup by repo key. |
+| Repo key | **The normalized `origin` URL** (`github.com/owner/repo`), so clones and worktrees share rules; a hash of the root path without a remote. `~/.sagaro/repos.yaml` indexes keys to names and paths. |
+| Ids | New repo and project rules take `SR0001`–`SR3999`; new store rules `SR4000`–`SR4999`. `promote` renumbers into the repo range. |
+| Shadowing | A repo rule with a store rule's id shadows it, and `check` warns. A store rule identical to a repo rule is skipped (no double reports after `promote --pr` or `adopt`). |
+| Settings | **`~/.sagaro/config.yaml`, overridden per repo by `~/.sagaro/repos/<key>/config.yaml`.** Nothing in the repo. Every feature can be switched off. Defaults: rules reach Claude through a SessionStart summary (alternative: MCP tool only); the pre-PR check reports only; the post-edit check is off; silencing an SR rule asks the user. |
+| Local builds | The package adds the store's rules to local builds (opt out: `SagaroRulesUseStore=false`). `sagaro-rules install-local` adds them, and the analyzer, to repos without the package through MSBuild's per-user `ImportBefore` folder, only in repos linked to the store and never twice. CI has no store. |
+| Claude Code | **A plugin in `extensions/claude`** (the repo is also its marketplace) that bundles the published CLI: the MCP server (`sagaro-rules mcp`, a thin layer over serve's handlers), hooks (session rules, pre-PR check, silencing guard, optional post-edit check), and the skills `/sagaro-from-reviews` and `/sagaro-rule`. Rules Claude creates go to the store after the engine has checked them, with an offer to promote. |
+| Personal rules capped at `info` (section 6, earlier plan) | **Dropped.** Store rules keep their severity and can fail a local build; CI can't see them, which is the point of `promote`. |
+
 ---
 
 ## 1. Problem
@@ -134,7 +150,7 @@ Rule packs (NuGet)            company-wide, versioned            e.g. Contoso.Ru
 - Rule files reach the analyzer as `AdditionalFiles`. The engine package ships a `buildTransitive` `.props` that globs `$(RepoRoot)/.sagaro/rules/**/*.yaml` and `$(MSBuildProjectDirectory)/.sagaro/rules/**/*.yaml`, so no csproj edits are needed.
 - **Same id at two layers: the most specific wins** (project beats repo beats pack). A project can also set `enabled: false` to switch an inherited rule off.
 - **Severity overrides use `.editorconfig`**, which every tool and every developer already understands, so there's no custom override system to learn.
-- **Personal rules** (in the user profile) are *advisory only*. CI can't see them, so they're capped at `info`. Anything that should fail a build must be in the repo or a pack.
+- **Personal rules** live in the user store (`~/.sagaro`, [store.md](store.md)): global, user repo and user project layers below the repo's two. CI can't see them, so anything that should fail CI must be promoted into the repo (or a pack).
 
 ## 7. Architecture
 
