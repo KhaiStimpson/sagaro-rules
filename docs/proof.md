@@ -2,6 +2,8 @@
 
 **Every item in the brief is built, covered by passing tests, and shown running in the real tool.** On 2026-12-10, 1,082 tests passed and none were skipped: 767 .NET tests (Integration included), 146 for the VS extension (net48), 65 for the webview and 104 for the VS Code extension ([screenshot](screenshots/tests-all-green.png)). The 7 VS Code integration tests also pass in a real VS Code window ([screenshot](screenshots/vscode-integration-tests.png)). `dotnet build` is clean apart from the samples' intentional diagnostics, and `dotnet format --verify-no-changes` is clean.
 
+**User store and Claude Code (section 7), 2026-12-11:** 1,322 tests pass, none skipped: 920 .NET tests (Integration included), 172 for the VS extension, 103 for the webview, and 119 unit plus 8 integration tests for the VS Code extension (the integration tests run in a real VS Code). `dotnet format --verify-no-changes` is clean, and `claude plugin validate` passes for the plugin and the marketplace.
+
 Every screenshot below was taken from the real tool (VS 2026 Experimental Instance, VS Code with an isolated profile, Windows console, headless Chromium for the static docs site) and checked by eye before it was saved. Demo edits were made in throwaway copies (git worktrees, temp files), and the samples are back at their committed state.
 
 Test projects: `tests/Sagaro.Rules.{Core,Engine,Cli,PrBot,Package,Samples}.Tests`, `extensions/vs/tests/Sagaro.Rules.VisualStudio.Tests`, `extensions/webview/src/**/*.test.ts(x)`, `extensions/vscode/src/**/*.test.ts` and `extensions/vscode/test/integration`.
