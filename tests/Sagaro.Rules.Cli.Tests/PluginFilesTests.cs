@@ -53,7 +53,7 @@ public sealed partial class PluginFilesTests
     }
 
     [Fact]
-    public void Given_the_manifests_When_read_Then_names_and_versions_match_the_product_version()
+    public void Given_the_manifests_When_read_Then_names_and_versions_match_the_product_version_and_the_marketplace_installs_the_released_build()
     {
         string version = Regex.Match(File.ReadAllText(Path.Combine(Repo, "Directory.Build.props")), "<VersionPrefix>([^<]+)</VersionPrefix>").Groups[1].Value;
         JsonNode plugin = Read(Path.Combine(Plugin, ".claude-plugin", "plugin.json"));
@@ -61,7 +61,11 @@ public sealed partial class PluginFilesTests
 
         plugin["name"]!.GetValue<string>().ShouldBe("sagaro-rules");
         entry["name"]!.GetValue<string>().ShouldBe("sagaro-rules");
-        entry["source"]!.GetValue<string>().ShouldBe("./extensions/claude");
+        // The built plugin (with the CLI in server/) is published to this branch by release-claude-plugin.yml.
+        entry["source"]!["source"]!.GetValue<string>().ShouldBe("github");
+        entry["source"]!["repo"]!.GetValue<string>().ShouldBe("KhaiStimpson/sagaro-rules");
+        entry["source"]!["ref"]!.GetValue<string>().ShouldBe("claude-plugin-dist");
+        File.ReadAllText(Path.Combine(Repo, ".github", "workflows", "release-claude-plugin.yml")).ShouldContain("DIST_BRANCH: claude-plugin-dist");
         plugin["version"]!.GetValue<string>().ShouldBe(version);
         entry["version"]!.GetValue<string>().ShouldBe(version);
         File.Exists(Path.Combine(Plugin, ".claude-plugin", "icon.png")).ShouldBeTrue();

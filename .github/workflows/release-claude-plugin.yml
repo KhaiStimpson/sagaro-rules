@@ -1,0 +1,94 @@
+# Publishes the Claude Code plugin so it installs straight from GitHub:
+#   claude plugin marketplace add KhaiStimpson/sagaro-rules
+#   claude plugin install sagaro-rules@sagaro
+# Claude Code clones a plugin as-is (no build step), so the plugin has to arrive with the CLI it runs already built.
+# This job builds extensions/claude (bundling the published CLI in server/), checks it, and force-pushes the finished
+# plugin as the only commit of the claude-plugin-dist branch, which .claude-plugin/marketplace.json points at. The
+# branch has no history, so the binaries don't pile up in the repo.
+#
+# Runs on a version tag (v0.2.0) or by hand. Claude Code only offers an update when the plugin's version changes, so
+# release by bumping VersionPrefix (Directory.Build.props, plugin.json and marketplace.json; PluginFilesTests keeps
+# them equal) and tagging.
+name: Release Claude Code plugin
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-claude-plugin
+  cancel-in-progress: false
+
+env:
+  DIST_BRANCH: claude-plugin-dist
+
+jobs:
+  publish:
+    name: Build and publish the plugin
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET (version from global.json)
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: The tag matches the plugin's version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $version = (Get-Content extensions/claude/.claude-plugin/plugin.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne '${{ github.ref_name }}') { throw "tag ${{ github.ref_name }} doesn't match plugin.json version $version" }
+
+      - name: Build the plugin (bundles the CLI)
+        run: ./extensions/claude/build.ps1 -NoZip
+
+      - name: Stage the plugin as it will be installed
+        run: |
+          $dist = Join-Path $env:RUNNER_TEMP 'dist'
+          Copy-Item extensions/claude $dist -Recurse
+          # The repo ignores server/; the dist branch must carry it.
+          Remove-Item (Join-Path $dist '.gitignore') -Force
+          if (-not (Test-Path (Join-Path $dist 'server/sagaro-rules.dll'))) { throw 'the staged plugin has no server/sagaro-rules.dll' }
+          "DIST=$dist" >> $env:GITHUB_ENV
+
+      - name: The staged CLI answers a hook and the MCP handshake
+        run: |
+          $out = '{"cwd":"' + (Get-Location).Path.Replace('\','/') + '","source":"startup"}' | dotnet "$env:DIST/server/sagaro-rules.dll" hook session-start --no-store
+          Write-Host $out
+          $init = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}'
+          $reply = $init | dotnet "$env:DIST/server/sagaro-rules.dll" mcp --no-store
+          Write-Host $reply
+          if ($reply -notmatch '"serverInfo"') { throw "the MCP server didn't answer initialize" }
+
+      - name: Validate the staged plugin
+        run: |
+          npx --yes @anthropic-ai/claude-code plugin validate $env:DIST
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Push the plugin to the dist branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content (Join-Path $env:DIST '.claude-plugin/plugin.json') -Raw | ConvertFrom-Json).version
+          Set-Location $env:DIST
+          git init -q -b $env:DIST_BRANCH
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -q -m "sagaro-rules Claude Code plugin $version (from ${{ github.sha }})"
+          git push --force "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git" "HEAD:refs/heads/$env:DIST_BRANCH"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "Published sagaro-rules $version to $env:DIST_BRANCH" >> $env:GITHUB_STEP_SUMMARY

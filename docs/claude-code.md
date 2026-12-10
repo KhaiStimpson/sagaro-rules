@@ -6,7 +6,9 @@ comments and your corrections into rules. Everything runs locally through the bu
 rules engine), and every feature can be switched off ([settings](store.md#settings)).
 
 The plugin is in [`extensions/claude`](../extensions/claude); this repo is also its marketplace
-(`.claude-plugin/marketplace.json`). Install and build steps: [extensions/claude/README.md](../extensions/claude/README.md).
+(`.claude-plugin/marketplace.json`). Install it with `claude plugin marketplace add KhaiStimpson/sagaro-rules` and
+`claude plugin install sagaro-rules@sagaro`; the release workflow publishes the built plugin to the `claude-plugin-dist`
+branch. Build and development steps: [extensions/claude/README.md](../extensions/claude/README.md).
 
 ## What's in the plugin
 

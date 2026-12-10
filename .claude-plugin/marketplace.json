@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "sagaro-rules",
-      "source": "./extensions/claude",
+      "source": { "source": "github", "repo": "KhaiStimpson/sagaro-rules", "ref": "claude-plugin-dist" },
       "description": "Your team's and your own C# coding rules (Sagaro Rules) in Claude Code: a check after each edit, a pre-PR check, a silencing guard, and skills that turn review comments and corrections into rules.",
       "version": "0.1.0"
     }

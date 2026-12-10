@@ -1,22 +1,35 @@
 # Sagaro Rules plugin for Claude Code
 
-Your team's C# rules (and your own, from `~/.sagaro`) in Claude Code: the active rules at session start, a check before
+Your team's C# rules (and your own, from `~/.sagaro`) in Claude Code: a check after each edit and before
 PRs, a prompt before a rule is silenced, and skills that turn review comments and corrections into rules. What it does
 and every setting: [docs/claude-code.md](../../docs/claude-code.md).
 
 ## Install
 
-The plugin bundles the `sagaro-rules` CLI in `server/`, which isn't committed, so build it first (needs the .NET 10 SDK;
-the plugin runs it with `dotnet`):
+Needs the .NET 10 runtime (the plugin runs its bundled CLI with `dotnet`).
 
 ```powershell
-./extensions/claude/build.ps1                        # publishes the CLI into extensions/claude/server and zips the plugin to artifacts/
-claude plugin marketplace add .                      # this repo is the marketplace (.claude-plugin/marketplace.json)
+claude plugin marketplace add KhaiStimpson/sagaro-rules   # this repo is the marketplace (.claude-plugin/marketplace.json)
 claude plugin install sagaro-rules@sagaro
 ```
 
-Or try it for one session without installing: `claude --plugin-dir ./extensions/claude`. CI builds the same plugin
-(the `Claude Code plugin` job) and uploads `sagaro-rules-claude-plugin.zip`; `--plugin-dir` takes the zip too.
+The marketplace installs the released build from the `claude-plugin-dist` branch: the
+[release workflow](../../.github/workflows/release-claude-plugin.yml) builds this folder with the CLI in `server/` and
+pushes it there, on a `v*` tag or when run by hand. Claude Code offers an update when the plugin's version changes, so a
+release bumps the version (`VersionPrefix`, `plugin.json` and `marketplace.json`) and tags it.
+`claude plugin marketplace update sagaro` fetches the latest release.
+
+## Develop
+
+`server/` isn't committed, so build it first (needs the .NET 10 SDK), then load the folder for a session:
+
+```powershell
+./extensions/claude/build.ps1                        # publishes the CLI into extensions/claude/server and zips the plugin to artifacts/
+claude --plugin-dir ./extensions/claude
+```
+
+The marketplace entry points at the released build, so `claude plugin marketplace add .` installs the release, not
+your working copy. CI builds the same plugin (the `Claude Code plugin` job) and uploads `sagaro-rules-claude-plugin.zip`; `--plugin-dir` takes the zip too.
 
 Check the manifests with `claude plugin validate ./extensions/claude` and `claude plugin validate .`.
 
