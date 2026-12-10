@@ -16,6 +16,8 @@ if (-not $NoZip) {
   $zip = Join-Path $repo 'artifacts/sagaro-rules-claude-plugin.zip'
   New-Item -ItemType Directory -Force (Split-Path $zip) | Out-Null
   if (Test-Path $zip) { Remove-Item $zip }
-  Compress-Archive -Path (Join-Path $plugin '*'), (Join-Path $plugin '.claude-plugin'), (Join-Path $plugin '.mcp.json') -DestinationPath $zip
+  # ZipFile includes dotfiles (.claude-plugin/, .mcp.json) on every OS; Compress-Archive skips them on Linux.
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [IO.Compression.ZipFile]::CreateFromDirectory($plugin, $zip)
   Write-Host "Packed $zip"
 }
