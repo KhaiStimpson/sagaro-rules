@@ -44,6 +44,7 @@ public sealed class ServerSession : IServerRequests, IDisposable
     private Running? _running;
     private TaskCompletionSource<ServerConnection> _connected = NewConnectedSource();
     private int _generation;
+    private InitializeResult? _serverInfo;
 
     /// <param name="launcher">Starts the process.</param>
     /// <param name="resolveLaunch">Finds the server for a workspace folder (see <see cref="ServerLocator"/>).</param>
@@ -68,6 +69,21 @@ public sealed class ServerSession : IServerRequests, IDisposable
             }
         }
     }
+
+    /// <summary>The running server's <c>initialize</c> answer; null until it has initialized.</summary>
+    public InitializeResult? ServerInfo
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _serverInfo;
+            }
+        }
+    }
+
+    /// <summary>Whether the running server lists <paramref name="method"/> in <c>capabilities.methods</c>.</summary>
+    public bool Supports(string method) => ServerInfo?.Capabilities.Methods.Contains(method, StringComparer.Ordinal) == true;
 
     public bool IsRunning
     {
@@ -219,9 +235,10 @@ public sealed class ServerSession : IServerRequests, IDisposable
 
         _ = WatchExitAsync(generation, process);
 
+        InitializeResult result;
         try
         {
-            InitializeResult result = await connection
+            result = await connection
                 .InitializeAsync(InitializeParams.ForWorkspace(workspace), cancellationToken)
                 .ConfigureAwait(false);
             _listener.OnLog(
@@ -246,6 +263,7 @@ public sealed class ServerSession : IServerRequests, IDisposable
                 return;
             }
 
+            _serverInfo = result;
             _connected.TrySetResult(connection);
         }
 
@@ -261,6 +279,7 @@ public sealed class ServerSession : IServerRequests, IDisposable
         {
             running = _running;
             _running = null;
+            _serverInfo = null;
             _generation++;
             connected = _connected;
             _connected = NewConnectedSource();

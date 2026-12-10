@@ -38,18 +38,27 @@ internal static class VsDocuments
         textView.CenterLines(span.StartLine, 1);
     }
 
-    /// <summary>The active editor's selected text and file, or nulls when there is no text editor.</summary>
-    public static async Task<(string? Text, string? Path)> GetSelectionAsync()
+    /// <summary>The active editor's selected text, file and selection range (zero-based), or nulls when there is no text editor.</summary>
+    public static async Task<(string? Text, string? Path, LspRange? Range)> GetSelectionAsync()
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
         if (await AsyncServiceProvider.GlobalProvider.GetServiceAsync(typeof(SVsTextManager)) is not IVsTextManager textManager
             || ErrorHandler.Failed(textManager.GetActiveView(1, null, out IVsTextView view))
             || view is null)
         {
-            return (null, null);
+            return (null, null, null);
         }
 
         view.GetSelectedText(out string text);
+        LspRange? range = null;
+        if (ErrorHandler.Succeeded(view.GetSelection(out int anchorLine, out int anchorColumn, out int endLine, out int endColumn)))
+        {
+            LspPosition anchor = new(anchorLine, anchorColumn);
+            LspPosition end = new(endLine, endColumn);
+            bool forward = anchorLine < endLine || (anchorLine == endLine && anchorColumn <= endColumn);
+            range = forward ? new LspRange(anchor, end) : new LspRange(end, anchor);
+        }
+
         string? file = null;
         if (ErrorHandler.Succeeded(view.GetBuffer(out IVsTextLines lines)) && lines is IPersistFileFormat persist
             && ErrorHandler.Succeeded(persist.GetCurFile(out string current, out _)))
@@ -57,6 +66,6 @@ internal static class VsDocuments
             file = current;
         }
 
-        return (text, file);
+        return (text, file, range);
     }
 }

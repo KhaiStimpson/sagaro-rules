@@ -1,5 +1,8 @@
 using Microsoft.VisualStudio.Shell;
 using Newtonsoft.Json.Linq;
+using Sagaro.Rules.VisualStudio.Host.Bridge;
+using Sagaro.Rules.VisualStudio.Host.Editor;
+using Sagaro.Rules.VisualStudio.Host.Protocol;
 using Sagaro.Rules.VisualStudio.Host.Projects;
 using Sagaro.Rules.VisualStudio.Host.Server;
 using Sagaro.Rules.VisualStudio.Ide;
@@ -19,6 +22,7 @@ internal sealed class ServerHost : IServerSessionListener, IDisposable
     private readonly CrashInfoBar _infoBar;
     private readonly ServerSession _session;
     private JToken? _persistedState;
+    private IReadOnlyList<ProjectInfo>? _serverProjects;
 
     public ServerHost(SagaroRulesPackage package, VsOutputLog log)
     {
@@ -42,6 +46,9 @@ internal sealed class ServerHost : IServerSessionListener, IDisposable
     public ServerSnapshot Snapshot => _session.Snapshot;
 
     public string? Workspace => _session.Workspace;
+
+    /// <summary>The projects the server analyzes (<c>listProjects</c>), once the workspace has loaded; null before.</summary>
+    public IReadOnlyList<ProjectInfo>? ServerProjects => _serverProjects;
 
     /// <summary>The webview's <c>setState</c> value; it comes back as <c>InitialState.persisted</c>.</summary>
     public JToken? PersistedState
@@ -114,13 +121,78 @@ internal sealed class ServerHost : IServerSessionListener, IDisposable
         VsStatusBar.SetTextAsync(snapshot.ToStatusText()).FileAndForget("SagaroRules/StatusBar");
     }
 
-    void IServerSessionListener.OnNotification(string method, JToken? parameters) =>
+    void IServerSessionListener.OnNotification(string method, JToken? parameters)
+    {
+        if (method == ProtocolNames.WorkspaceLoaded && parameters?["error"] is null)
+        {
+            RefreshProjectsAsync().FileAndForget("SagaroRules/ListProjects");
+        }
+
         Notification?.Invoke(this, new ServerNotificationEventArgs(method, parameters));
+    }
+
+    /// <summary>
+    /// <c>generalizeSelection</c> for Create Rule from Selection: the draft, or null when the server doesn't have the
+    /// method, can't generalize the selection, or doesn't answer within <paramref name="timeout"/> (still loading).
+    /// </summary>
+    public async Task<JObject?> TryGeneralizeSelectionAsync(string path, LspRange range, TimeSpan timeout)
+    {
+        await TaskScheduler.Default;
+        if (_session.ServerInfo is not null && !_session.Supports(ProtocolNames.GeneralizeSelection))
+        {
+            return null;
+        }
+
+        JObject parameters = new()
+        {
+            ["path"] = path,
+            ["range"] = new JObject
+            {
+                ["start"] = new JObject { ["line"] = range.Start.Line, ["character"] = range.Start.Character },
+                ["end"] = new JObject { ["line"] = range.End.Line, ["character"] = range.End.Character },
+            },
+        };
+        using CancellationTokenSource cts = new(timeout);
+        try
+        {
+            JToken? result = await _session.RequestAsync(ProtocolNames.GeneralizeSelection, parameters, cts.Token);
+            return result?["draft"] as JObject;
+        }
+        catch (BridgeException ex)
+        {
+            _log.WriteLine($"generalizeSelection: {ex.Message}");
+        }
+        catch (OperationCanceledException)
+        {
+            _log.WriteLine("generalizeSelection didn't answer in time; opening the editor without a draft.");
+        }
+
+        return null;
+    }
 
     void IServerSessionListener.OnLog(string line) => _log.WriteLine(line);
 
     void IServerSessionListener.OnCrashed(string message) =>
         _infoBar.ShowAsync(message).FileAndForget("SagaroRules/CrashInfoBar");
+
+    private async Task RefreshProjectsAsync()
+    {
+        await TaskScheduler.Default;
+        if (!_session.Supports(ProtocolNames.ListProjects))
+        {
+            return;
+        }
+
+        try
+        {
+            JToken? result = await _session.RequestAsync(ProtocolNames.ListProjects, new JObject(), CancellationToken.None);
+            _serverProjects = ProjectInfo.ParseList(result);
+        }
+        catch (BridgeException ex)
+        {
+            _log.WriteLine($"listProjects: {ex.Message}");
+        }
+    }
 
     private async Task StartAsync(string workspace)
     {

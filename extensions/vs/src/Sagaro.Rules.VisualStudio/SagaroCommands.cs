@@ -2,7 +2,9 @@ using System.ComponentModel.Design;
 using System.Text;
 using Microsoft;
 using Microsoft.VisualStudio.Shell;
+using Newtonsoft.Json.Linq;
 using Sagaro.Rules.VisualStudio.Host.Bridge;
+using Sagaro.Rules.VisualStudio.Host.Editor;
 using Sagaro.Rules.VisualStudio.Host.Projects;
 using Sagaro.Rules.VisualStudio.Host.Schema;
 using Sagaro.Rules.VisualStudio.Ide;
@@ -35,11 +37,21 @@ internal static class SagaroCommands
         commands.AddCommand(command);
     }
 
-    /// <summary>The selection goes into the editor's "Before" box (and the bad example), as in VS Code.</summary>
+    /// <summary>
+    /// The selection goes into the editor's "Before" box with its place in the file, as in VS Code; the draft comes
+    /// from the server's <c>generalizeSelection</c> when it answers within a few seconds (it waits for the load).
+    /// </summary>
     private static async Task CreateRuleFromSelectionAsync(SagaroRulesPackage package)
     {
-        (string? text, string? path) = await VsDocuments.GetSelectionAsync();
-        await package.ShowViewAsync(Views.CreateRuleFromSelection(text ?? "", path));
+        (string? text, string? path, LspRange? range) = await VsDocuments.GetSelectionAsync();
+        JObject? draft = null;
+        if (!string.IsNullOrWhiteSpace(text) && path is not null && range is not null)
+        {
+            await package.Server.EnsureStartedAsync();
+            draft = await package.Server.TryGeneralizeSelectionAsync(path, range.Value, TimeSpan.FromSeconds(5));
+        }
+
+        await package.ShowViewAsync(Views.CreateRuleFromSelection(text ?? "", path, range?.Start, draft));
     }
 
     /// <summary>

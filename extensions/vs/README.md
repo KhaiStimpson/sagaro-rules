@@ -28,8 +28,11 @@ After `createRule` succeeds (not a dry run), the extension touches each `.csproj
 
 ### Create Rule from Selection
 
-Opens the rule editor in create mode with the selected code (common indentation removed) as the starting example: in `draft.examples.bad`, which the current form shows, and in `before`, a field for the "From an example" Before box (`RuleEditorView.before` is an addition the webview has to read; until it does, it is ignored). The file path goes in `sourcePath`.
+Takes the active editor's selection and its zero-based range. If the server lists `generalizeSelection` in `capabilities.methods`, the extension asks it for a typed draft (as the Ctrl+. refactoring makes) and waits up to 5 s (it waits for the solution to load; on timeout the editor opens without a draft). It then opens the rule editor with `{ view: "ruleEditor", mode: "create", draft, example: { before: <selection, common indentation removed>, context: { path, position: <selection start> } } }`: the selection lands in the "From an example" Before box and `context` goes with `inferRule`. Without `generalizeSelection` the draft is `{ examples: { bad: <selection> } }`.
 
+### Projects
+
+`InitialState.projects` comes from the server's `listProjects` (fetched after each successful `sagaro/workspaceLoaded`, when the server supports it); before that, from the solution's loaded projects (assembly name, project file).
 ## YAML schema for `.sagaro/rules/*.yaml` in VS 2026
 
 **Verified** (by reading the installed VS 2026 18.11 binaries, not in the GUI):
@@ -75,10 +78,14 @@ Needs Visual Studio 2026 (or Build Tools) with the *Visual Studio extension deve
 The build:
 
 1. runs `npm ci` (first time) and `npm run build` in `extensions/webview` when its sources changed (`/p:SkipWebviewBuild=true` to use an existing `dist/`);
-2. publishes `src/Sagaro.Rules.Cli` to `artifacts/server/` with `dotnet publish -c Release -p:UseAppHost=false` if that folder has no `sagaro-rules.dll` and the CLI project exists (`/p:SagaroServerDir=<folder>` to bundle another build, `/p:RequireBundledServer=true` to fail without one);
+2. publishes the server with `dotnet publish src/Sagaro.Rules.Cli -c Release -p:PublishProfile=server` (→ `artifacts/server/`, see [docs/cli.md](../../docs/cli.md)) if that folder has no `sagaro-rules.dll` (`/p:SagaroServerDir=<folder>` to bundle another build, `/p:RequireBundledServer=true` to fail without one);
 3. packs everything into the VSIX.
 
-Tests: `dotnet test --project extensions/vs/tests/Sagaro.Rules.VisualStudio.Tests` (after the msbuild build, add `--no-build -c Release`), or run `tests/.../bin/Release/net48/Sagaro.Rules.VisualStudio.Tests.exe`.
+Release builds: add `/p:RequireBundledServer=true` so a VSIX without `server/sagaro-rules.dll` fails the build.
+
+Tests: `dotnet test --project extensions/vs/tests/Sagaro.Rules.VisualStudio.Tests` (after the msbuild build, add `--no-build -c Release`), or run `tests/.../bin/Release/net48/Sagaro.Rules.VisualStudio.Tests.exe`. `RealServerIntegrationTests` (trait `Category=Integration`) launches the published `artifacts/server` through the extension's own locator, launcher and session against `samples/Contoso.Orders/Contoso.Orders.csproj` (initialize → listRules → previewMatches → shutdown/exit); it is skipped when the server hasn't been published.
+
+Note: .NET Framework's `Process.Start` writes a UTF-8 BOM to a child's stdin when the host's console code page is UTF-8 (65001), which breaks the server's `Content-Length` framing. The launcher switches `Console.InputEncoding` to BOM-less UTF-8 first (VS itself has no console, so it isn't affected unless Windows' "UTF-8 for worldwide language support" is on; the server ignoring a leading BOM would make this airtight).
 
 ## Install
 

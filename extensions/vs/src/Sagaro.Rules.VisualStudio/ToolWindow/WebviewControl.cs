@@ -66,7 +66,7 @@ internal sealed class WebviewControl : UserControl, IBridgeHost, IDisposable
         _package.RequestedView,
         _theme,
         InitialStateBuilder.WorkspaceRootOf(_server.Workspace),
-        _projects,
+        _server.ServerProjects ?? _projects, // the server's list (listProjects) once loaded, else the solution's
         _server.Snapshot,
         _server.PersistedState);
 

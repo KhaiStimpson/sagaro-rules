@@ -1,4 +1,5 @@
 using Newtonsoft.Json.Linq;
+using Sagaro.Rules.VisualStudio.Host.Editor;
 
 namespace Sagaro.Rules.VisualStudio.Host.Bridge;
 
@@ -16,12 +17,13 @@ public static class Views
     public static JObject CreateRule() => new() { ["view"] = "ruleEditor", ["mode"] = "create" };
 
     /// <summary>
-    /// "Create Rule from Selection": the editor in create mode with the selected code as the starting example. The
-    /// selection goes in <c>before</c> (the "From an example" Before box) and in the draft's <c>examples.bad</c>, which
-    /// the current rule form already shows. <c>before</c> is an addition to the bridge's <c>RuleEditorView</c>; a UI that
-    /// doesn't know it ignores it.
+    /// "Create Rule from Selection" (webview README, "Views"): the editor in create mode with the selected code in the
+    /// "From an example" Before box (<c>example.before</c>) and its place in the document (<c>example.context</c>, sent
+    /// with <c>inferRule</c> so placeholders get real names and types). <paramref name="generalized"/> is
+    /// <c>generalizeSelection</c>'s draft when the server has that method; without it the selection becomes the draft's
+    /// bad example.
     /// </summary>
-    public static JObject CreateRuleFromSelection(string selection, string? sourcePath)
+    public static JObject CreateRuleFromSelection(string selection, string? sourcePath, LspPosition? position, JObject? generalized = null)
     {
         JObject view = CreateRule();
         string trimmed = TrimSelection(selection);
@@ -30,16 +32,22 @@ public static class Views
             return view;
         }
 
-        view["draft"] = new JObject { ["examples"] = new JObject { ["bad"] = trimmed } };
-        view["before"] = trimmed;
-        if (!string.IsNullOrEmpty(sourcePath))
+        view["draft"] = generalized is not null
+            ? generalized.DeepClone()
+            : new JObject { ["examples"] = new JObject { ["bad"] = trimmed } };
+        JObject example = new() { ["before"] = trimmed };
+        if (!string.IsNullOrEmpty(sourcePath) && position is not null)
         {
-            view["sourcePath"] = sourcePath;
+            example["context"] = new JObject
+            {
+                ["path"] = sourcePath,
+                ["position"] = new JObject { ["line"] = position.Value.Line, ["character"] = position.Value.Character },
+            };
         }
 
+        view["example"] = example;
         return view;
     }
-
     /// <summary>The tool window caption for a view.</summary>
     public static string CaptionOf(JObject view) =>
         (string?)view["view"] == "discovery" ? SuggestionsCaption : RuleEditorCaption;

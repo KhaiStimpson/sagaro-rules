@@ -4,7 +4,7 @@
 
       webview/  extensions/webview/dist/webview.{js,css}   built here with npm (npm ci the first time)
       server/   artifacts/server/**                         the framework-dependent `sagaro-rules` server; published
-                                                            here from src/Sagaro.Rules.Cli when missing and the CLI exists
+                                                            here from src/Sagaro.Rules.Cli (PublishProfile=server) when missing
       schema/   schema/sagaro-rule.schema.json
 
     Switches (msbuild /p:...):
@@ -13,8 +13,9 @@
       RequireBundledServer=true    fail the build when there is no server to bundle (release builds)
   -->
   <PropertyGroup>
+    <_SagaroDefaultServerDir>$(SagaroRepoRoot)artifacts\server\</_SagaroDefaultServerDir>
     <SagaroWebviewDir>$(SagaroRepoRoot)extensions\webview\</SagaroWebviewDir>
-    <SagaroServerDir Condition="'$(SagaroServerDir)' == ''">$(SagaroRepoRoot)artifacts\server\</SagaroServerDir>
+    <SagaroServerDir Condition="'$(SagaroServerDir)' == ''">$(_SagaroDefaultServerDir)</SagaroServerDir>
     <SagaroServerDir>$([MSBuild]::EnsureTrailingSlash('$(SagaroServerDir)'))</SagaroServerDir>
     <SagaroCliProject>$(SagaroRepoRoot)src\Sagaro.Rules.Cli\Sagaro.Rules.Cli.csproj</SagaroCliProject>
     <SagaroSchemaFile>$(SagaroRepoRoot)schema\sagaro-rule.schema.json</SagaroSchemaFile>
@@ -42,19 +43,20 @@
     <Touch Files="$(SagaroWebviewDir)dist\webview.js" />
   </Target>
 
-  <!-- Publish the server when it isn't there yet and the CLI project exists (it lands on main separately). -->
+  <!-- Publish the server when artifacts/server/ has none yet, with the CLI's own "server" publish profile
+       (framework-dependent, no apphost, English only → artifacts/server/; see docs/cli.md). -->
   <Target Name="SagaroPublishServer"
           BeforeTargets="BeforeBuild"
-          Condition="!Exists('$(SagaroServerDir)sagaro-rules.dll') And Exists('$(SagaroCliProject)')">
+          Condition="'$(SagaroServerDir)' == '$(_SagaroDefaultServerDir)' And !Exists('$(SagaroServerDir)sagaro-rules.dll') And Exists('$(SagaroCliProject)')">
     <Message Importance="high" Text="Sagaro Rules: publishing the server to $(SagaroServerDir)" />
     <!-- Clear the MSBuild variables VS's msbuild sets, so the dotnet CLI uses its own SDK. -->
-    <Exec Command="dotnet publish &quot;$(SagaroCliProject)&quot; -c Release -o &quot;$(SagaroServerDir.TrimEnd('\'))&quot; -p:UseAppHost=false"
+    <Exec Command="dotnet publish &quot;$(SagaroCliProject)&quot; -c Release -p:PublishProfile=server"
           EnvironmentVariables="MSBuildSDKsPath=;MSBuildExtensionsPath=;MSBUILD_EXE_PATH=;MSBuildLoadMicrosoftTargetsReadOnly=" />
   </Target>
 
   <Target Name="SagaroCheckServer" BeforeTargets="BeforeBuild" AfterTargets="SagaroPublishServer">
     <Error Condition="'$(RequireBundledServer)' == 'true' And !Exists('$(SagaroServerDir)sagaro-rules.dll')"
-           Text="No server to bundle: $(SagaroServerDir)sagaro-rules.dll is missing. Publish src/Sagaro.Rules.Cli (see docs/cli.md)." />
+           Text="No server to bundle: $(SagaroServerDir)sagaro-rules.dll is missing. Publish it: dotnet publish src/Sagaro.Rules.Cli -c Release -p:PublishProfile=server (docs/cli.md)." />
     <Message Condition="!Exists('$(SagaroServerDir)sagaro-rules.dll')" Importance="high"
              Text="Sagaro Rules: no server at $(SagaroServerDir); the VSIX will look for sagaro-rules on PATH or the configured server path at run time." />
   </Target>
@@ -65,7 +67,7 @@
            Text="extensions/webview/dist/webview.js is missing. Build the webview (npm ci and npm run build in extensions/webview) or drop SkipWebviewBuild." />
     <ItemGroup>
       <_SagaroWebviewFile Include="$(SagaroWebviewDir)dist\webview.js;$(SagaroWebviewDir)dist\webview.css" />
-      <_SagaroServerFile Include="$(SagaroServerDir)**\*" Exclude="$(SagaroServerDir)**\*.pdb" Condition="Exists('$(SagaroServerDir)sagaro-rules.dll')" />
+      <_SagaroServerFile Include="$(SagaroServerDir)**\*" Exclude="$(SagaroServerDir)**\*.pdb;$(SagaroServerDir)**\*.xml" Condition="Exists('$(SagaroServerDir)sagaro-rules.dll')" />
       <VSIXSourceItem Include="@(_SagaroWebviewFile)">
         <VSIXSubPath>webview</VSIXSubPath>
       </VSIXSourceItem>

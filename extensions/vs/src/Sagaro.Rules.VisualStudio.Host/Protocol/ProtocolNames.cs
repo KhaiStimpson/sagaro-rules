@@ -22,6 +22,11 @@ public static class ProtocolNames
     public const string DismissSuggestion = "dismissSuggestion";
     public const string CreateRule = "createRule";
     public const string ListRules = "listRules";
+    public const string GeneralizeSelection = "generalizeSelection";
+    public const string RunExamples = "runExamples";
+    public const string ValidateRule = "validateRule";
+    public const string ListProjects = "listProjects";
+    public const string ReadRule = "readRule";
 
     // Server → client notifications, forwarded to the UI unchanged.
     public const string Progress = "sagaro/progress";
@@ -46,7 +51,7 @@ public static class ProtocolNames
 
     /// <summary>Requests forwarded to the server unchanged.</summary>
     public static IReadOnlyList<string> ServerMethods { get; } =
-        [PreviewMatches, InferRule, Discover, DismissSuggestion, CreateRule, ListRules];
+        [PreviewMatches, InferRule, Discover, DismissSuggestion, CreateRule, ListRules, GeneralizeSelection, RunExamples, ValidateRule, ListProjects, ReadRule];
 
     /// <summary>Notifications the server sends; the host forwards them to the UI.</summary>
     public static IReadOnlyList<string> ServerNotifications { get; } =

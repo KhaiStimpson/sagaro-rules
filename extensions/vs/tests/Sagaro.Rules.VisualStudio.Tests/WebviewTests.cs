@@ -1,5 +1,6 @@
 using Newtonsoft.Json.Linq;
 using Sagaro.Rules.VisualStudio.Host.Bridge;
+using Sagaro.Rules.VisualStudio.Host.Editor;
 using Sagaro.Rules.VisualStudio.Host.Server;
 using Sagaro.Rules.VisualStudio.Host.Webview;
 
@@ -98,21 +99,42 @@ public sealed class InitialStateBuilderTests
 
 public sealed class ViewsTests
 {
+    private const string Selection = "        if (string.IsNullOrWhiteSpace(customer.Name))\r\n            return;   \r\n";
+
     [Fact]
-    public void Given_a_selection_Then_it_prefills_the_before_box_and_the_bad_example()
+    public void Given_a_selection_Then_it_lands_in_the_Before_box_with_its_context()
     {
-        JObject view = Views.CreateRuleFromSelection("        if (string.IsNullOrWhiteSpace(customer.Name))\r\n            return;   \r\n", @"C:\repo\A.cs");
+        JObject view = Views.CreateRuleFromSelection(Selection, @"C:\repo\A.cs", new LspPosition(6, 8));
 
         ((string?)view["view"]).ShouldBe("ruleEditor");
         ((string?)view["mode"]).ShouldBe("create");
-        ((string?)view["before"]).ShouldBe("if (string.IsNullOrWhiteSpace(customer.Name))\n    return;");
-        ((string?)view["draft"]!["examples"]!["bad"]).ShouldBe((string?)view["before"]);
-        ((string?)view["sourcePath"]).ShouldBe(@"C:\repo\A.cs");
+        ((string?)view["example"]!["before"]).ShouldBe("if (string.IsNullOrWhiteSpace(customer.Name))\n    return;");
+        ((string?)view["example"]!["context"]!["path"]).ShouldBe(@"C:\repo\A.cs");
+        ((int)view["example"]!["context"]!["position"]!["line"]!).ShouldBe(6);
+        ((int)view["example"]!["context"]!["position"]!["character"]!).ShouldBe(8);
+        view["example"]!["after"].ShouldBeNull();
+        ((string?)view["draft"]!["examples"]!["bad"]).ShouldBe((string?)view["example"]!["before"]);
     }
 
     [Fact]
+    public void Given_a_generalized_draft_Then_it_is_the_draft()
+    {
+        JObject draft = JObject.Parse("""{ "title": "Don't use string.IsNullOrWhiteSpace(...)", "match": "string.IsNullOrWhiteSpace($value:string$)" }""");
+
+        JObject view = Views.CreateRuleFromSelection(Selection, @"C:\repo\A.cs", new LspPosition(6, 8), draft);
+
+        ((string?)view["draft"]!["match"]).ShouldBe("string.IsNullOrWhiteSpace($value:string$)");
+        view["draft"]!["examples"].ShouldBeNull();
+        ((string?)view["example"]!["before"]).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void Given_no_file_Then_there_is_no_context() =>
+        Views.CreateRuleFromSelection("DateTime.Now", null, null)["example"]!["context"].ShouldBeNull();
+
+    [Fact]
     public void Given_an_empty_selection_Then_it_is_a_blank_create() =>
-        Views.CreateRuleFromSelection("   \r\n", null).Properties().Select(p => p.Name).ShouldBe(["view", "mode"]);
+        Views.CreateRuleFromSelection("   \r\n", null, null).Properties().Select(p => p.Name).ShouldBe(["view", "mode"]);
 
     [Fact]
     public void Captions_follow_the_view()
@@ -120,8 +142,17 @@ public sealed class ViewsTests
         Views.CaptionOf(Views.Discovery()).ShouldBe("Sagaro Rules: Suggestions");
         Views.CaptionOf(Views.CreateRule()).ShouldBe("Sagaro Rules: Rule Editor");
     }
-}
 
+    [Fact]
+    public void ListProjects_results_become_project_infos()
+    {
+        IReadOnlyList<ProjectInfo> projects = ProjectInfo.ParseList(JObject.Parse(
+            """{ "projects": [ { "name": "Shop.Core", "path": "C:/src/Shop.Core/Shop.Core.csproj" }, { "name": "NoPath" }, 3 ] }"""));
+
+        projects.Select(p => (p.Name, p.Path)).ShouldBe([("Shop.Core", "C:/src/Shop.Core/Shop.Core.csproj")]);
+        ProjectInfo.ParseList(null).ShouldBeEmpty();
+    }
+}
 public sealed class ServerSnapshotTests
 {
     [Fact]

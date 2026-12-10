@@ -12,6 +12,14 @@ public sealed class ProjectInfo(string name, string path)
 
     /// <summary>Absolute path to the .csproj (what <c>createRule</c> takes as <c>projectPath</c>).</summary>
     public string Path { get; } = path;
+
+    /// <summary>Reads <c>listProjects</c>' result (<c>{ projects: [{ name, path }] }</c>); entries without both are skipped.</summary>
+    public static IReadOnlyList<ProjectInfo> ParseList(JToken? listProjectsResult) =>
+        listProjectsResult?["projects"] is JArray projects
+            ? [.. projects.OfType<JObject>()
+                .Where(p => p["name"]?.Type == JTokenType.String && p["path"]?.Type == JTokenType.String)
+                .Select(p => new ProjectInfo((string)p["name"]!, (string)p["path"]!))]
+            : [];
 }
 
 /// <summary>Builds the bridge's <c>InitialState</c>: <c>{ view, theme, workspaceRoot?, projects?, server?, persisted? }</c>.</summary>

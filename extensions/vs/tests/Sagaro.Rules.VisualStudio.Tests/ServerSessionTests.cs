@@ -172,6 +172,21 @@ public sealed class ServerSessionTests
     }
 
     [Fact]
+    public async Task Given_an_initialized_server_Then_its_capabilities_are_known_until_it_stops()
+    {
+        using ServerSession session = NewSession();
+        session.Supports("listProjects").ShouldBeFalse();
+
+        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+
+        session.ServerInfo!.ServerVersion.ShouldBe("0.1.0-fake");
+        session.Supports("listProjects").ShouldBeTrue();
+        session.Supports("generalizeSelection").ShouldBeFalse();
+        await session.StopAsync();
+        session.ServerInfo.ShouldBeNull();
+    }
+
+    [Fact]
     public void WorkingDirectoryFor_a_solution_file_is_its_folder() =>
         ServerSession.WorkingDirectoryFor(@"C:\repo\src\Shop.sln").ShouldBe(@"C:\repo\src");
 }

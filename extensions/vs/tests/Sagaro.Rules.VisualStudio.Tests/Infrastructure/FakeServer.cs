@@ -98,7 +98,7 @@ internal sealed class FakeServer : IServerProcess
                 ["serverVersion"] = "0.1.0-fake",
                 ["msBuildVersion"] = "18.0",
                 ["roslynVersion"] = "5.12",
-                ["capabilities"] = new JObject(),
+                ["capabilities"] = new JObject { ["methods"] = new JArray("initialize", "shutdown", "previewMatches", "listRules", "listProjects") },
             };
         }
 

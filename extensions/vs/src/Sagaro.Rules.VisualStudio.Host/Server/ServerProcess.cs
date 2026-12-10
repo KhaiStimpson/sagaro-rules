@@ -31,6 +31,7 @@ public sealed class ProcessServerLauncher : IServerLauncher
 {
     public IServerProcess Start(ServerLaunchSpec spec, Action<string> onStderrLine)
     {
+        AvoidStdinByteOrderMark();
         ProcessStartInfo startInfo = new(spec.FileName, spec.CommandLineArguments)
         {
             WorkingDirectory = spec.WorkingDirectory,
@@ -66,6 +67,29 @@ public sealed class ProcessServerLauncher : IServerLauncher
         }
 
         return new RunningProcess(process, exited.Task);
+    }
+
+    /// <summary>
+    /// .NET Framework's <c>Process.Start</c> wraps the child's stdin in a <c>StreamWriter</c> using
+    /// <c>Console.InputEncoding</c> and flushes it at once, so with a UTF-8 console code page (65001) the server's first
+    /// stdin bytes are a UTF-8 BOM, which breaks the <c>Content-Length</c> framing and the server exits. Visual Studio has
+    /// no console (the default encoding has no BOM); hosts with a UTF-8 console (the test runner) get the same code page
+    /// without the BOM. The extension never writes through that <c>StreamWriter</c>, only its base stream.
+    /// </summary>
+    private static void AvoidStdinByteOrderMark()
+    {
+        try
+        {
+            Encoding input = Console.InputEncoding;
+            if (input.CodePage == Encoding.UTF8.CodePage && input.GetPreamble().Length > 0)
+            {
+                Console.InputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+            }
+        }
+        catch (IOException)
+        {
+            // No console to configure.
+        }
     }
 
     private static int SafeExitCode(Process process)

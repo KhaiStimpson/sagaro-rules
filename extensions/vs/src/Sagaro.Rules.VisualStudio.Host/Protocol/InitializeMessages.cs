@@ -26,4 +26,14 @@ public sealed class InitializeResult
     public string MsBuildVersion { get; set; } = "";
 
     public string RoslynVersion { get; set; } = "";
+
+    public ServerCapabilities Capabilities { get; set; } = new();
+}
+
+/// <summary><c>initialize</c>'s <c>capabilities</c>: clients check <see cref="Methods"/> before calling a newer request.</summary>
+public sealed class ServerCapabilities
+{
+    public List<string> Methods { get; set; } = [];
+
+    public List<string> Notifications { get; set; } = [];
 }
