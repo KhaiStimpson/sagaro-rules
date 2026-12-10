@@ -19,21 +19,18 @@ public sealed class BookingsDogfoodTests(BookingsBuild build)
     public static readonly SampleDiagnostic[] Expected =
     [
         new("SR0001", "warning", Infrastructure + "Persistence/BookingsDbContext.cs", 30),
-
-        new("SR0002", "warning", Api + "Controllers/SlotsController.cs", 27),
-        new("SR0002", "warning", Legacy + "LegacyBookingReport.cs", 25),
-        new("SR0002", "warning", Legacy + "LegacyBookingReport.cs", 44),
-        new("SR0002", "warning", Legacy + "LegacyBookingReport.cs", 50),
-        new("SR0002", "warning", Legacy + "LegacyBookingReport.cs", 58),
-        new("SR0002", "warning", Legacy + "LegacyRefundCalculator.cs", 23),
-        new("SR0002", "warning", Legacy + "LegacyRefundCalculator.cs", 38),
-        new("SR0002", "warning", Legacy + "LegacyReminderJob.cs", 30),
-        new("SR0002", "warning", Legacy + "LegacyReminderJob.cs", 43),
-        new("SR0002", "warning", Legacy + "LegacyReminderJob.cs", 54),
-
-        new("SR0003", "warning", Application + "Slots/SlotAvailabilityService.cs", 21),
-
-        new("SR0004", "warning", Legacy + "LegacyRefundCalculator.cs", 20),
+        new("SR0001", "warning", Api + "Controllers/SlotsController.cs", 27),
+        new("SR0001", "warning", Legacy + "LegacyBookingReport.cs", 25),
+        new("SR0001", "warning", Legacy + "LegacyBookingReport.cs", 44),
+        new("SR0001", "warning", Legacy + "LegacyBookingReport.cs", 50),
+        new("SR0001", "warning", Legacy + "LegacyBookingReport.cs", 58),
+        new("SR0001", "warning", Legacy + "LegacyRefundCalculator.cs", 23),
+        new("SR0001", "warning", Legacy + "LegacyRefundCalculator.cs", 38),
+        new("SR0001", "warning", Legacy + "LegacyReminderJob.cs", 30),
+        new("SR0001", "warning", Legacy + "LegacyReminderJob.cs", 43),
+        new("SR0001", "warning", Legacy + "LegacyReminderJob.cs", 54),
+        new("SR0001", "warning", Application + "Slots/SlotAvailabilityService.cs", 21),
+        new("SR0001", "warning", Legacy + "LegacyRefundCalculator.cs", 20),
 
         new("SR0010", "note", Application + "Customers/RegisterCustomer.cs", 38),
         new("SR0010", "note", Domain + "Customers/Customer.cs", 47),
@@ -44,10 +41,10 @@ public sealed class BookingsDogfoodTests(BookingsBuild build)
 
         new("SR0012", "warning", Legacy + "LegacyRefundCalculator.cs", 34),
         new("SR0012", "warning", Legacy + "LegacyReminderJob.cs", 36),
+        new("SR0012", "warning", Legacy + "LegacyReminderJob.cs", 48),
         new("SR0012", "warning", Infrastructure + "Rates/CurrencyRatesClient.cs", 18),
-
-        new("SR0013", "warning", Legacy + "LegacyRefundCalculator.cs", 41),
-        new("SR0013", "warning", Legacy + "LegacyReminderJob.cs", 55),
+        new("SR0012", "warning", Legacy + "LegacyRefundCalculator.cs", 41),
+        new("SR0012", "warning", Legacy + "LegacyReminderJob.cs", 55),
 
         new("SR0014", "note", Application + "Bookings/CancelBooking.cs", 23),
         new("SR0014", "note", Legacy + "LegacyRefundCalculator.cs", 13),
@@ -119,7 +116,15 @@ public sealed class BookingsDogfoodTests(BookingsBuild build)
     {
         BuildOutcome outcome = await build.OutcomeAsync();
 
-        outcome.Diagnostics.ShouldContain(d => d.Id == "SR0013" && d.File == Legacy + "LegacyRefundCalculator.cs" && d.Line == 41);
+        outcome.Diagnostics.ShouldContain(d => d.Id == "SR0012" && d.File == Legacy + "LegacyRefundCalculator.cs" && d.Line == 41);
+    }
+
+    [Fact]
+    public async Task Given_one_clock_rule_with_four_patterns_When_built_Then_every_clock_read_is_reported_under_its_id()
+    {
+        BuildOutcome outcome = await build.OutcomeAsync();
+
+        outcome.Diagnostics.Count(d => d.Id == "SR0001").ShouldBe(13);
     }
 
     private static string Describe(SampleDiagnostic d) => $"{d.Id} {d.Level} {d.File}:{d.Line}";

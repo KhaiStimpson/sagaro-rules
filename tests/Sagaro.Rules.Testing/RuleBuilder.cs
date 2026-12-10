@@ -17,6 +17,7 @@ public sealed class RuleBuilder
     private readonly List<string> _forbidNamespaces = [];
     private string _id = "SR0001";
     private string? _match = "System.DateTime.Now";
+    private List<string>? _matches;
     private string? _title;
     private string? _severity;
     private string? _message;
@@ -61,6 +62,14 @@ public sealed class RuleBuilder
     public RuleBuilder Matching(string match)
     {
         _match = match;
+        return this;
+    }
+
+    /// <summary>Writes <c>match</c> as a block list of several patterns.</summary>
+    public RuleBuilder MatchingAny(params string[] patterns)
+    {
+        _matches = [.. patterns];
+        _match = null;
         return this;
     }
 
@@ -193,6 +202,15 @@ public sealed class RuleBuilder
         AppendIfSet(yaml, "message", _message);
         AppendIfSet(yaml, "helpUrl", _helpUrl);
         AppendIfSet(yaml, "match", _match);
+        if (_matches is not null)
+        {
+            yaml.Append("match:\n");
+            foreach (string pattern in _matches)
+            {
+                yaml.Append("  - ").Append(RuleParser.Quote(pattern)).Append('\n');
+            }
+        }
+
         AppendIfSet(yaml, "replace", _replace);
         if (_enabled is false)
         {

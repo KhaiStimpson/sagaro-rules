@@ -1,0 +1,24 @@
+# Team standard "Time": read the time through IClock, never the system clock, so tests can fake it.
+# DateTime.Now is also local time, which is wrong on a server. Application/Legacy has a pile of these; they're
+# baselined and burn down over time.
+id: SR0001
+title: "Don't read the system clock"
+severity: warning
+message: "Use IClock instead of reading the system clock, so time can be faked in tests"
+helpUrl: https://engineering.bookings.example/rules/SR0001-no-system-clock.html
+match:
+  - System.DateTime.Now
+  - System.DateTime.UtcNow
+  - System.DateTimeOffset.Now
+  - System.DateTimeOffset.UtcNow
+
+examples:
+  bad: |
+    DateTime stamp = DateTime.UtcNow;
+  good: |
+    DateTimeOffset stamp = clock.UtcNow;
+
+scope:
+  # EF migrations are generated and replayed as they are; a seed row stamped at migration time is fine.
+  # SystemClock is the IClock implementation: the one place allowed to read the real clock.
+  exclude: ["**/Migrations/**", "**/SystemClock.cs"]
