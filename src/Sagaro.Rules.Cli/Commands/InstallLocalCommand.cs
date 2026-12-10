@@ -1,5 +1,8 @@
 using System.CommandLine;
-using System.Security;
+using System.Reflection;
+using System.Xml;
+using System.Xml.Linq;
+using Sagaro.Rules.Cli.LocalBuild;
 using Sagaro.Rules.Cli.Store;
 
 namespace Sagaro.Rules.Cli.Commands;
@@ -13,6 +16,13 @@ namespace Sagaro.Rules.Cli.Commands;
 internal static class InstallLocalCommand
 {
     public const string ImportBeforeFileName = "Sagaro.Rules.Store.props";
+
+    /// <summary>In the installed folder: the sagaro-rules version that installed it (see <see cref="StaleWarning"/>).</summary>
+    public const string VersionFileName = "version.txt";
+
+    /// <summary>This sagaro-rules' version, without the commit (<c>1.2.0</c>, <c>1.2.0-preview.1</c>).</summary>
+    public static string CliVersion { get; } =
+        typeof(InstallLocalCommand).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
 
     public static Command CreateInstall(CliEnvironment env)
     {
@@ -42,7 +52,14 @@ internal static class InstallLocalCommand
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
         "Microsoft", "MSBuild", "Current", "Imports", "Microsoft.Common.props", "ImportBefore");
 
-    /// <summary>The ImportBefore file: points MSBuild at the copy in the store, and remembers the store's folder.</summary>
+    /// <summary>
+    /// The ImportBefore file: points MSBuild at the copy in the store, and remembers the store's folder. Every MSBuild
+    /// project of this user evaluates it, so the paths go only into property values, MSBuild- and XML-escaped
+    /// (<see cref="MsBuildText"/>), never into a condition's literal text or a comment: an apostrophe in a user name
+    /// (C:\Users\O'Brien) or a "--" in a folder name must not break every build on the machine. The installed files use
+    /// <c>_SagaroLocalDir</c> rather than <c>MSBuildThisFileDirectory</c>, which MSBuild doesn't escape (a <c>%41</c> or
+    /// <c>;</c> in the folder would then go wrong).
+    /// </summary>
     public static string ImportBeforeProps(string localFolder, string storeHome) => $"""
         <Project>
           <!--
@@ -51,13 +68,58 @@ internal static class InstallLocalCommand
             has entries for and that don't use the Sagaro.Rules package. Everywhere else it does nothing.
           -->
           <PropertyGroup>
-            <SagaroStoreHome Condition="'$(SagaroStoreHome)' == '' and '$(SAGARO_HOME)' == ''">{SecurityElement.Escape(storeHome)}</SagaroStoreHome>
+            <SagaroStoreHome Condition="'$(SagaroStoreHome)' == '' and '$(SAGARO_HOME)' == ''">{MsBuildText.Escape(storeHome)}</SagaroStoreHome>
+            <_SagaroLocalDir Condition="'$(_SagaroLocalImported)' != 'true'">{MsBuildText.Escape(Path.TrimEndingDirectorySeparator(localFolder) + Path.DirectorySeparatorChar)}</_SagaroLocalDir>
+            <_SagaroLocalProps Condition="'$(_SagaroLocalImported)' != 'true'">$(_SagaroLocalDir)Sagaro.Rules.Local.props</_SagaroLocalProps>
           </PropertyGroup>
-          <Import Project="{SecurityElement.Escape(Path.Combine(localFolder, "Sagaro.Rules.Local.props"))}"
-                  Condition="'$(_SagaroLocalImported)' != 'true' and '$(SagaroRulesUseStore)' != 'false' and '$(SAGARO_NO_STORE)' == '' and Exists('{SecurityElement.Escape(Path.Combine(localFolder, "Sagaro.Rules.Local.props"))}')" />
+          <Import Project="$(_SagaroLocalProps)"
+                  Condition="'$(_SagaroLocalImported)' != 'true' and '$(SagaroRulesUseStore)' != 'false' and '$(SAGARO_NO_STORE)' == '' and Exists('$(_SagaroLocalProps)')" />
         </Project>
 
         """;
+
+    /// <summary>
+    /// The analyzer folder an ImportBefore file points at (as written by <see cref="ImportBeforeProps"/>, or by an older
+    /// sagaro-rules that wrote the path into the Import itself); null when it can't be read.
+    /// </summary>
+    public static string? InstalledFolder(string importBeforeFile)
+    {
+        try
+        {
+            XElement project = XDocument.Load(importBeforeFile).Root!;
+            if (project.Descendants("_SagaroLocalDir").Select(e => e.Value.Trim()).FirstOrDefault() is { Length: > 0 } folder)
+            {
+                return Path.TrimEndingDirectorySeparator(MsBuildText.Unescape(folder));
+            }
+
+            // Written by an older sagaro-rules: the path is in the Import itself.
+            string? props = project.Elements("Import").Select(e => (string?)e.Attribute("Project")).FirstOrDefault(p => p is not null && !p.Contains("$(", StringComparison.Ordinal));
+            return string.IsNullOrWhiteSpace(props) ? null : Path.GetDirectoryName(props.Trim());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or XmlException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A warning when the analyzer install-local copied into <paramref name="store"/> isn't this sagaro-rules' version
+    /// (local builds then run an older engine than the CLI); null when it matches or install-local isn't installed there.
+    /// One small file read.
+    /// </summary>
+    public static string? StaleWarning(UserStore store)
+    {
+        string local = Path.Combine(store.Layout.MsBuildFolder, "local");
+        if (!File.Exists(Path.Combine(local, "Sagaro.Rules.Local.props")))
+        {
+            return null;
+        }
+
+        string? installed = UserStore.ReadOrNull(Path.Combine(local, VersionFileName))?.Trim();
+        return installed == CliVersion
+            ? null
+            : $"The analyzer that install-local put in {local} is {(installed is { Length: > 0 } ? "version " + installed : "from an older sagaro-rules")}, and this sagaro-rules is {CliVersion}, so local builds may report rules differently. Run sagaro-rules install-local to update it.";
+    }
 
     private static Option<string?> ImportBeforeOption() => new("--import-before-dir")
     {
@@ -84,6 +146,7 @@ internal static class InstallLocalCommand
         try
         {
             CopyFolder(source, local);
+            File.WriteAllText(Path.Combine(local, VersionFileName), CliVersion + "\n");
         }
         catch (IOException e)
         {
@@ -112,26 +175,45 @@ internal static class InstallLocalCommand
     {
         string file = Path.Combine(importBeforeDir ?? DefaultImportBeforeFolder(), ImportBeforeFileName);
         bool removed = File.Exists(file);
+
+        // The copy the ImportBefore file points at (wherever the store was when it was installed), and this store's.
+        List<string> copies = [];
+        if (removed && InstalledFolder(file) is { } installed)
+        {
+            copies.Add(installed);
+        }
+
+        if (env.StoreHome is { } home)
+        {
+            copies.Add(Path.Combine(home, "msbuild", "local"));
+        }
+
         if (removed)
         {
             File.Delete(file);
         }
 
-        if (env.StoreHome is { } home && Directory.Exists(Path.Combine(home, "msbuild", "local")))
+        foreach (string copy in copies.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).Where(IsInstalledCopy))
         {
             try
             {
-                Directory.Delete(Path.Combine(home, "msbuild", "local"), recursive: true);
+                Directory.Delete(copy, recursive: true);
             }
             catch (IOException e)
             {
-                env.Error.WriteLine($"The analyzer copy in {Path.Combine(home, "msbuild", "local")} is in use ({e.Message}); delete it after closing Visual Studio. Builds no longer import it.");
+                env.Error.WriteLine($"The analyzer copy in {copy} is in use ({e.Message}); delete it after closing Visual Studio. Builds no longer import it.");
             }
         }
 
         env.Output.WriteLine(removed ? $"Removed {file}. Local builds no longer add store rules (projects with the package still do, unless SagaroRulesUseStore=false)." : "install-local wasn't installed for this user.");
         return ExitCodes.Ok;
     }
+
+    /// <summary>Only ever deletes a folder install-local made: <c>msbuild/local</c> holding its entry point.</summary>
+    private static bool IsInstalledCopy(string folder) =>
+        Path.GetFileName(folder) == "local"
+        && Path.GetFileName(Path.GetDirectoryName(folder)) == "msbuild"
+        && File.Exists(Path.Combine(folder, "Sagaro.Rules.Local.props"));
 
     private static void CopyFolder(string from, string to)
     {

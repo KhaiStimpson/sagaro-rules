@@ -46,6 +46,7 @@
 
   <ItemGroup>
     <None Include="LocalBuild\Sagaro.Rules.Local.props" Link="msbuild\Sagaro.Rules.Local.props" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="LocalBuild\Sagaro.Rules.Local.targets" Link="msbuild\Sagaro.Rules.Local.targets" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\Sagaro.Rules.Package\buildTransitive\Sagaro.Rules.props" Link="msbuild\Sagaro.Rules.props" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\Sagaro.Rules.Package\buildTransitive\Sagaro.Rules.targets" Link="msbuild\Sagaro.Rules.targets" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\Sagaro.Rules.Package\buildTransitive\Sagaro.Rules.Store.targets" Link="msbuild\Sagaro.Rules.Store.targets" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

@@ -46,7 +46,8 @@ When `~/.sagaro` (or `SAGARO_HOME`) exists, `Sagaro.Rules.Store.targets` also ad
 | `~/.sagaro/repos/<key>/baseline/*.json`, `dismissed.yaml` | (`SagaroKind` `baseline`, `dismissed`) | the repo root |
 
 The repo key comes from the link file `~/.sagaro/msbuild/links/<repo root as a file name>.props` that `sagaro-rules`
-writes for every clone the store has entries for (MSBuild can't run git); without one, only global rules are added.
+writes for every clone the store has entries for (MSBuild can't run git); the targets read the key out of it as text
+rather than importing it, so a damaged link can't break the build. Without one, only global rules are added.
 CI has no store, so a CI build never sees store rules. Switch it off with `<SagaroRulesUseStore>false</SagaroRulesUseStore>`
 (or `-p:SagaroRulesUseStore=false`), or the `SAGARO_NO_STORE=1` environment variable.
 
@@ -88,7 +89,7 @@ The analyzer gets the assembly name (for `scope.projects`) from the compilation,
 | The same, automated, in a temp copy with a unique prerelease version | `tests/Sagaro.Rules.Package.Tests` |
 | Rule wiring (root discovery, `.git` boundary, de-duplication, `None` removal, switches) by real MSBuild evaluation | `RuleFileWiringTests` |
 | Store wiring (every layer with its metadata, link, switches) by real MSBuild evaluation | `StoreWiringTests` |
-| install-local (only linked repos, never twice with the package, the switch, a real build failing on a store rule) | `InstallLocalWiringTests` |
+| install-local (only linked repos, never twice with the package, the switch, project settings and `None` seen in the targets phase, escaped paths, a real build failing on a store rule) | `InstallLocalWiringTests` |
 | Exact package entries and nuspec metadata | `PackageContentsTests` |
 | Roslyn 4.8 compatibility | `RoslynCompatibilityTests` |
 

@@ -365,7 +365,9 @@ an SDK for MSBuild; the workspace's `global.json` decides which SDK's MSBuild lo
 `Sagaro.Rules.Store.props` to MSBuild's per-user ImportBefore folder
 (`%LOCALAPPDATA%\Microsoft\MSBuild\Current\Imports\Microsoft.Common.props\ImportBefore\`). That file acts only in git repos the
 store has entries for, only in C# projects without the package, and costs at most 17 `Exists` checks at evaluation.
-`uninstall-local` removes both. Details and switches: [store.md](store.md#local-builds).
+`uninstall-local` removes both (the copy the ImportBefore file points at, wherever the store was). `sagaro-rules list`
+warns when the installed analyzer isn't the CLI's version; run `install-local` again to update it. Details and switches:
+[store.md](store.md#local-builds).
 
 ```text
 > sagaro-rules install-local

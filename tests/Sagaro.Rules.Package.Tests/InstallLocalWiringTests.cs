@@ -34,6 +34,80 @@ public sealed class InstallLocalWiringTests
     }
 
     [Fact]
+    public async Task Given_a_store_under_a_folder_with_an_apostrophe_and_msbuild_characters_When_evaluating_Then_every_build_still_evaluates_and_store_rules_are_added()
+    {
+        const string Store = "O'Brien--home;$(x)@"; // Not %: MSBuild's wildcards can't match under a folder with a % in its name.
+        using WiringRepo repo = Installed(new WiringRepo(withPackage: false, storeFolder: Store))
+            .WithStoreFile($"repos/{Key}/rules/SR4002-repo.yaml")
+            .WithStoreFile($"repos/{Key}/dismissed.yaml", "- id: x\n  title: y\n")
+            .LinkedAs(Key)
+            .WithProject("repo/App.csproj")
+            .WithProject("unrelated/Other.csproj");
+
+        // Not SAGARO_HOME: the store folder comes from the ImportBefore file, as it does in the IDE.
+        repo.WithEnvironment("SAGARO_HOME", null);
+        WiringEvaluation evaluation = await repo.EvaluateAsync("repo/App.csproj");
+        WiringEvaluation unrelated = await repo.EvaluateAsync("unrelated/Other.csproj");
+
+        evaluation.Analyzers.Select(Path.GetFileName).ShouldBe(["Sagaro.Rules.Engine.dll", "Sagaro.Rules.Core.dll"]);
+        evaluation.Analyzers.ShouldAllBe(a => File.Exists(a));
+        evaluation.Layers.ShouldBe(new Dictionary<string, string>
+        {
+            [$"{Store}/repos/{Key}/rules/SR4002-repo.yaml"] = "userRepo",
+            [$"{Store}/repos/{Key}/dismissed.yaml"] = "",
+        }, ignoreOrder: true);
+        unrelated.Analyzers.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Given_a_project_that_sets_SagaroRulesAutoInclude_false_When_evaluating_Then_its_repo_rules_are_left_to_it_and_store_rules_still_come()
+    {
+        using WiringRepo repo = Installed(new WiringRepo(withPackage: false))
+            .WithStoreFile($"repos/{Key}/rules/SR4002-repo.yaml")
+            .LinkedAs(Key)
+            .WithFile("repo/.sagaro/rules/SR0001-repo.yaml")
+            .WithProject("repo/App.csproj", "<SagaroRulesAutoInclude>false</SagaroRulesAutoInclude>");
+
+        WiringEvaluation evaluation = await repo.EvaluateAsync("repo/App.csproj");
+
+        evaluation.Analyzers.Count.ShouldBe(2);
+        evaluation.AdditionalFiles.ShouldBe([$"home/repos/{Key}/rules/SR4002-repo.yaml"]);
+    }
+
+    [Fact]
+    public async Task Given_a_linked_repo_with_rules_next_to_the_project_When_evaluating_Then_rule_files_are_not_also_None_items()
+    {
+        using WiringRepo repo = Installed(new WiringRepo(withPackage: false))
+            .WithStoreFile($"repos/{Key}/rules/SR4002-repo.yaml")
+            .LinkedAs(Key)
+            .WithFile("repo/.sagaro/rules/SR0001-repo.yaml")
+            .WithFile("repo/.sagaro/dismissed.yaml", "- id: x\n  title: y\n")
+            .WithProject("repo/App.csproj");
+
+        WiringEvaluation evaluation = await repo.EvaluateAsync("repo/App.csproj");
+
+        evaluation.AdditionalFiles.ShouldContain("repo/.sagaro/rules/SR0001-repo.yaml");
+        evaluation.None.ShouldNotContain(n => n.Contains(".sagaro", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Given_a_Directory_Build_props_that_sets_CustomAfterMicrosoftCSharpTargets_When_evaluating_Then_both_it_and_install_local_are_imported()
+    {
+        using WiringRepo repo = Installed(new WiringRepo(withPackage: false))
+            .WithStoreFile($"repos/{Key}/rules/SR4002-repo.yaml")
+            .LinkedAs(Key)
+            .WithFile("repo/Directory.Build.props", "<Project><PropertyGroup><CustomAfterMicrosoftCSharpTargets>$(MSBuildThisFileDirectory)after.targets</CustomAfterMicrosoftCSharpTargets></PropertyGroup></Project>")
+            .WithFile("repo/after.targets", "<Project><PropertyGroup><RepoAfterTargets>imported</RepoAfterTargets></PropertyGroup></Project>")
+            .WithProject("repo/App.csproj");
+
+        WiringEvaluation evaluation = await repo.EvaluateAsync("repo/App.csproj");
+        string raw = await repo.EvaluateRawAsync("repo/App.csproj", "-getProperty:RepoAfterTargets");
+
+        evaluation.Analyzers.Count.ShouldBe(2);
+        raw.Trim().ShouldBe("imported");
+    }
+
+    [Fact]
     public async Task Given_a_repo_the_store_has_no_entries_for_When_evaluating_Then_nothing_is_added()
     {
         using WiringRepo repo = Installed(new WiringRepo(withPackage: false))
