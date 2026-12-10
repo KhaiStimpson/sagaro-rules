@@ -1,4 +1,4 @@
-# Sagaro Rules code style, adapted from the Avidesk .NET standards.
+# Sagaro Rules code style.
 # Enforced in build (EnforceCodeStyleInBuild + TreatWarningsAsErrors, see Directory.Build.props) and by dotnet format.
 # samples/ has its own root .editorconfig and is deliberately outside these settings.
 root = true

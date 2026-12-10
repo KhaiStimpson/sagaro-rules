@@ -2,6 +2,8 @@
 
 # Sagaro Rules
 
+<p align="center"><a href="https://github.com/KhaiStimpson/sagaro-rules/actions/workflows/ci.yml"><img src="https://github.com/KhaiStimpson/sagaro-rules/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a></p>
+
 **Sagaro Rules turns your team's unwritten coding rules into Roslyn analyzers and code fixes, without writing analyzer code.** A rule is a small YAML file in the repo. It shows up as a squiggle with a fix in Visual Studio 2026 and VS Code, and it fails the build in CI. Each finding says what to do and names the rule file it came from.
 
 ```yaml
@@ -146,7 +148,7 @@ The extensions build with npm (`extensions/webview`, `extensions/vscode`) and MS
 
 ## Coding standards
 
-Adapted from the Avidesk .NET and testing standards, and enforced by the build: [`.editorconfig`](.editorconfig) (explicit types, braces, file-scoped namespaces, naming) and [`Directory.Build.props`](Directory.Build.props) (nullable, warnings as errors, `latest-recommended` analyzers, code style in build). Package versions live only in [`Directory.Packages.props`](Directory.Packages.props). Tests use xunit.v3 + Shouldly, are named `Given_<context>_When_<action>_Then_<outcome>`, and build their data with `A.Rule()` and `TestHost`. `samples/` is deliberately outside all of this (its own `.editorconfig` and props), because it stands in for a customer repo.
+Enforced by the build: [`.editorconfig`](.editorconfig) (explicit types, braces, file-scoped namespaces, naming) and [`Directory.Build.props`](Directory.Build.props) (nullable, warnings as errors, `latest-recommended` analyzers, code style in build). Package versions live only in [`Directory.Packages.props`](Directory.Packages.props). Tests use xunit.v3 + Shouldly, are named `Given_<context>_When_<action>_Then_<outcome>`, and build their data with `A.Rule()` and `TestHost`. `samples/` is deliberately outside all of this (its own `.editorconfig` and props), because it stands in for a customer repo.
 
 ## Status
 
@@ -156,3 +158,7 @@ Adapted from the Avidesk .NET and testing standards, and enforced by the build: 
 - Rule packs (NuGet packages of rule files, `SR5000`–`SR8999`) are deferred.
 - The PR bot is built and tested against replayed webhooks, but the GitHub App isn't registered or hosted anywhere.
 - Open findings from dogfooding are in [FINDINGS.md](samples/Bookings/FINDINGS.md); open questions are in [design section 13](docs/design.md#13-risks-and-open-questions).
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md); report security problems as described in [SECURITY.md](SECURITY.md). Sagaro Rules is released under the [MIT License](LICENSE).

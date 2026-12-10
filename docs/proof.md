@@ -56,7 +56,7 @@ The GUI pass found and fixed three real bugs, each with a test: the VS tool wind
 | `/rule warn "message"` → PR adding the rule | `src/Sagaro.Rules.PrBot`: signed webhook, background queue, GitHub port with a REST adapter (App JWT → installation token) and a fake | PrBot: `RuleCommandFlowTests`, `WebhookEndpointTests`, `CommentCommandTests`, `IgnoredCommentTests`, `GitHubAppJwtTests`, contract suites against the fake and against the REST adapter on a local stub | [prbot-replay-1-rule-command.png](screenshots/prbot-replay-1-rule-command.png) |
 | Suggestion blocks → replace rule via inference | `/rule replace` with a suggestion block → replace rule with bad/good examples | PrBot: `SuggestionRuleFlowTests` | [prbot-replay-2-suggestion.png](screenshots/prbot-replay-2-suggestion.png) |
 | Repetition mining via `pr-scan` | On merge, it collects suggestions and opens a rule PR when a fix was suggested 3+ times by 2+ reviewers; `sagaro-rules pr-scan` does the same in batch | PrBot: `MiningFlowTests`, store contract suites; Cli: `PrScanCommandTests` | [prbot-replay-3-mining.png](screenshots/prbot-replay-3-mining.png), [cli-discover-and-pr-scan.png](screenshots/cli-discover-and-pr-scan.png) |
-| Tested with recorded/replayed webhooks; nothing posted to GitHub | `tests/Sagaro.Rules.PrBot.Tests/Payloads/*.json` and `tools/prbot-replay` (in-process TestServer + fake GitHub). **No GitHub repo, App or webhook was created**; the setup steps in [pr-bot.md](pr-bot.md) wait for Khai's approval | PrBot: `PayloadFilesTests` and the flow tests | the three replay shots above |
+| Tested with recorded/replayed webhooks; nothing posted to GitHub | `tests/Sagaro.Rules.PrBot.Tests/Payloads/*.json` and `tools/prbot-replay` (in-process TestServer + fake GitHub). **No GitHub repo, App or webhook was created**; the setup steps are in [pr-bot.md](pr-bot.md) | PrBot: `PayloadFilesTests` and the flow tests | the three replay shots above |
 
 ## 6. More rule kinds
 
@@ -76,13 +76,13 @@ The GUI pass found and fixed three real bugs, each with a test: the VS tool wind
 | Roslyn compatibility check (Microsoft.CodeAnalysis 4.8, netstandard2.0) | It fails on any reference above 4.8 or any dependency a Roslyn 4.8 host lacks. A consumer project also compiles with the real 4.8 compiler (`Microsoft.Net.Compilers.Toolset` 4.8.0) | Package: `RoslynCompatibilityTests`, `ConsumerBuildTests` | [cli-pack-and-verify-roslyn48.png](screenshots/cli-pack-and-verify-roslyn48.png) ("compiled by the Roslyn 4.8 compiler", no CS9057/AD0001) |
 | Versioning and release notes | `VersionPrefix` 0.1.0 in `Directory.Build.props`, [CHANGELOG.md](../CHANGELOG.md) (fed into the nuspec), [releasing.md](releasing.md) | Package: `PackageContentsTests` | [cli-pack-and-verify-roslyn48.png](screenshots/cli-pack-and-verify-roslyn48.png) (`Sagaro.Rules.0.1.0.nupkg`) |
 | Updated README and design doc | [README.md](../README.md), [design.md](design.md) (decisions made while building, the architecture as built, open questions, §17 Built) | — | the README uses the shots above |
-| Coding standards (Avidesk) | `.editorconfig`, `Directory.Build.props` (warnings as errors, latest-recommended analyzers, code style in build), central packages, xunit.v3 + Shouldly with Given_When_Then names; Biome + strict TS in the extensions | `dotnet format --verify-no-changes` clean | [tests-all-green.png](screenshots/tests-all-green.png) |
+| Coding standards | `.editorconfig`, `Directory.Build.props` (warnings as errors, latest-recommended analyzers, code style in build), central packages, xunit.v3 + Shouldly with Given_When_Then names; Biome + strict TS in the extensions | `dotnet format --verify-no-changes` clean | [tests-all-green.png](screenshots/tests-all-green.png) |
 | Brand: icon | Set-square symbol on a heather tile ([assets/icon](../assets/icon/README.md)); Gauge in the UI, Sagaro palette on brand surfaces | — | [contact sheet](../assets/icon/contact-sheet.png) |
 | Dogfooding | `samples/Bookings`: a layered app with 10 real rules (clock, IsBlank, HttpClient, sync-over-async, ThrowIfNull, Any, Console, forbid EF/ASP.NET in Domain, require auth on controllers, a Domain-only rule), a baseline for `Legacy/`, a dismissed suggestion. [FINDINGS.md](../samples/Bookings/FINDINGS.md): F1, F2, F4, F6 and F7 fixed; F3, F5 and F8–F10 open. A real team repo is still to be named | Samples: `BookingsDogfoodTests` (exact diagnostic set via SARIF), `BookingsRuleExampleTests`; Cli: `BookingsSampleTests` | [vscode-require-forbid-problems.png](screenshots/vscode-require-forbid-problems.png), [cli-test-and-baseline-status.png](screenshots/cli-test-and-baseline-status.png), [cli-fix-all-dry-run.png](screenshots/cli-fix-all-dry-run.png) |
 
-## Not done, by decision or awaiting Khai
+## Not done yet
 
 - **Rule packs**: deferred (Decisions table).
-- **GitHub App registration, publishing to a feed or Marketplace**: needs Khai's approval. The code is in the private repo [KhaiStimpson/sagaro-rules](https://github.com/KhaiStimpson/sagaro-rules). Publisher ids (`sagaro`) are placeholders.
-- **LICENSE**: the package and VSIX declare MIT, but there's no LICENSE file in the repo yet; Khai to confirm.
-- **Dogfooding in a team repo**: Khai to name the repo.
+- **GitHub App registration, publishing to a feed or Marketplace**: not done yet. Publisher ids (`sagaro`) are placeholders.
+- **LICENSE**: MIT, in [`LICENSE`](../LICENSE).
+- **Dogfooding in a real team repo**: not done yet.

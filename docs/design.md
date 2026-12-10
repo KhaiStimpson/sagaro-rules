@@ -290,7 +290,7 @@ Updated for 0.1.0. Settled earlier: the PR platform (GitHub) and the name.
 |---|---|
 | Distribution | Which NuGet feed for the package and the CLI tool? **Open.** Until then everything is a local `.nupkg` / `.vsix` in `artifacts/`. |
 | Marketplace publisher | VS Code `publisher: "sagaro"` and VSIX `Publisher="Sagaro"` are placeholders. **Open.** |
-| PR bot: GitHub App registration and hosting | Built and tested on replayed payloads and a local REST stub; never contacted GitHub. Registering the App, its key and secret, and the host (App Service, Container Apps or a VM) need approval. **Open.** ([pr-bot.md](pr-bot.md#setting-up-a-real-github-app-not-done)) |
+| PR bot: GitHub App registration and hosting | Built and tested on replayed payloads and a local REST stub; never contacted GitHub. Registering the App, its key and secret, and the host (App Service, Container Apps or a VM) aren't done yet. **Open.** ([pr-bot.md](pr-bot.md#setting-up-a-real-github-app-not-done)) |
 | Dogfood on a real team repo | Bookings is a realistic stand-in, written to the team's standards. Running on a real team repo is deferred. **Open.** |
 | Rule packs | Deferred: format, `SR5000`–`SR8999` block registry, `pack diff`. Many repos vs monorepo decides how much weight they carry. **Open.** |
 | LICENSE | The package declares MIT and the VSIX ships a `LICENSE.txt`, but the repo has no `LICENSE` file. **Confirm.** |

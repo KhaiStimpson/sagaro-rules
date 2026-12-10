@@ -136,9 +136,9 @@ Section `PrBot` (or environment variables `PrBot__<Name>`). Secrets are never lo
 
 ## Setting up a real GitHub App (not done)
 
-> **Not done. Registering the App, creating its key and secret, and pointing a webhook at a host all need Khai's approval.** Nothing in this repo has contacted GitHub.
+> **Not done yet.** The App isn't registered or hosted anywhere; nothing in this repo has contacted GitHub.
 
-When approved:
+To set one up:
 
 1. **Create the App**: GitHub → Settings → Developer settings → GitHub Apps → New GitHub App (or under the organisation's settings). Name it *Sagaro Rules*.
 2. **Webhook**: active; URL `https://<host>/api/github/webhooks`; generate a long random secret and keep it for `PrBot:WebhookSecret`.

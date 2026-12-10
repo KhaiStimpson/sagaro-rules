@@ -1,0 +1,35 @@
+name: Bug report
+description: Something doesn't work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: rule
+    attributes:
+      label: Rule file and code
+      description: The rule YAML and the smallest code that shows the problem, if it's about matching or fixes.
+      render: yaml
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      multiple: true
+      options:
+        - dotnet build / analyzer
+        - CLI (sagaro-rules)
+        - VS Code extension
+        - Visual Studio extension
+        - PR bot
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Sagaro Rules version, .NET SDK, IDE version, OS.
+    validations:
+      required: true

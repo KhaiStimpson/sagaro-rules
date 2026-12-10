@@ -1,6 +1,6 @@
 <Project>
   <!-- Shared build settings for every project outside samples/ (samples/ has its own Directory.Build.props).
-       Adapted from the Avidesk .NET standards; see .editorconfig for code style. -->
+       See .editorconfig for code style. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>

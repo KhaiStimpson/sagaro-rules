@@ -14,7 +14,7 @@ Sagaro Rules ships as one NuGet package, **`Sagaro.Rules`**, built by `src/Sagar
 | `README.md` | The package readme. |
 | `icon.png` | The product icon, from `assets/icon/sagaro-rules-128.png`. |
 
-No `lib/` assets and no dependencies: `DevelopmentDependency=true` (consumers get `PrivateAssets=all`), `IncludeBuildOutput=false`, `SuppressDependenciesWhenPacking=true`. Release notes come from the `CHANGELOG.md` section for the packed version (else `Unreleased`). License: MIT (`PackageLicenseExpression`), an assumption until the repo has a `LICENSE` file.
+No `lib/` assets and no dependencies: `DevelopmentDependency=true` (consumers get `PrivateAssets=all`), `IncludeBuildOutput=false`, `SuppressDependenciesWhenPacking=true`. Release notes come from the `CHANGELOG.md` section for the packed version (else `Unreleased`). License: MIT (`PackageLicenseExpression`) (see [`LICENSE`](../LICENSE)).
 
 The version lives in one place: `VersionPrefix` (and an optional `VersionSuffix`) in the root `Directory.Build.props`.
 
