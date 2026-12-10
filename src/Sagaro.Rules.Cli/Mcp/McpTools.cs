@@ -76,6 +76,7 @@ internal sealed class McpTools : IDisposable
             Tool("fix_all", "Apply every replace rule's fix across the solution (one rule with rule). dryRun (default true) returns a diff and changes nothing.", Props(("rule", Str("Only this rule, e.g. SR0001.")), ("dryRun", Bool("Default true.")))),
             Tool("promote", "Move a rule from the user's store into the repo: a repo id (SR0001-SR3999), its examples run, the store copy removed. pr: open a branch and PR instead (needs gh). Only when the user agrees.",
                 Props(("id", Str("The store rule, e.g. SR4001.")), ("layer", Enum("repo or project.", "repo", "project")), ("pr", Bool("Open a PR instead of writing into the checkout."))), required: ["id"]),
+            Tool("settings", "The user's Sagaro Rules settings for this repo (~/.sagaro/config.yaml with the repo's overrides): which Claude features are on, where new rules go, whether to offer promotion. Skills check this first.", Props()),
             Tool("mine_reviews", "Read PR review comments and group them: suggestion blocks that keep coming back are clustered into ready rule drafts (the PR bot's mining); other comments are listed with the code they're on, and /rule commands are parsed. Give a file of GitHub review comments (gh api repos/O/R/pulls/N/comments --paginate), the same JSON inline, or pasted text.",
                 Props(("file", Str("A JSON file of review comments (GitHub's shape).")), ("json", Str("The same JSON, inline.")), ("text", Str("Pasted review comments, one per paragraph or bullet.")), ("repo", Str("The local clone, to read the commented files at their commit (default: the workspace)."))),
                 anyOf: ["file", "json", "text"]),
@@ -105,6 +106,7 @@ internal sealed class McpTools : IDisposable
                 "fix_all" => await FixAllAsync(args, cancellationToken).ConfigureAwait(false),
                 "promote" => await PromoteAsync(args, cancellationToken).ConfigureAwait(false),
                 "mine_reviews" => await MineAsync(args, cancellationToken).ConfigureAwait(false),
+                "settings" => SettingsJson(),
                 _ => throw new McpException(-32602, $"There's no tool '{name}'."),
             };
             return result is ToolFailure failure ? Fail(failure.Message, failure.Data) : Ok(result);
@@ -348,6 +350,18 @@ internal sealed class McpTools : IDisposable
         int exit = await CliApp.RunAsync([.. argv], env, cancellationToken).ConfigureAwait(false);
         string text = (output.ToString() + error.ToString()).Replace("Loading ", "", StringComparison.Ordinal).Trim();
         return exit == ExitCodes.Ok ? new { promoted = true, output = text } : new ToolFailure(text);
+    }
+
+    private object SettingsJson()
+    {
+        StoreSettings settings = Settings;
+        return new
+        {
+            store = _env.Store?.Home,
+            storeEnabled = _env.Store is not null,
+            settings = StoreSettings.Known.ToDictionary(s => s.Key, s => settings.Get(s.Key)),
+            problems = settings.Problems,
+        };
     }
 
     private async Task<object> MineAsync(JsonObject args, CancellationToken cancellationToken)

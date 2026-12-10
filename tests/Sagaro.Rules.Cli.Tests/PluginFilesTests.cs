@@ -67,6 +67,24 @@ public sealed partial class PluginFilesTests
         File.Exists(Path.Combine(Plugin, ".claude-plugin", "icon.png")).ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData("sagaro-from-reviews", false)]
+    [InlineData("sagaro-rule", true)]
+    public void Given_the_skills_When_read_Then_each_checks_its_setting_and_the_server_and_only_sagaro_rule_is_user_only(string name, bool userOnly)
+    {
+        string text = File.ReadAllText(Path.Combine(Plugin, "skills", name, "SKILL.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        string frontmatter = text.Split("---\n")[1];
+
+        frontmatter.ShouldContain($"name: {name}\n");
+        frontmatter.Contains("disable-model-invocation: true", StringComparison.Ordinal).ShouldBe(userOnly);
+        text.ShouldContain(name == "sagaro-rule" ? "claude.ruleFromCorrection" : "claude.fromReviews");
+        text.ShouldContain("preview_matches");
+        text.ShouldContain("create_rule");
+        text.ShouldContain("Never write rule files by hand.");
+        text.ShouldContain("sagaro-rules config set claude.mcp on");
+        text.ShouldContain("`validate_rule`");
+    }
+
     private static JsonNode Read(string path) => JsonNode.Parse(File.ReadAllText(path))!;
 
     private static string FindRepo()

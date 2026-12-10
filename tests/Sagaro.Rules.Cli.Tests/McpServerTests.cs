@@ -24,7 +24,7 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         init["result"]!["protocolVersion"]!.GetValue<string>().ShouldBe("2025-06-18");
         init["result"]!["serverInfo"]!["name"]!.GetValue<string>().ShouldBe("sagaro-rules");
         list["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()).ShouldBe(
-            ["check", "list_rules", "explain_rule", "preview_matches", "infer_rule", "validate_rule", "run_examples", "create_rule", "discover", "fix_all", "promote", "mine_reviews"]);
+            ["check", "list_rules", "explain_rule", "preview_matches", "infer_rule", "validate_rule", "run_examples", "create_rule", "discover", "fix_all", "promote", "settings", "mine_reviews"]);
         notification.ShouldBeNull();
     }
 
@@ -81,6 +81,8 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         using McpTools tools = new(Env(shop.Repo.Root, store.Home), shop.Repo.Root);
 
         tools.List().ShouldBeEmpty();
+        using McpTools on = new(Env(shop.Repo.Root, shop.Store.Home), shop.Repo.Root);
+        Text(await CallAsync(on, "settings", [])).ShouldContain("\"claude.fromReviews\": \"on\"");
         Text(await CallAsync(tools, "list_rules", [])).ShouldContain("switched off (claude.mcp: off)");
     }
 

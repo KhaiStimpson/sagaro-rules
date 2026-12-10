@@ -98,7 +98,8 @@ internal sealed class McpServer : IDisposable
             ["serverInfo"] = new JsonObject { ["name"] = "sagaro-rules", ["version"] = Version },
             ["instructions"] = "Sagaro Rules: this repo's coding rules (and the user's own, from ~/.sagaro) as Roslyn analyzers. "
                 + "Use check before opening a PR, list_rules/explain_rule to see what applies, and preview_matches + run_examples before create_rule. "
-                + "New rules go to the user's store unless they ask for the repo; promote moves one into the repo.",
+                + "New rules go to the user's store unless they ask for the repo; promote moves one into the repo. "
+                + "Create rules only when the user asks (or runs /sagaro-from-reviews or /sagaro-rule): never offer to turn a correction into a rule unprompted.",
         };
     }
 

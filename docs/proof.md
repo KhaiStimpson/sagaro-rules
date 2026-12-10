@@ -122,6 +122,21 @@ The real session found two bugs, each fixed with a test:
 - **`gh pr create` went through Claude's PowerShell tool on Windows**, so a `Bash` matcher never fired. The hook now matches `Bash|PowerShell`, and `IsPullRequestCreation` accepts both.
 - **The warm server hung on a `changedSince` check** in the process Claude Code started. The `git` child processes inherited the MCP server's stdin (the protocol pipe). `ProcessRunner` now gives every child its own, closed, stdin. The pre-PR check went from a two-minute timeout and fallback to about 0.5 s.
 
+### 7.3 Skills (PR 3)
+
+These are the same kind of real session as 7.2, in the demo repo, with its user store at four layers.
+
+| Item | What was built | Tests | Screenshots |
+|---|---|---|---|
+| `/sagaro-from-reviews`: review comments via `gh` or pasted → grouped → rules (including require/forbid) → `preview_matches` → examples → store → offer to promote; reuses the PR bot's mining | `extensions/claude/skills/sagaro-from-reviews/SKILL.md` over `mine_reviews` (`PrScanner` clustering, other comments with their code, `/rule` commands), `infer_rule`, `preview_matches`, `run_examples`, `create_rule`, `promote` | Cli: `PluginFilesTests` (skill frontmatter and steps), `McpServerTests` (`mine_reviews` on recorded GitHub comments and on pasted text, the `create_rule` gate) | Pasted comments from three reviewers become two groups, a praise comment is dropped, and two drafts are checked by the engine: [claude-from-reviews-drafts.png](screenshots/claude-from-reviews-drafts.png). Created in the store with an offer to promote: [claude-from-reviews-created.png](screenshots/claude-from-reviews-created.png). Promoted: [claude-promote.png](screenshots/claude-promote.png) (SR4006 → SR0005 in the repo, removed from the store) |
+| `/sagaro-rule`: a correction → a rule, only when the user invokes it | `extensions/claude/skills/sagaro-rule/SKILL.md` with `disable-model-invocation: true`; the session summary and MCP instructions tell Claude not to offer rules on its own | Cli: `PluginFilesTests`, `HookRepoTests` (the summary says so) | Draft, preview and examples: [claude-sagaro-rule-draft.png](screenshots/claude-sagaro-rule-draft.png). Created in the store: [claude-sagaro-rule-created.png](screenshots/claude-sagaro-rule-created.png). After a correction, Claude fixes the code and offers nothing: [claude-correction-no-offer.png](screenshots/claude-correction-no-offer.png) (the grey `/sagaro-rule` in the input box is Claude Code's own prompt suggestion, not a message) |
+| Claude may only write a rule the engine has checked | `create_rule` refuses unless the draft was previewed in the session and its examples pass. The skills never write YAML | Cli: `McpServerTests` | Every rule above was created through `create_rule` |
+
+The sessions found two problems, each fixed with a test:
+
+- **An earlier session showed Claude offering, unprompted, to make a correction into a rule.** The brief says it must not, so the session summary and the MCP instructions now say so ([claude-correction-no-offer.png](screenshots/claude-correction-no-offer.png) is the retake).
+- **The live preview found nothing for an `==` pattern** (`$a$.ToLower() == $b$.ToLower()`), which Claude reported as a probable bug. Preview's text pre-filter searched each file for the index key `Equality:ToLower`. It now uses the name, and `ServeStoreTests` covers binary, unary, literal and statement patterns.
+
 ## Not done yet
 
 - **Rule packs**: deferred (Decisions table).
