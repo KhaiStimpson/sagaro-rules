@@ -19,20 +19,13 @@ public sealed class BookingsRuleExampleTests
         global using System.Threading.Tasks;
         """;
 
-    /// <summary>Engine bugs found by the dogfood (samples/Bookings/README.md, Findings). Skipped visibly, not dropped.</summary>
-    private static readonly Dictionary<string, string> KnownEngineBugs = new(StringComparer.Ordinal)
-    {
-        [".sagaro/rules/SR0014-use-throwifnull.yaml"] = "F7: fix(bad) == good fails for method-shaped examples with ordinary names",
-        [".sagaro/rules/SR0015-use-any.yaml"] = "F7: fix(bad) == good fails for method-shaped examples with ordinary names",
-    };
-
     public static IEnumerable<TheoryDataRow<string>> RulesWithExamples() =>
         Directory.GetFiles(BookingsBuild.SampleRoot, "*.yaml", SearchOption.AllDirectories)
             .Where(p => p.Contains($"{Path.DirectorySeparatorChar}.sagaro{Path.DirectorySeparatorChar}rules{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(p => File.ReadAllText(p).Contains("examples:", StringComparison.Ordinal))
             .Select(p => Path.GetRelativePath(BookingsBuild.SampleRoot, p).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)
-            .Select(p => new TheoryDataRow<string>(p) { Skip = KnownEngineBugs.GetValueOrDefault(p) });
+            .Select(p => new TheoryDataRow<string>(p));
 
     [Theory]
     [MemberData(nameof(RulesWithExamples))]

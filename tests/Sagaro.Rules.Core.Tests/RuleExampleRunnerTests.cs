@@ -226,4 +226,22 @@ public sealed class RuleExampleRunnerTests
         result.Skipped.ShouldBeFalse();
         result.Failures.ShouldBeEmpty();
     }
+
+    [Theory]
+    [InlineData("bool M(System.Collections.Generic.List<int> b) => b.Count() > 0;")]
+    [InlineData("bool HasBookings(System.Collections.Generic.List<int> b) => b.Count() > 0;")]
+    [InlineData("bool M(System.Collections.Generic.List<int> bookings) => bookings.Count() > 0;")]
+    [InlineData("bool M(System.Collections.Generic.List<int> source) => source.Count() > 0;")]
+    public void Given_a_method_shaped_replace_example_When_run_Then_fixing_bad_gives_good(string bad)
+    {
+        RuleBuilder rule = A.Rule().WithId("SR0006")
+            .Matching("$source$.Count() > 0")
+            .ReplacingWith("$source$.Any()")
+            .WithUsing("System.Linq")
+            .WithExamples(bad: bad, good: bad.Replace("Count() > 0", "Any()", StringComparison.Ordinal));
+
+        RuleExampleResult result = RunWith(rule);
+
+        result.Failures.ShouldBeEmpty();
+    }
 }
