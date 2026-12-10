@@ -1,0 +1,40 @@
+<Project>
+  <!-- Build settings for the Visual Studio extension (extensions/vs). This file stops MSBuild's upward search, so the
+       repo root Directory.Build.props (net10.0) is NOT imported: VS 2026 loads in-proc extensions on .NET Framework.
+       Everything else mirrors the root standards (warnings as errors, latest-recommended analysis, code style in build);
+       the C# style rules come from the root .editorconfig plus extensions/vs/.editorconfig. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <RootNamespace>$(MSBuildProjectName)</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <Authors>Khai Stimpson</Authors>
+    <Company>Sagaro</Company>
+    <Product>Sagaro Rules</Product>
+    <Copyright>Copyright (c) Khai Stimpson</Copyright>
+    <RepositoryUrl>https://github.com/KhaiStimpson/sagaro-rules</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <!-- Repo paths the VSIX bundles from. -->
+    <SagaroRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\'))</SagaroRepoRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- .NET Framework's implicit usings include System.Net.Http, which nothing here uses (IDE0005 would flag it). -->
+    <Using Remove="System.Net.Http" />
+  </ItemGroup>
+</Project>

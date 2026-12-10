@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Publisher: "Sagaro" is a placeholder until the Marketplace publisher account is decided (undecided as of 2026-12-10). -->
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
+  <Metadata>
+    <Identity Id="SagaroRules.VisualStudio.e62c2239-0647-4ac3-a5d3-b00fad32a693" Version="0.1.0" Language="en-US" Publisher="Sagaro" />
+    <DisplayName>Sagaro Rules</DisplayName>
+    <Description xml:space="preserve">Does this code follow our rules? Sagaro Rules turns your team's unwritten coding rules into real C# analyzers and code fixes, without writing analyzer code. This extension adds the rule editor (with a live "matches N places" preview and rules inferred from a before/after example) and the discovery panel, which finds rules your code already implies.</Description>
+    <MoreInfo>https://github.com/KhaiStimpson/sagaro-rules</MoreInfo>
+    <License>Resources\LICENSE.txt</License>
+    <GettingStartedGuide>https://github.com/KhaiStimpson/sagaro-rules/blob/main/docs/rule-format.md</GettingStartedGuide>
+    <Icon>Resources\sagaro-rules-128.png</Icon>
+    <PreviewImage>Resources\sagaro-rules-200.png</PreviewImage>
+    <Tags>analyzers;roslyn;rules;code style;linting;code fix;C#;Sagaro</Tags>
+  </Metadata>
+  <Installation>
+    <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[18.0,19.0)">
+      <ProductArchitecture>amd64</ProductArchitecture>
+    </InstallationTarget>
+    <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[18.0,19.0)">
+      <ProductArchitecture>arm64</ProductArchitecture>
+    </InstallationTarget>
+  </Installation>
+  <Dependencies>
+    <Dependency Id="Microsoft.Framework.NDP" DisplayName="Microsoft .NET Framework" d:Source="Manual" Version="[4.8,)" />
+  </Dependencies>
+  <Prerequisites>
+    <Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor" Version="[18.0,19.0)" DisplayName="Visual Studio core editor" />
+  </Prerequisites>
+  <Assets>
+    <Asset Type="Microsoft.VisualStudio.VsPackage" d:Source="Project" d:ProjectName="%CurrentProject%" Path="|%CurrentProject%;PkgdefProjectOutputGroup|" />
+  </Assets>
+</PackageManifest>

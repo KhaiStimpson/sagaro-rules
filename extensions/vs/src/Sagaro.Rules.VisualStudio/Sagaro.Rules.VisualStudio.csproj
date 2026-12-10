@@ -1,0 +1,71 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Sagaro Rules VSIX for Visual Studio 2026: a classic in-proc AsyncPackage that hosts the shared Gauge webview
+    (extensions/webview) in WebView2 tool windows and talks to the bundled `sagaro-rules serve` JSON-RPC server.
+    VS-independent logic lives in Sagaro.Rules.VisualStudio.Host (tested in tests/Sagaro.Rules.VisualStudio.Tests).
+
+    The VSIX bundles (see Bundling.targets):
+      server/   the framework-dependent server (artifacts/server/**, published from src/Sagaro.Rules.Cli)
+      webview/  extensions/webview/dist (built with npm in a pre-build step)
+      schema/   schema/sagaro-rule.schema.json
+  -->
+  <PropertyGroup>
+    <UseWPF>true</UseWPF>
+    <!-- Lets Microsoft.VSSDK.BuildTools import the VSSDK targets into this SDK-style project. -->
+    <VSSDKBuildToolsAutoSetup>true</VSSDKBuildToolsAutoSetup>
+    <Description>Sagaro Rules for Visual Studio 2026: rule editor, discovery panel and server lifecycle.</Description>
+    <GeneratePkgDefFile>true</GeneratePkgDefFile>
+    <UseCodebase>true</UseCodebase>
+    <IncludeAssemblyInVSIXContainer>true</IncludeAssemblyInVSIXContainer>
+    <IncludeDebugSymbolsInVSIXContainer>false</IncludeDebugSymbolsInVSIXContainer>
+    <!-- Don't copy referenced projects' .pdb/.xml next to them (they'd end up in the VSIX). -->
+    <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
+    <IncludeDebugSymbolsInLocalVSIXDeployment>true</IncludeDebugSymbolsInLocalVSIXDeployment>
+    <CopyBuildOutputToOutputDirectory>true</CopyBuildOutputToOutputDirectory>
+    <CopyOutputSymbolsToOutputDirectory>true</CopyOutputSymbolsToOutputDirectory>
+    <!-- F5: the experimental instance (see README). Never started by the build. -->
+    <StartAction>Program</StartAction>
+    <StartProgram>$(DevEnvDir)devenv.exe</StartProgram>
+    <StartArguments>/rootsuffix Exp</StartArguments>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- VS provides every assembly below at run time: compile against them, ship none of them. -->
+    <PackageReference Include="Microsoft.VisualStudio.SDK" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.VSSDK.BuildTools" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+    <!-- VS 2026 ships WebView2 1.0.3967.48 (Core, Wpf and the loader) in PrivateAssemblies (docs/spikes/cli-serve.md). -->
+    <PackageReference Include="Microsoft.Web.WebView2" ExcludeAssets="runtime; native; build; buildtransitive" />
+    <!-- Reached through the host library too; VS ships 2.26.66 with binding redirects up to 2.26. -->
+    <PackageReference Include="StreamJsonRpc" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- WPF's implicit usings leave out System.IO (System.Windows.Shapes.Path); this project uses System.IO.Path. -->
+    <Using Include="System.IO" />
+    <Using Include="Microsoft.VisualStudio.Threading" />
+    <Reference Include="System.Design" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Transitive dependencies of StreamJsonRpc that VS 2026 also ships (with binding redirects): not ours to ship. -->
+    <SuppressFromVsix Include="PolyType.dll;Microsoft.Bcl.HashCode.dll;System.Text.Encodings.Web.dll" />
+
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sagaro.Rules.VisualStudio.Host\Sagaro.Rules.VisualStudio.Host.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="source.extension.vsixmanifest" SubType="Designer" />
+    <VSCTCompile Include="SagaroRules.vsct" ResourceName="Menus.ctmenu" />
+    <!-- Marketplace icon and preview image: the brand assets, linked rather than copied. -->
+    <Content Include="$(SagaroRepoRoot)assets\icon\sagaro-rules-128.png" Link="Resources\sagaro-rules-128.png" IncludeInVSIX="true" VSIXSubPath="Resources" />
+    <Content Include="$(SagaroRepoRoot)assets\icon\sagaro-rules-200.png" Link="Resources\sagaro-rules-200.png" IncludeInVSIX="true" VSIXSubPath="Resources" />
+    <Content Include="Resources\LICENSE.txt" IncludeInVSIX="true" VSIXSubPath="Resources" />
+  </ItemGroup>
+
+  <Import Project="Bundling.targets" />
+
+</Project>

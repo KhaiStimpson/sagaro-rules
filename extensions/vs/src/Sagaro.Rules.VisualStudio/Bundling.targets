@@ -1,0 +1,87 @@
+<Project>
+  <!--
+    What the VSIX carries besides the extension assemblies:
+
+      webview/  extensions/webview/dist/webview.{js,css}   built here with npm (npm ci the first time)
+      server/   artifacts/server/**                         the framework-dependent `sagaro-rules` server; published
+                                                            here from src/Sagaro.Rules.Cli when missing and the CLI exists
+      schema/   schema/sagaro-rule.schema.json
+
+    Switches (msbuild /p:...):
+      SkipWebviewBuild=true        use the existing dist/ as is (it must exist)
+      SagaroServerDir=<folder>     bundle a server from somewhere else
+      RequireBundledServer=true    fail the build when there is no server to bundle (release builds)
+  -->
+  <PropertyGroup>
+    <SagaroWebviewDir>$(SagaroRepoRoot)extensions\webview\</SagaroWebviewDir>
+    <SagaroServerDir Condition="'$(SagaroServerDir)' == ''">$(SagaroRepoRoot)artifacts\server\</SagaroServerDir>
+    <SagaroServerDir>$([MSBuild]::EnsureTrailingSlash('$(SagaroServerDir)'))</SagaroServerDir>
+    <SagaroCliProject>$(SagaroRepoRoot)src\Sagaro.Rules.Cli\Sagaro.Rules.Cli.csproj</SagaroCliProject>
+    <SagaroSchemaFile>$(SagaroRepoRoot)schema\sagaro-rule.schema.json</SagaroSchemaFile>
+  </PropertyGroup>
+
+  <!-- npm ci once, then npm run build whenever the webview sources change. -->
+  <Target Name="SagaroInstallWebviewPackages"
+          Condition="'$(SkipWebviewBuild)' != 'true' And !Exists('$(SagaroWebviewDir)node_modules')">
+    <Message Importance="high" Text="Sagaro Rules: npm ci in extensions/webview" />
+    <Exec Command="npm ci --no-audit --no-fund" WorkingDirectory="$(SagaroWebviewDir)" />
+  </Target>
+
+  <ItemGroup>
+    <SagaroWebviewInput Include="$(SagaroWebviewDir)src\**\*;$(SagaroWebviewDir)scripts\build.mjs;$(SagaroWebviewDir)package.json" />
+  </ItemGroup>
+
+  <Target Name="SagaroBuildWebview"
+          BeforeTargets="BeforeBuild"
+          DependsOnTargets="SagaroInstallWebviewPackages"
+          Condition="'$(SkipWebviewBuild)' != 'true'"
+          Inputs="@(SagaroWebviewInput)"
+          Outputs="$(SagaroWebviewDir)dist\webview.js">
+    <Message Importance="high" Text="Sagaro Rules: building the webview (npm run build)" />
+    <Exec Command="npm run build" WorkingDirectory="$(SagaroWebviewDir)" />
+    <Touch Files="$(SagaroWebviewDir)dist\webview.js" />
+  </Target>
+
+  <!-- Publish the server when it isn't there yet and the CLI project exists (it lands on main separately). -->
+  <Target Name="SagaroPublishServer"
+          BeforeTargets="BeforeBuild"
+          Condition="!Exists('$(SagaroServerDir)sagaro-rules.dll') And Exists('$(SagaroCliProject)')">
+    <Message Importance="high" Text="Sagaro Rules: publishing the server to $(SagaroServerDir)" />
+    <!-- Clear the MSBuild variables VS's msbuild sets, so the dotnet CLI uses its own SDK. -->
+    <Exec Command="dotnet publish &quot;$(SagaroCliProject)&quot; -c Release -o &quot;$(SagaroServerDir.TrimEnd('\'))&quot; -p:UseAppHost=false"
+          EnvironmentVariables="MSBuildSDKsPath=;MSBuildExtensionsPath=;MSBUILD_EXE_PATH=;MSBuildLoadMicrosoftTargetsReadOnly=" />
+  </Target>
+
+  <Target Name="SagaroCheckServer" BeforeTargets="BeforeBuild" AfterTargets="SagaroPublishServer">
+    <Error Condition="'$(RequireBundledServer)' == 'true' And !Exists('$(SagaroServerDir)sagaro-rules.dll')"
+           Text="No server to bundle: $(SagaroServerDir)sagaro-rules.dll is missing. Publish src/Sagaro.Rules.Cli (see docs/cli.md)." />
+    <Message Condition="!Exists('$(SagaroServerDir)sagaro-rules.dll')" Importance="high"
+             Text="Sagaro Rules: no server at $(SagaroServerDir); the VSIX will look for sagaro-rules on PATH or the configured server path at run time." />
+  </Target>
+
+  <!-- Added at build time (dist/ and artifacts/ may not exist when the project is evaluated). -->
+  <Target Name="SagaroAddBundledFiles" BeforeTargets="GetVsixSourceItems">
+    <Error Condition="!Exists('$(SagaroWebviewDir)dist\webview.js')"
+           Text="extensions/webview/dist/webview.js is missing. Build the webview (npm ci and npm run build in extensions/webview) or drop SkipWebviewBuild." />
+    <ItemGroup>
+      <_SagaroWebviewFile Include="$(SagaroWebviewDir)dist\webview.js;$(SagaroWebviewDir)dist\webview.css" />
+      <_SagaroServerFile Include="$(SagaroServerDir)**\*" Exclude="$(SagaroServerDir)**\*.pdb" Condition="Exists('$(SagaroServerDir)sagaro-rules.dll')" />
+      <VSIXSourceItem Include="@(_SagaroWebviewFile)">
+        <VSIXSubPath>webview</VSIXSubPath>
+      </VSIXSourceItem>
+      <VSIXSourceItem Include="@(_SagaroServerFile)">
+        <VSIXSubPath>server\%(RecursiveDir)</VSIXSubPath>
+      </VSIXSourceItem>
+      <VSIXSourceItem Include="$(SagaroSchemaFile)">
+        <VSIXSubPath>schema</VSIXSubPath>
+      </VSIXSourceItem>
+    </ItemGroup>
+  </Target>
+
+  <!-- Microsoft.VisualStudio.Shell.Styles ships a CsWin32 NativeMethods.txt as package content; it isn't ours to ship. -->
+  <Target Name="SagaroDropPackageContent" BeforeTargets="GetVsixSourceItems">
+    <ItemGroup>
+      <Content Remove="@(Content)" Condition="'%(Filename)%(Extension)' == 'NativeMethods.txt'" />
+    </ItemGroup>
+  </Target>
+</Project>

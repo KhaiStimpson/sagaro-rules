@@ -1,0 +1,25 @@
+<Project>
+  <!-- Central package management for the Visual Studio extension. This file stops MSBuild's upward search, so the repo
+       root Directory.Packages.props (Roslyn, xunit.v3 for net10.0) does not apply here. A PR that adds a package says
+       why in one line. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup Label="Visual Studio">
+    <!-- The VS 2026 (18.x) SDK. 18.11 is the first that depends on StreamJsonRpc 2.26.66, the version VS 2026 ships. -->
+    <PackageVersion Include="Microsoft.VisualStudio.SDK" Version="18.11.1036" />
+    <PackageVersion Include="Microsoft.VSSDK.BuildTools" Version="18.11.1098" />
+    <!-- VSTHRD rules for the VS-independent host library too (the SDK brings them to the VSIX project). -->
+    <PackageVersion Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.7.65" />
+    <!-- Compile-time only in the VSIX (ExcludeAssets="runtime"): VS 2026 ships exactly these in PrivateAssemblies
+         (docs/spikes/cli-serve.md). Never raise them above what VS ships. -->
+    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.3967.48" />
+    <PackageVersion Include="StreamJsonRpc" Version="2.26.66" />
+  </ItemGroup>
+
+  <ItemGroup Label="Testing">
+    <PackageVersion Include="Shouldly" Version="4.3.0" />
+    <PackageVersion Include="xunit.v3" Version="4.0.2" />
+  </ItemGroup>
+</Project>

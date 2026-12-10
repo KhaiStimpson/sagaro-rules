@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests for the VS-independent host logic (src/Sagaro.Rules.VisualStudio.Host) on .NET Framework 4.8, the runtime
+    VS 2026 loads the extension on. xunit.v3 (in-process runner, Microsoft.Testing.Platform): run with
+    dotnet test (project extensions/vs/tests/Sagaro.Rules.VisualStudio.Tests) or the built exe directly.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Shouldly" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Sagaro.Rules.VisualStudio.Host\Sagaro.Rules.VisualStudio.Host.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Shouldly" />
+  </ItemGroup>
+
+</Project>

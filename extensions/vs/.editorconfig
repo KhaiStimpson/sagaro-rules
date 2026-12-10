@@ -1,0 +1,11 @@
+# Visual Studio extension: the root .editorconfig applies; these sections only relax what net48/VSSDK code needs.
+
+# Tests: the same relaxations as the root's [tests/**.cs] (which only matches the repo-root tests/ folder).
+[tests/**.cs]
+dotnet_naming_rule.async_methods_end_in_async.severity = none
+dotnet_naming_rule.types_and_members_pascal.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA2007.severity = none
+dotnet_diagnostic.VSTHRD200.severity = none   # test methods don't take the Async suffix

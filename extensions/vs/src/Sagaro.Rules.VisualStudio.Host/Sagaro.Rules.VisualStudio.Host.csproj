@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Everything in the extension that doesn't need Visual Studio: finding and launching the server, the JSON-RPC
+    connection, routing between the webview bridge and the server, the page HTML, theme mapping, csproj touching,
+    range and path conversion. The VSIX project adds the VS glue (package, tool window, commands, status bar).
+    Kept free of VS assemblies so tests/Sagaro.Rules.VisualStudio.Tests can cover it on plain net48.
+  -->
+  <PropertyGroup>
+    <Description>VS-independent host logic for the Sagaro Rules Visual Studio extension.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="StreamJsonRpc" />
+    <PackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sagaro.Rules.VisualStudio.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Menus and commands. IDs must match PackageIds.cs. -->
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <Extern href="stdidcmd.h" />
+  <Extern href="vsshlids.h" />
+  <Include href="KnownImageIds.vsct" />
+
+  <Commands package="guidSagaroRulesPackage">
+    <Menus>
+      <!-- Extensions > Sagaro Rules -->
+      <Menu guid="guidSagaroRulesCmdSet" id="SagaroExtensionsMenu" priority="0x0100" type="Menu">
+        <Parent guid="guidSagaroRulesCmdSet" id="ExtensionsMenuGroup" />
+        <Strings>
+          <ButtonText>Sagaro Rules</ButtonText>
+        </Strings>
+      </Menu>
+      <!-- Editor context menu > Sagaro Rules -->
+      <Menu guid="guidSagaroRulesCmdSet" id="SagaroContextMenu" priority="0x0100" type="Menu">
+        <Parent guid="guidSagaroRulesCmdSet" id="ContextMenuGroup" />
+        <Strings>
+          <ButtonText>Sagaro Rules</ButtonText>
+        </Strings>
+      </Menu>
+    </Menus>
+
+    <Groups>
+      <Group guid="guidSagaroRulesCmdSet" id="ExtensionsMenuGroup" priority="0x0600">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_EXTENSIONS" />
+      </Group>
+      <Group guid="guidSagaroRulesCmdSet" id="SagaroAuthoringGroup" priority="0x0100">
+        <Parent guid="guidSagaroRulesCmdSet" id="SagaroExtensionsMenu" />
+      </Group>
+      <Group guid="guidSagaroRulesCmdSet" id="SagaroServerGroup" priority="0x0200">
+        <Parent guid="guidSagaroRulesCmdSet" id="SagaroExtensionsMenu" />
+      </Group>
+      <Group guid="guidSagaroRulesCmdSet" id="ContextMenuGroup" priority="0x0700">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_CODEWIN" />
+      </Group>
+      <Group guid="guidSagaroRulesCmdSet" id="ContextSubMenuGroup" priority="0x0100">
+        <Parent guid="guidSagaroRulesCmdSet" id="SagaroContextMenu" />
+      </Group>
+    </Groups>
+
+    <Buttons>
+      <Button guid="guidSagaroRulesCmdSet" id="CreateRuleFromSelection" priority="0x0100" type="Button">
+        <Parent guid="guidSagaroRulesCmdSet" id="SagaroAuthoringGroup" />
+        <Icon guid="ImageCatalogGuid" id="CodeInformationRule" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Create Rule from Selection…</ButtonText>
+          <CanonicalName>SagaroRules.CreateRuleFromSelection</CanonicalName>
+          <LocCanonicalName>SagaroRules.CreateRuleFromSelection</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidSagaroRulesCmdSet" id="CreateRule" priority="0x0200" type="Button">
+        <Parent guid="guidSagaroRulesCmdSet" id="SagaroAuthoringGroup" />
+        <Icon guid="ImageCatalogGuid" id="NewItem" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Create Rule…</ButtonText>
+          <CanonicalName>SagaroRules.CreateRule</CanonicalName>
+          <LocCanonicalName>SagaroRules.CreateRule</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidSagaroRulesCmdSet" id="ShowSuggestions" priority="0x0300" type="Button">
+        <Parent guid="guidSagaroRulesCmdSet" id="SagaroAuthoringGroup" />
+        <Icon guid="ImageCatalogGuid" id="IntellisenseLightBulb" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Show Suggestions</ButtonText>
+          <CanonicalName>SagaroRules.ShowSuggestions</CanonicalName>
+          <LocCanonicalName>SagaroRules.ShowSuggestions</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidSagaroRulesCmdSet" id="AddSchemaLines" priority="0x0400" type="Button">
+        <Parent guid="guidSagaroRulesCmdSet" id="SagaroAuthoringGroup" />
+        <Strings>
+          <ButtonText>Add YAML Schema Line to Rule Files</ButtonText>
+          <CanonicalName>SagaroRules.AddSchemaLines</CanonicalName>
+          <LocCanonicalName>SagaroRules.AddSchemaLines</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidSagaroRulesCmdSet" id="RestartServer" priority="0x0100" type="Button">
+        <Parent guid="guidSagaroRulesCmdSet" id="SagaroServerGroup" />
+        <Icon guid="ImageCatalogGuid" id="Restart" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Restart Server</ButtonText>
+          <CanonicalName>SagaroRules.RestartServer</CanonicalName>
+          <LocCanonicalName>SagaroRules.RestartServer</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidSagaroRulesCmdSet" id="ReloadProjects" priority="0x0200" type="Button">
+        <Parent guid="guidSagaroRulesCmdSet" id="SagaroServerGroup" />
+        <Icon guid="ImageCatalogGuid" id="Refresh" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Reload Projects</ButtonText>
+          <CanonicalName>SagaroRules.ReloadProjects</CanonicalName>
+          <LocCanonicalName>SagaroRules.ReloadProjects</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidSagaroRulesCmdSet" id="ShowOutput" priority="0x0300" type="Button">
+        <Parent guid="guidSagaroRulesCmdSet" id="SagaroServerGroup" />
+        <Icon guid="ImageCatalogGuid" id="Output" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Show Server Output</ButtonText>
+          <CanonicalName>SagaroRules.ShowOutput</CanonicalName>
+          <LocCanonicalName>SagaroRules.ShowOutput</LocCanonicalName>
+        </Strings>
+      </Button>
+    </Buttons>
+  </Commands>
+
+  <CommandPlacements>
+    <!-- The same command in the editor's context menu. -->
+    <CommandPlacement guid="guidSagaroRulesCmdSet" id="CreateRuleFromSelection" priority="0x0100">
+      <Parent guid="guidSagaroRulesCmdSet" id="ContextSubMenuGroup" />
+    </CommandPlacement>
+  </CommandPlacements>
+
+  <Symbols>
+    <GuidSymbol name="guidSagaroRulesPackage" value="{e62c2239-0647-4ac3-a5d3-b00fad32a693}" />
+    <GuidSymbol name="guidSagaroRulesCmdSet" value="{fe5ae181-30e5-4c97-b45e-ceb3e528564e}">
+      <IDSymbol name="SagaroExtensionsMenu" value="0x1000" />
+      <IDSymbol name="SagaroContextMenu" value="0x1001" />
+      <IDSymbol name="ExtensionsMenuGroup" value="0x1100" />
+      <IDSymbol name="SagaroAuthoringGroup" value="0x1101" />
+      <IDSymbol name="SagaroServerGroup" value="0x1102" />
+      <IDSymbol name="ContextMenuGroup" value="0x1103" />
+      <IDSymbol name="ContextSubMenuGroup" value="0x1104" />
+      <IDSymbol name="CreateRuleFromSelection" value="0x0100" />
+      <IDSymbol name="CreateRule" value="0x0101" />
+      <IDSymbol name="ShowSuggestions" value="0x0102" />
+      <IDSymbol name="RestartServer" value="0x0103" />
+      <IDSymbol name="ReloadProjects" value="0x0104" />
+      <IDSymbol name="AddSchemaLines" value="0x0105" />
+      <IDSymbol name="ShowOutput" value="0x0106" />
+    </GuidSymbol>
+  </Symbols>
+</CommandTable>
