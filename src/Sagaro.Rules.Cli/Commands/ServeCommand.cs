@@ -17,7 +17,7 @@ internal static class ServeCommand
                 return ExitCodes.UsageError;
             }
 
-            return await SagaroServer.RunAsync(env.ProtocolInput, env.ProtocolOutput, env.Error, cancellationToken).ConfigureAwait(false);
+            return await SagaroServer.RunAsync(env.ProtocolInput, env.ProtocolOutput, env.Error, env.Store, cancellationToken).ConfigureAwait(false);
         });
         return command;
     }

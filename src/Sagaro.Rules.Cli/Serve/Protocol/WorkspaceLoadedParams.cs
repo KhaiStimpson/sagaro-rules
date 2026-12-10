@@ -18,4 +18,17 @@ internal sealed class WorkspaceLoadedParams
 
     /// <summary>Projects that didn't load fully (not restored or built), by path.</summary>
     public List<string>? ProjectsNotLoaded { get; set; }
+
+    /// <summary>Protocol 2: the user store's folder and this repo's key in it, when the store is on.</summary>
+    public StoreInfoDto? Store { get; set; }
+}
+
+/// <summary>Protocol 2: where the user store is, and the key this repo's store rules are under.</summary>
+internal sealed class StoreInfoDto
+{
+    public string Home { get; set; } = "";
+
+    public string RepoKey { get; set; } = "";
+
+    public string RepoRoot { get; set; } = "";
 }

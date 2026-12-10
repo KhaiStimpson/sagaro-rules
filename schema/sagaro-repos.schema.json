@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-repos.schema.json",
+  "title": "Sagaro Rules store index",
+  "description": "~/.sagaro/repos.yaml: the repos the user store knows, by key (the normalized origin URL, or local/<hash> without one), with a friendly name and the clone paths seen. The tools keep it up to date. See docs/store.md.",
+  "type": "object",
+  "propertyNames": {
+    "pattern": "^(?!(.*/)?\\.{1,2}(/|$))[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)+$"
+  },
+  "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "paths"
+    ],
+    "properties": {
+      "name": {
+        "description": "A friendly name (the last part of the key).",
+        "type": "string"
+      },
+      "paths": {
+        "description": "Clones and worktrees of this repo seen by the tools (forward slashes).",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "uniqueItems": true
+      }
+    }
+  },
+  "examples": [
+    {
+      "github.com/contoso/shop": {
+        "name": "shop",
+        "paths": [
+          "C:/src/shop",
+          "C:/wt/shop-feature"
+        ]
+      },
+      "local/0123456789abcdef": {
+        "name": "0123456789abcdef",
+        "paths": [
+          "/home/me/scratch"
+        ]
+      }
+    }
+  ]
+}

@@ -209,8 +209,15 @@ public static class RuleFileWriter
     /// <summary><c>SR0042-use-isblank-instead-of-string-isnullorwhitespace.yaml</c></summary>
     public static string FileName(string id, string title) => $"{id}-{Slug(title)}.yaml";
 
-    /// <summary>The lowest id not used by any of <paramref name="existingRuleFiles"/> (paths or file names).</summary>
-    public static string NextFreeId(IEnumerable<string> existingRuleFiles)
+    /// <summary>The lowest repo id (<c>SR0001</c>-<c>SR3999</c>) not used by any of <paramref name="existingRuleFiles"/> (paths or file names).</summary>
+    public static string NextFreeId(IEnumerable<string> existingRuleFiles) => NextFreeId(existingRuleFiles, RuleLayer.Repo);
+
+    /// <summary>
+    /// The lowest id not used by any of <paramref name="existingRuleFiles"/> (paths, file names or ids) in the range for
+    /// <paramref name="layer"/>: <c>SR0001</c>-<c>SR3999</c> in the repo, <c>SR4000</c>-<c>SR4999</c> in the store.
+    /// When the range is full, the last id in it (which then fails as a duplicate, with a message saying so).
+    /// </summary>
+    public static string NextFreeId(IEnumerable<string> existingRuleFiles, RuleLayer layer)
     {
         HashSet<int> used = [];
         foreach (string file in existingRuleFiles)
@@ -222,8 +229,9 @@ public static class RuleFileWriter
             }
         }
 
-        int next = RuleIds.PoolFirst;
-        while (used.Contains(next))
+        (int first, int last) = RuleIds.RangeFor(RuleLayers.IsStore(layer));
+        int next = first;
+        while (used.Contains(next) && next < last)
         {
             next++;
         }

@@ -11,7 +11,7 @@ internal sealed class RuleSummary
 
     public string Path { get; set; } = "";
 
-    /// <summary>repo | project.</summary>
+    /// <summary>global | userRepo | userProject (the user store; protocol 2) | repo | project.</summary>
     public string Layer { get; set; } = "";
 
     public bool Enabled { get; set; } = true;
@@ -24,4 +24,7 @@ internal sealed class RuleSummary
 
     /// <summary>Rule files that win over this one (same id, more specific layer).</summary>
     public List<string>? OverriddenBy { get; set; }
+
+    /// <summary>Protocol 2: for a store rule an in-repo rule hides (same id, or the same rule), that rule's file.</summary>
+    public string? ShadowedBy { get; set; }
 }

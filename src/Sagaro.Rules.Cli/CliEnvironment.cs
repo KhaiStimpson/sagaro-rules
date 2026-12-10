@@ -1,3 +1,6 @@
+using Sagaro.Rules.Cli.Git;
+using Sagaro.Rules.Cli.Store;
+
 namespace Sagaro.Rules.Cli;
 
 /// <summary>
@@ -6,8 +9,9 @@ namespace Sagaro.Rules.Cli;
 /// </summary>
 internal sealed class CliEnvironment
 {
-    public CliEnvironment(TextWriter output, TextWriter error, string currentDirectory, bool useColor = false, Stream? protocolInput = null, Stream? protocolOutput = null)
+    public CliEnvironment(TextWriter output, TextWriter error, string currentDirectory, bool useColor = false, Stream? protocolInput = null, Stream? protocolOutput = null, string? storeHome = null)
     {
+        StoreHome = storeHome;
         Output = output;
         Error = error;
         CurrentDirectory = currentDirectory;
@@ -24,6 +28,33 @@ internal sealed class CliEnvironment
 
     public bool UseColor { get; }
 
+    /// <summary>
+    /// The user store's folder (<c>SAGARO_HOME</c> or <c>~/.sagaro</c>), or null when the store is off for this run
+    /// (<c>--no-store</c>, <c>SAGARO_NO_STORE=1</c>; tests pass their own folder or none).
+    /// </summary>
+    public string? StoreHome { get; }
+
+    /// <summary>The user store, or null when it is off (no home, or <c>store.enabled: false</c> in its config).</summary>
+    public UserStore? Store
+    {
+        get
+        {
+            if (StoreHome is null)
+            {
+                return null;
+            }
+
+            UserStore store = new(StoreHome);
+            return store.UserSettings.StoreEnabled ? store : null;
+        }
+    }
+
+    /// <summary><c>promote --pr</c>: opens the PR (git and gh; tests swap in a fake).</summary>
+    public IRulePullRequests PullRequests { get; init; } = new GitHubRulePullRequests();
+
+    /// <summary>The same environment with the store switched off (<c>--no-store</c>).</summary>
+    public CliEnvironment WithoutStore() => new(Output, Error, CurrentDirectory, UseColor, ProtocolInput, ProtocolOutput, storeHome: null) { PullRequests = PullRequests };
+
     /// <summary>serve: the JSON-RPC input (stdin unless a test passes a pipe).</summary>
     public Stream? ProtocolInput { get; }
 
@@ -35,7 +66,8 @@ internal sealed class CliEnvironment
         bool color = protocolOutput is null
             && !Console.IsOutputRedirected
             && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR"));
-        return new CliEnvironment(Console.Out, Console.Error, Directory.GetCurrentDirectory(), color, protocolOutput is null ? null : Console.OpenStandardInput(), protocolOutput);
+        string? storeHome = Environment.GetEnvironmentVariable("SAGARO_NO_STORE") is "1" or "true" ? null : UserStore.DefaultHome();
+        return new CliEnvironment(Console.Out, Console.Error, Directory.GetCurrentDirectory(), color, protocolOutput is null ? null : Console.OpenStandardInput(), protocolOutput, storeHome);
     }
 
     /// <summary><paramref name="text"/> in a colour on a terminal; the text itself always says the same thing.</summary>

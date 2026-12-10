@@ -9,7 +9,7 @@ internal sealed class InitializeParams
     /// <summary>vscode | vs | cli.</summary>
     public string ClientName { get; set; } = "";
 
-    /// <summary>The protocol version the client speaks (1).</summary>
+    /// <summary>The protocol version the client speaks (1 or 2; 2 sees the user store's layers).</summary>
     public int ProtocolVersion { get; set; }
 
     /// <summary>True: the server watches the file system itself (VS). False: the client forwards changes (VS Code).</summary>

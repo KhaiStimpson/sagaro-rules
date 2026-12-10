@@ -17,7 +17,7 @@ internal static class DiscoveryService
         HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
         foreach (Project project in workspace.ProjectsIn(solution))
         {
-            foreach (RuleFile file in ProjectRules.FilesFor(project))
+            foreach (RuleFile file in workspace.Rules.FilesFor(project))
             {
                 if (seen.Add(file.Path) && RuleParser.Parse(file.Path, file.Text).Rule is { Enabled: true } rule)
                 {
@@ -28,7 +28,7 @@ internal static class DiscoveryService
 
         if (!includeDismissed)
         {
-            options.DismissedIds.UnionWith(Dismissed(workspace.Root));
+            options.DismissedIds.UnionWith(Dismissed(workspace));
         }
 
         return await DiscoveryRunner.RunAsync(workspace.WithoutAnalyzerProjects(solution), options, cancellationToken).ConfigureAwait(false);
@@ -37,10 +37,33 @@ internal static class DiscoveryService
     public static IReadOnlySet<string> Dismissed(string root) =>
         new HashSet<string>(DismissalFile.ReadFromRepo(root).Select(d => d.Id), StringComparer.Ordinal);
 
-    /// <summary>Adds (or replaces) an entry in <c>&lt;root&gt;/.sagaro/dismissed.yaml</c>; returns the file's path.</summary>
+    /// <summary>The dismissed ids in the repo's <c>.sagaro/dismissed.yaml</c> and the store's <c>repos/&lt;key&gt;/dismissed.yaml</c>.</summary>
+    public static IReadOnlySet<string> Dismissed(LoadedWorkspace workspace)
+    {
+        HashSet<string> ids = new(Dismissed(workspace.Root), StringComparer.Ordinal);
+        if (workspace.Rules.StoreDismissedFile is { } store && File.Exists(store))
+        {
+            ids.UnionWith(DismissalFile.Parse(File.ReadAllText(store)).Select(d => d.Id));
+        }
+
+        return ids;
+    }
+
     /// <summary><c>&lt;root&gt;/.sagaro/dismissed.yaml</c>.</summary>
     public static string DismissalPath(string root) => Path.Combine(root, ".sagaro", "dismissed.yaml");
 
+    /// <summary>Adds (or replaces) an entry in the store's <c>dismissed.yaml</c> for this repo; returns the file's path.</summary>
+    public static string DismissInStore(LoadedWorkspace workspace, Suggestion suggestion, string? reason)
+    {
+        string path = workspace.Rules.StoreDismissedFile ?? throw new InvalidOperationException("The user store is switched off.");
+        string? existing = File.Exists(path) ? File.ReadAllText(path) : null;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, DismissalFile.Dismiss(existing, DismissedSuggestion.From(suggestion, Environment.UserName, reason)));
+        workspace.Rules.Store!.Remember(workspace.Rules.Repo!);
+        return path;
+    }
+
+    /// <summary>Adds (or replaces) an entry in <c>&lt;root&gt;/.sagaro/dismissed.yaml</c>; returns the file's path.</summary>
     public static string Dismiss(string root, Suggestion suggestion, string? reason)
     {
         string path = DismissalPath(root);

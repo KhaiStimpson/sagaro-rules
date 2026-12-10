@@ -1,4 +1,5 @@
 using System.Text;
+using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Testing;
@@ -32,6 +33,9 @@ public sealed class RuleBuilder
     private string? _withAttribute;
     private string _folder = TestPaths.RepoRules;
     private string? _fileName;
+
+    private RuleLayer? _layer;
+    private string? _baseDirectory;
 
     public string Path => _folder + (_fileName ?? $"{_id}-rule.yaml");
 
@@ -263,7 +267,27 @@ public sealed class RuleBuilder
         return yaml.ToString();
     }
 
-    public RuleFile ToRuleFile() => new(Path, ToYaml());
+    public RuleFile ToRuleFile() => new(Path, ToYaml(), _layer, _baseDirectory);
+
+    /// <summary>A store rule: global, user repo or user project layer, in a store-shaped folder under <see cref="TestPaths.StoreRoot"/>.</summary>
+    public RuleBuilder InStore(RuleLayer layer)
+    {
+        _layer = layer;
+        _baseDirectory = layer == RuleLayer.UserProject ? TestPaths.ProjectDirectory : TestPaths.RepoRoot;
+        return InFolder(layer switch
+        {
+            RuleLayer.Global => TestPaths.StoreRoot + @"global\rules\",
+            RuleLayer.UserRepo => TestPaths.StoreRoot + @"repos\github.com\owner\repo\rules\",
+            _ => TestPaths.StoreRoot + @"repos\github.com\owner\repo\projects\src\Test\rules\",
+        });
+    }
+
+    /// <summary>Loads the file at <paramref name="layer"/> (the default is from its path).</summary>
+    public RuleBuilder AtLayer(RuleLayer layer)
+    {
+        _layer = layer;
+        return this;
+    }
 
     private static void AppendIfSet(StringBuilder yaml, string key, string? value)
     {

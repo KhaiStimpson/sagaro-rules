@@ -5,7 +5,7 @@ internal sealed class ReadRuleResult
 {
     public RuleDraftDto Draft { get; set; } = new();
 
-    /// <summary>repo | project.</summary>
+    /// <summary>repo | project, or (protocol 2) global | userRepo | userProject.</summary>
     public string Layer { get; set; } = "repo";
 
     /// <summary>The csproj for a project rule; null for a repo rule.</summary>

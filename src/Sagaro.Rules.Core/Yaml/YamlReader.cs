@@ -503,7 +503,7 @@ internal sealed class YamlReader
                 return i;
             }
 
-            if (!(char.IsLetterOrDigit(c) || c is '_' or '-' or '.'))
+            if (!(char.IsLetterOrDigit(c) || c is '_' or '-' or '.' or '/' or '~'))
             {
                 return -1;
             }

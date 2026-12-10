@@ -14,4 +14,7 @@ public static class TestPaths
 
     /// <summary>Project-level rules (overrides a repo rule with the same id).</summary>
     public const string ProjectRules = ProjectDirectory + @".sagaro\rules\";
+
+    /// <summary>A user store (<c>~/.sagaro</c>) outside the repo.</summary>
+    public const string StoreRoot = @"C:\Users\dev\.sagaro\";
 }

@@ -37,7 +37,7 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
 
     private static void OnCompilationStart(CompilationStartAnalysisContext start)
     {
-        ImmutableArray<RuleFile> files = RuleLoader.ReadRuleFiles(start.Options.AdditionalFiles, start.CancellationToken);
+        ImmutableArray<RuleFile> files = RuleLoader.ReadRuleFiles(start.Options.AdditionalFiles, start.Options.AnalyzerConfigOptionsProvider, start.CancellationToken);
         if (files.IsEmpty)
         {
             return;
@@ -46,7 +46,7 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
         CompiledRuleSet rules = CompiledRuleSetCache.GetOrCreate(files);
         Dictionary<Rule, DiagnosticDescriptor> descriptors = DescriptorsByRuleSet.GetValue(rules, CreateDescriptors);
         string? assemblyName = start.Compilation.AssemblyName;
-        BaselineSet baselines = BaselineSet.FromAdditionalFiles(start.Options.AdditionalFiles, start.CancellationToken);
+        BaselineSet baselines = BaselineSet.FromAdditionalFiles(start.Options.AdditionalFiles, start.Options.AnalyzerConfigOptionsProvider, start.CancellationToken);
 
         if (descriptors.Count > 0)
         {

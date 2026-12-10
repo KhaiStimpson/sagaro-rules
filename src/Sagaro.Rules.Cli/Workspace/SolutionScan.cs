@@ -14,7 +14,8 @@ internal static class SolutionScan
     public static async IAsyncEnumerable<DocumentFindings> RunAsync(
         IReadOnlyList<Project> projects,
         Func<Project, CompiledRuleSet> rulesFor,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken,
+        Func<string, bool>? include = null)
     {
         HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
         foreach (Project project in projects)
@@ -27,7 +28,7 @@ internal static class SolutionScan
 
             foreach (Document document in project.Documents.OrderBy(d => d.FilePath, StringComparer.OrdinalIgnoreCase))
             {
-                if (document.FilePath is not { } path || IsGenerated(path) || !seen.Add(path))
+                if (document.FilePath is not { } path || IsGenerated(path) || (include is not null && !include(path)) || !seen.Add(path))
                 {
                     continue;
                 }

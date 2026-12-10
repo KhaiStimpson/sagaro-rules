@@ -1,0 +1,69 @@
+using Newtonsoft.Json.Linq;
+using Sagaro.Rules.Cli.Tests.Infrastructure;
+
+namespace Sagaro.Rules.Cli.Tests;
+
+/// <summary>Protocol 2 (docs/protocol.md): the user store's layers in listRules, createRule and readRule; v1 clients don't see them.</summary>
+[Trait("Category", "Integration")]
+public sealed class ServeStoreTests(SharedStoreShop shop) : IClassFixture<SharedStoreShop>
+{
+    [Fact]
+    public async Task Given_a_v2_client_When_listing_rules_Then_store_rules_come_with_their_layers_and_shadowing()
+    {
+        await using ServeClient serve = ServeClient.StartWithStore(shop.Store.Home);
+        JToken initialized = await InitializeAsync(serve, shop.Repo.Root, protocolVersion: 2);
+        JToken loaded = serve.Next("sagaro/workspaceLoaded");
+
+        JToken rules = await serve.RequestAsync("listRules", new { });
+
+        initialized["protocolVersion"]!.Value<int>().ShouldBe(2);
+        initialized["capabilities"]!["storeLayers"]!.Value<bool>().ShouldBeTrue();
+        initialized["capabilities"]!["layers"]!.Values<string>().ShouldBe(["global", "userRepo", "userProject", "repo", "project"]);
+        loaded["store"]!["repoKey"]!.Value<string>().ShouldBe("github.com/contoso/shop");
+        Dictionary<string, string> layers = rules["rules"]!.ToDictionary(r => r["path"]!.Value<string>()!.Replace('\\', '/').Split('/')[^1], r => r["layer"]!.Value<string>()!);
+        layers["SR4001-rule.yaml"].ShouldBe("global");
+        layers["SR4002-rule.yaml"].ShouldBe("userRepo");
+        layers["SR4003-rule.yaml"].ShouldBe("userProject");
+        layers["SR0003-no-new-httpclient.yaml"].ShouldBe("project");
+        rules["rules"]!.Single(r => r["path"]!.Value<string>()!.EndsWith("SR0002-rule.yaml", StringComparison.Ordinal))["shadowedBy"]!.Value<string>()!.ShouldEndWith("SR0002-no-datetime-now.yaml");
+    }
+
+    [Fact]
+    public async Task Given_a_v1_client_When_listing_rules_Then_it_sees_only_repo_and_project_rules()
+    {
+        await using ServeClient serve = ServeClient.StartWithStore(shop.Store.Home);
+        JToken initialized = await InitializeAsync(serve, shop.Repo.Root, protocolVersion: 1);
+
+        JToken rules = await serve.RequestAsync("listRules", new { });
+
+        initialized["protocolVersion"]!.Value<int>().ShouldBe(1);
+        initialized["capabilities"]!["layers"]!.Values<string>().ShouldBe(["repo", "project"]);
+        rules["rules"]!.Select(r => r["layer"]!.Value<string>()).Distinct().Order().ShouldBe(["project", "repo"]);
+    }
+
+    [Fact]
+    public async Task Given_a_draft_and_a_store_layer_When_creating_Then_it_is_written_to_the_store_with_a_store_id_and_reads_back_with_its_layer()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        await repo.InitGitAsync();
+        using StoreHome store = new();
+        await using ServeClient serve = ServeClient.StartWithStore(store.Home);
+        await InitializeAsync(serve, repo.Root, protocolVersion: 2);
+
+        JToken created = await serve.RequestAsync("createRule", new
+        {
+            draft = new { title = "No Console.WriteLine", match = "System.Console.WriteLine($x$)" },
+            layer = "userProject",
+            projectPath = repo.PathOf("src/Shop.Web/Shop.Web.csproj"),
+        });
+        JToken read = await serve.RequestAsync("readRule", new { path = created["path"]!.Value<string>() });
+
+        created["id"]!.Value<string>().ShouldBe("SR4000");
+        created["path"]!.Value<string>()!.Replace('\\', '/').ShouldEndWith("repos/github.com/contoso/shop/projects/src/Shop.Web/rules/SR4000-no-console-writeline.yaml");
+        read["layer"]!.Value<string>().ShouldBe("userProject");
+        read["projectPath"]!.Value<string>()!.ShouldEndWith("Shop.Web.csproj");
+    }
+
+    private static async Task<JToken> InitializeAsync(ServeClient serve, string root, int protocolVersion) =>
+        await serve.RequestAsync("initialize", new { workspace = root, clientName = "cli", protocolVersion, watchFiles = false, warmUp = false });
+}
