@@ -184,6 +184,16 @@ const scenarios = [
     },
   },
   {
+    name: "status-partial-projects",
+    query: "view=discovery&server=partial",
+    sizes: ["wide"],
+    act: async (p) => {
+      await p.getByText("4 suggestions").waitFor();
+      await p.getByRole("button", { name: "Show projects" }).click();
+      await p.waitForTimeout(200);
+    },
+  },
+  {
     name: "status-failed",
     query: "view=create&server=failed&fail=previewMatches",
     sizes: ["wide"],

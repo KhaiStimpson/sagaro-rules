@@ -207,7 +207,6 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
                     <button
                       type="button"
                       class="g-entity g-entity--sans rule-file"
-                      title={rule.path}
                       aria-describedby={titleId}
                       onClick={() => open(rule.path)}
                     >
