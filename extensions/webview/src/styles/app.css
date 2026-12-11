@@ -23,6 +23,7 @@ h3 {
   color: var(--gauge-fg-0);
   font-weight: 600;
 }
+/* The pane heading: the kit's pane-heading size (components.css .g-pane-h > h2/h3). One h1 per document. */
 .g-pane-h > h1 {
   font-size: 14px;
 }
@@ -93,7 +94,7 @@ code {
 .field > label,
 .field > .label {
   color: var(--gauge-fg-2);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .field .g-field {
   width: 100%;
@@ -111,7 +112,7 @@ code {
 }
 .field-error {
   color: var(--gauge-fg-1);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .g-field[aria-invalid="true"] {
   border-color: var(--gauge-crit);
@@ -125,15 +126,10 @@ code {
   background: var(--gauge-bg-2);
   color: var(--gauge-fg-2);
 }
+/* Size and padding come from the kit's textarea.g-field (64px, 8px 10px). */
 textarea.code-input {
-  min-height: 44px;
   font-family: var(--gauge-mono);
   font-size: 12px;
-  line-height: 1.45;
-}
-textarea.code-input.short {
-  min-height: 26px;
-  padding: 3px 8px;
 }
 input[type="radio"] {
   accent-color: var(--gauge-accent);
@@ -159,7 +155,7 @@ input[type="radio"] {
   flex-direction: column;
   gap: 6px;
   color: var(--gauge-fg-2);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .loading .g-progress {
   max-width: 240px;
@@ -234,7 +230,7 @@ code.ph {
 .save-status {
   margin-right: auto;
   color: var(--gauge-fg-2);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .save-status strong {
   color: var(--gauge-fg-0);
@@ -290,7 +286,7 @@ details.scope .hint {
 }
 .preview-h h2 {
   color: var(--gauge-fg-2);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .preview-summary {
   color: var(--gauge-fg-0);
@@ -329,7 +325,7 @@ details.scope .hint {
   gap: 8px;
   padding: 4px 10px;
   background: var(--gauge-bg-2);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .file-name {
   color: var(--gauge-fg-0);
@@ -406,7 +402,7 @@ details.scope .hint {
   padding: 6px 10px;
   border-top: 1px solid var(--gauge-line);
   color: var(--gauge-fg-2);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .pattern-errors {
   display: flex;
@@ -536,7 +532,7 @@ fieldset.ambiguity legend {
 }
 .inline-label {
   color: var(--gauge-fg-2);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .suggestions {
   margin: 0;
@@ -561,7 +557,7 @@ fieldset.ambiguity legend {
 }
 .suggestion-kind {
   color: var(--gauge-fg-2);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .suggestion-count {
   margin-left: auto;
@@ -681,9 +677,23 @@ fieldset.layer-field > legend {
   padding: 10px 14px;
   border-bottom: 1px solid var(--gauge-line);
 }
-.rule-item.is-focus {
-  background: var(--gauge-bg-2);
+/* The rule the host asked for (from a diagnostic) is the view's one selected record: Gauge selection, as
+   .g-table tr.is-selected in components.css. The focus ring (2px accent, 2px offset) stays distinct. */
+.rule-item.is-selected {
+  background: var(--gauge-sel);
+  color: var(--gauge-sel-fg);
   box-shadow: inset 2px 0 var(--gauge-sel-edge);
+}
+.rule-item.is-selected
+  :is(h2, .rule-id, .rule-status, .rule-projects, .rule-layer, .hint, .g-entity, .g-sev) {
+  color: var(--gauge-sel-fg);
+  text-decoration-color: currentColor;
+}
+.rule-item.is-selected .g-sev--warn {
+  color: var(--gauge-sel-warn);
+}
+.rule-item.is-selected .g-sev--crit {
+  color: var(--gauge-sel-crit);
 }
 .rule-h {
   display: flex;
@@ -699,16 +709,10 @@ fieldset.layer-field > legend {
   color: var(--gauge-fg-1);
   font-weight: 400;
 }
-.layer-badge {
-  padding: 0 6px;
-  border: 1px solid var(--gauge-line-2);
-  border-radius: var(--gauge-r-3);
-  color: var(--gauge-fg-1);
-  font-size: 11.5px;
+.rule-layer {
+  color: var(--gauge-fg-2);
+  font-size: 12px;
   white-space: nowrap;
-}
-.layer-badge.is-store {
-  border-style: dashed;
 }
 .rule-status {
   color: var(--gauge-fg-1);
@@ -734,15 +738,15 @@ fieldset.layer-field > legend {
 
 /* Status strip */
 
+/* Gauge's status bar sets the size: padding 0 12px, min-height 24px including its 1px top line (standard §3). */
 .status-strip {
-  padding: 2px 12px;
+  font-variant-numeric: tabular-nums;
 }
 .status-line {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  min-height: 22px;
 }
 .status-strip .g-sev {
   font-size: 11.5px;
@@ -751,7 +755,7 @@ fieldset.layer-field > legend {
   width: 140px;
 }
 .status-strip .g-mono {
-  font-size: 11px;
+  font-size: 11.5px;
 }
 .g-btn.status-btn {
   min-height: 20px;
@@ -789,5 +793,14 @@ fieldset.layer-field > legend {
   }
   .match-row:hover {
     outline: 1px solid Highlight;
+  }
+  .rule-item.is-selected {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .rule-item.is-selected
+    :is(h2, .rule-id, .rule-status, .rule-projects, .rule-layer, .hint, .g-entity, .g-sev) {
+    color: HighlightText;
   }
 }

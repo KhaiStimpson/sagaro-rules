@@ -105,7 +105,7 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
             <option value="all">All layers</option>
             {presentLayers.map((l) => (
               <option key={l} value={l}>
-                {LAYER_TEXT[l].badge}
+                {LAYER_TEXT[l].short}
               </option>
             ))}
           </select>
@@ -168,7 +168,7 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
                   key={rule.path}
                   ref={isFocus ? focused : undefined}
                   tabIndex={isFocus ? -1 : undefined}
-                  class={isFocus ? "rule-item is-focus" : "rule-item"}
+                  class={isFocus ? "rule-item is-selected" : "rule-item"}
                   aria-labelledby={titleId}
                   aria-current={isFocus ? true : undefined}
                 >
@@ -177,9 +177,7 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
                       <span class="g-mono rule-id">{rule.id}</span> {rule.title}
                     </h2>
                     <span class={severity.className}>{severity.label}</span>
-                    <span class={isStoreLayer(rule.layer) ? "layer-badge is-store" : "layer-badge"}>
-                      {LAYER_TEXT[rule.layer]?.badge ?? rule.layer}
-                    </span>
+                    <span class="rule-layer">{LAYER_TEXT[rule.layer]?.short ?? rule.layer}</span>
                   </div>
                   <p class="rule-status">
                     {isNotRunning(status) ? (

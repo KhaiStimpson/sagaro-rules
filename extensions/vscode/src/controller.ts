@@ -652,7 +652,7 @@ export class SagaroController implements vscode.Disposable {
       rules.rules.map((r) => ({
         label: r.id,
         description: r.title,
-        detail: `${LAYER_TEXT[r.layer]?.badge ?? r.layer} · ${vscode.workspace.asRelativePath(r.path)}${r.enabled ? "" : " · off"}${r.shadowedBy ? " · shadowed" : ""}`,
+        detail: `${LAYER_TEXT[r.layer]?.short ?? r.layer} · ${vscode.workspace.asRelativePath(r.path)}${r.enabled ? "" : " · off"}${r.shadowedBy ? " · shadowed" : ""}`,
         path: r.path,
       })),
       { title: "Sagaro Rules", placeHolder: "Which rule?", matchOnDescription: true },

@@ -91,12 +91,21 @@ describe("RulesPanel", () => {
     expect(screen.getByText("1 rule")).toBeTruthy();
   });
 
-  it("highlights the rule it was opened for", async () => {
+  it("selects the rule it was opened for", async () => {
     renderPanel({}, "sr4003");
     await advance(20);
     const focused = item("SR4003");
     expect(focused.getAttribute("aria-current")).toBe("true");
+    expect(focused.classList.contains("is-selected")).toBe(true);
     expect(document.activeElement).toBe(focused);
+    expect(item("SR4001").classList.contains("is-selected")).toBe(false);
+  });
+
+  it("shows the layer as plain text, not a badge", async () => {
+    renderPanel();
+    await advance(20);
+    const layer = within(item("SR4001")).getByText("Store: this repo");
+    expect(layer.className).toBe("rule-layer");
   });
 
   it("hands New rule and Edit to the app", async () => {

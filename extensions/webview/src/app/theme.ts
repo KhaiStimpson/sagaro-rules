@@ -28,7 +28,7 @@ export function followVsCodeTheme(body: HTMLElement = document.body): () => void
   return () => observer.disconnect();
 }
 
-/** Reads a Gauge duration token (e.g. `--gauge-motion-base`) in ms; 0 under reduced motion. */
+/** Reads a Gauge duration token (e.g. `--gauge-motion-base`) in ms. The kit sets `motion-*` to 0ms under reduced motion. */
 export function readDuration(token: string, element: Element = document.documentElement): number {
   const value = getComputedStyle(element).getPropertyValue(token).trim();
   if (value.endsWith("ms")) return Number.parseFloat(value) || 0;
