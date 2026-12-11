@@ -835,4 +835,9 @@ fieldset.layer-field > legend {
     :is(h2, .rule-id, .rule-status, .rule-projects, .rule-layer, .hint, .g-entity, .g-sev) {
     color: HighlightText;
   }
+  /* forced-color-adjust is inherited: give the row's button its system colours back. */
+  .rule-item.is-selected .g-btn {
+    forced-color-adjust: auto;
+    background: Canvas;
+  }
 }
