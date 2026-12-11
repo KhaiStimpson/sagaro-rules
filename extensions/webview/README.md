@@ -177,6 +177,21 @@ Tests are Vitest + Testing Library + axe-core (jsdom; contrast is checked by `np
 5. **Web surfaces.** `npm run a11y`. Under forced colours axe runs without its contrast rule, because axe reads authored colours, not the system palette.
 6. **Old names.** No `Lumen`, `Dump Debugger`, `SQL Plan Visualizer`, `SqlPlanViz`, `SqlLense`, `Swamee` or `Kelpie` in the webview, the extensions, the Marketplace pages, the CLI sources or `sagaro-rules --help` (lower-case "kelpie", the dog in the icon, is fine). `--no-cli` skips the `--help` run.
 
+### Check an adaptation (Gauge DESIGN.md), 2026-12-12, Gauge 6189364
+
+Walked against the dev harness and the VS Code Extension Development Host after the Sagaro standard changes (screenshots in [`docs/screenshots/sagaro-ui/`](../../docs/screenshots/sagaro-ui/)).
+
+| # | Check | Result |
+| --- | --- | --- |
+| 1 | Contrast script passes | Pass: `check-contrast.py`, 1628 pairings AA in both themes; axe contrast clean on every view in both themes. |
+| 2 | Selection shown by label, fill and edge in both themes | Pass: the rule opened from a diagnostic has `aria-current`, the `sel` fill, `sel-fg` text and the 2px `sel-edge` (`rules-selected-*`). |
+| 3 | Focus and selection can be told apart | Pass: the 2px accent ring with its offset surrounds the row; the selection is the fill and the leading edge. |
+| 4 | Palette and menus return focus on Escape | Pass: no in-page palette (the host's); the *Show projects* popover and the dismiss form close on Esc and return focus (Vitest). |
+| 5 | Severity reads without colour; nothing neutral is coloured | Pass: every severity is a word; "Workspace loaded", "Server ready", "Runs in…" are plain text; the CLI prints `runs` / `PASS` uncoloured. |
+| 6 | Fits at 320px | Pass: `npm run a11y` overflow check on every narrow view (`*-320-*`). |
+| 7 | Motion uses role tokens, nothing overshoots, reduced motion removes movement | Pass: navigate / layout / reveal / progress from kit tokens; `prefers-reduced-motion` and VS Code's `workbench.reduceMotion: on` remove the slides. |
+| 8 | Works under `forced-colors: active` | Pass: axe (minus its contrast rule) on every view with forced colours; the selected rule maps to Highlight / HighlightText (`rules-selected-forced-colors-dark`). |
+
 **Updating Gauge:** clone the kit, then
 
 ```sh
