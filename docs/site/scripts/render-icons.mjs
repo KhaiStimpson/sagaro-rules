@@ -1,6 +1,8 @@
 // Renders assets/icon/*.svg to the PNG sizes and draws assets/icon/contact-sheet.png.
 // Usage (from docs/site): npm install && npx playwright install chromium && npm run icons
 // CHROMIUM_PATH=<chrome.exe> uses an existing Chromium instead of the one Playwright downloads.
+// SAGARO_BRAND_ICONS=<sagaro-site/brand/icons> copies the brand set's PNGs (16-1024) instead of rendering
+// them, so they stay byte-identical to the site; only the sizes the brand set lacks (200, 512) are rendered.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,16 +23,26 @@ const sizes = [
   { size: 200, svg: full },
   { size: 256, svg: full },
   { size: 1024, svg: full },
+  // The Claude Code plugin icon (512 x 512).
+  { size: 512, svg: full, out: path.resolve(here, '../../../extensions/claude/.claude-plugin/icon.png') },
 ];
+// Brand-set file names for the sizes the site ships (16 and 32 px are its -small variants).
+const brandName = { 16: 'rules-small-16.png', 32: 'rules-small-32.png', 48: 'rules-48.png', 64: 'rules-64.png', 128: 'rules-128.png', 256: 'rules-256.png', 1024: 'rules-1024.png' };
+const brandDir = process.env.SAGARO_BRAND_ICONS;
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 const page = await browser.newPage({ deviceScaleFactor: 1 });
 
-for (const { size, svg } of sizes) {
+for (const { size, svg, out } of sizes) {
+  const target = out ?? path.join(iconDir, `sagaro-rules-${size}.png`);
+  if (brandDir && brandName[size]) {
+    fs.copyFileSync(path.join(brandDir, brandName[size]), target);
+    continue;
+  }
   const sized = svg.replace('width="1024" height="1024"', `width="${size}" height="${size}"`);
   await page.setViewportSize({ width: size, height: size });
   await page.setContent(`<!doctype html><html><head><style>html,body{margin:0;background:transparent}svg{display:block}</style></head><body>${sized}</body></html>`);
-  await page.locator('svg').screenshot({ path: path.join(iconDir, `sagaro-rules-${size}.png`), omitBackground: true });
+  await page.locator('svg').screenshot({ path: target, omitBackground: true });
 }
 
 const img = (size, zoom = 1) =>
@@ -57,4 +69,4 @@ await page.setContent(`<!doctype html><html><head><style>
 await page.waitForLoadState('networkidle');
 await page.screenshot({ path: path.join(iconDir, 'contact-sheet.png'), fullPage: true });
 await browser.close();
-console.log(`Rendered ${sizes.length} PNGs and contact-sheet.png into ${iconDir}`);
+console.log(`${brandDir ? 'Copied the brand PNGs, rendered the rest' : `Rendered ${sizes.length} PNGs`} and drew contact-sheet.png in ${iconDir}`);
