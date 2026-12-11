@@ -809,8 +809,8 @@ fieldset.layer-field > legend {
    the kit's own prefers-reduced-motion block, without redefining the motion tokens. */
 :root[data-reduced-motion="on"] :is(.nav-forward, .nav-back, .g-appear, .g-leaving, .g-menu, [class^="g-"]),
 :root[data-reduced-motion="on"] [class^="g-"] * {
-  transition: none !important;
-  animation: none !important;
+  transition: none;
+  animation: none;
 }
 :root[data-reduced-motion="on"] .g-progress--indeterminate > span {
   width: 100%;

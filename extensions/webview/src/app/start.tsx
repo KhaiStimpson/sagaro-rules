@@ -17,7 +17,9 @@ export async function start(transport: HostTransport, root: HTMLElement): Promis
   document.body.classList.add("g-root");
   if (transport.kind === "vscode") followVsCodeTheme();
   client.onNotification("host/themeChanged", ({ theme }) => applyTheme(theme));
-  client.onNotification("host/reducedMotionChanged", ({ reducedMotion }) => applyReducedMotion(reducedMotion));
+  client.onNotification("host/reducedMotionChanged", ({ reducedMotion }) =>
+    applyReducedMotion(reducedMotion),
+  );
 
   let initial: InitialState;
   try {
