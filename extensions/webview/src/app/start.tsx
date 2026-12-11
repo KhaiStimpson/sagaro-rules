@@ -6,7 +6,7 @@ import { describeError } from "../ui/describeError";
 import { ErrorCallout } from "../ui/ErrorCallout";
 import { App } from "./App";
 import { HostContext } from "./hostContext";
-import { applyReducedMotion, applyTheme, followVsCodeTheme } from "./theme";
+import { applyReducedMotion, applyTheme, dropVsCodeDefaultStyles, followVsCodeTheme } from "./theme";
 
 /**
  * Boots the UI against a host: asks for the initial state, applies the theme and renders.
@@ -15,7 +15,10 @@ import { applyReducedMotion, applyTheme, followVsCodeTheme } from "./theme";
 export async function start(transport: HostTransport, root: HTMLElement): Promise<HostClient> {
   const client = new HostClient(transport);
   document.body.classList.add("g-root");
-  if (transport.kind === "vscode") followVsCodeTheme();
+  if (transport.kind === "vscode") {
+    dropVsCodeDefaultStyles();
+    followVsCodeTheme();
+  }
   client.onNotification("host/themeChanged", ({ theme }) => applyTheme(theme));
   client.onNotification("host/reducedMotionChanged", ({ reducedMotion }) =>
     applyReducedMotion(reducedMotion),

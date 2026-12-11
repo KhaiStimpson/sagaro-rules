@@ -25,6 +25,14 @@ export function applyReducedMotion(on: boolean, root: HTMLElement = document.doc
   else delete root.dataset["reducedMotion"];
 }
 
+/**
+ * VS Code injects default styles into every webview (`<style id="_defaultStyles">`: body padding, editor fonts,
+ * textPreformat colours on `code`, link colours). Gauge styles the whole page, so drop them.
+ */
+export function dropVsCodeDefaultStyles(doc: Document = document): void {
+  doc.getElementById("_defaultStyles")?.remove();
+}
+
 /** Follows VS Code's theme class on the body. Returns a function that stops watching. */
 export function followVsCodeTheme(body: HTMLElement = document.body): () => void {
   const sync = () => {

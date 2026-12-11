@@ -38,7 +38,7 @@ The host generates the page. No inline script or style is needed; the only scrip
 ```
 
 - **CSP**: `script-src 'nonce-…'` (or the webview's own source) and `style-src` limited to the extension's files. No `'unsafe-inline'`, no `'unsafe-eval'`, no network access: the UI never fetches anything. (The one dynamic style, a progress value, is set through the CSSOM, which CSP allows.)
-- VS Code: `{cspSource}` is `webview.cspSource`; turn on `enableScripts` and set `localResourceRoots` to the `dist/` folder.
+- VS Code: `{cspSource}` is `webview.cspSource`; turn on `enableScripts` and set `localResourceRoots` to the `dist/` folder. VS Code injects default styles into every webview (`<style id="_defaultStyles">`: body padding, editor fonts, `code` colours); the bundle removes them at boot, because Gauge styles the whole page.
 - WebView2: serve the page and `dist/` under one origin (the VS extension answers `WebResourceRequested` for `https://sagaro-rules.local/`; `SetVirtualHostNameToFolderMapping` also works) and use that origin in the CSP. Set `DefaultBackgroundColor` to Gauge `bg-0` (`#181818` dark, `#FFFFFF` light) so nothing flashes before the page paints. The user-data folder is `%LOCALAPPDATA%\Sagaro\Rules\WebView2` (Sagaro app data lives under `%LOCALAPPDATA%\Sagaro\<Product>`).
 
 ### Theme

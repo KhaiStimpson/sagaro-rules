@@ -10,7 +10,9 @@ body {
   height: 100%;
   margin: 0;
 }
+/* padding: 0 also beats VS Code's injected webview default (0 20px) before the page script removes it. */
 body.g-root {
+  padding: 0;
   background: var(--gauge-bg-0);
 }
 #app {
