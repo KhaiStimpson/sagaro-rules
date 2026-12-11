@@ -8,6 +8,7 @@ import { LoadingIndicator } from "../ui/LoadingIndicator";
 import { LAYER_TEXT } from "../ui/layers";
 import { plural, splitPath } from "../ui/paths";
 import { isNotRunning, ruleStatus } from "../ui/ruleStatus";
+import { useListKeys } from "../ui/useListKeys";
 
 export type RulesPanelProps = {
   /** A rule id to scroll to and highlight (e.g. from a diagnostic). */
@@ -39,6 +40,9 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
   const generation = useRef(0);
   const focused = useRef<HTMLLIElement>(null);
   const scrolled = useRef(false);
+  const list = useRef<HTMLUListElement>(null);
+  // J / K: each rule's file link.
+  useListKeys(list, { item: ".rule-item", target: ".rule-file" });
 
   const refresh = useCallback(() => {
     const controller = new AbortController();
@@ -155,7 +159,7 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
           </ErrorCallout>
         ) : null}
         {shown.length > 0 ? (
-          <ul class="rule-list" aria-label="Rules">
+          <ul ref={list} class="rule-list" aria-label="Rules">
             {shown.map((rule) => {
               const status = ruleStatus(rule);
               const by = status.by;

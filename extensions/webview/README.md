@@ -144,6 +144,15 @@ The spike fixes method names and top-level fields; the nested shapes below are t
 - `previewMatches` is sent as `{ pattern, replace?, maxResults: 200, projects? }` (`projects` = assembly names when the rule is for one project).
 - **Saving an existing rule** also uses `createRule` (protocol v1 has no update): the draft carries the existing `id`, and the server should overwrite that rule's file rather than allocate a new id.
 
+## Keyboard
+
+| Keys | Where | Does |
+| --- | --- | --- |
+| **J / K** | Rules list, Suggestions list | Next / previous record: focus moves to the rule's file link, or the suggestion's first evidence link (its *Create rule…* button when it has none). From outside the list, J goes to the first record and K to the last; no wrap. Ignored in text fields and the filter, with Ctrl / Alt / Meta, and while a dismissal is open. |
+| **Esc** | Dismiss form, *Show projects* menu | Closes it and returns focus. |
+
+Everything else is the host's: its command palette and keybindings (see [Sagaro standard: host-owned parts](#sagaro-standard-host-owned-parts)). Neither VS Code nor Visual Studio binds bare letters while a webview has focus, so J / K don't collide with them.
+
 ## Development
 
 `dev/index.html` runs the real UI against `src/dev/mockHost.ts`, which speaks the bridge with fixtures modelled on `samples/` (IsBlank / DateTime.Now / HttpClient). Build, then open the file directly in a browser (no server needed):
