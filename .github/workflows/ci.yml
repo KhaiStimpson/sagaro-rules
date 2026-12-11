@@ -96,7 +96,8 @@ jobs:
   # colours, unknown tokens, old names; Sagaro app standard §12).
   webview:
     name: Webview (lint, test, Gauge check, a11y)
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: Playwright 1.56 can't install Chromium on Ubuntu 26.04. Move up with Playwright.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: extensions/webview
