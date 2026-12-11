@@ -2,12 +2,14 @@
 
 The UI shared by both IDE extensions: the **rule editor** (with live preview and inference from a before/after example), the **rules list** (every rule with its layer and whether it runs), the **discovery panel**, and a **server status strip**. The VS Code extension hosts it in a webview panel; the VS 2026 extension hosts it in WebView2 inside a tool window. Either way the UI talks only to its host, and the host talks to the `sagaro-rules serve` JSON-RPC process (protocol v2, see [`docs/protocol.md`](../../docs/protocol.md)).
 
-Built with Preact and esbuild, styled with [Gauge](https://github.com/KhaiStimpson/gauge-design-kit) (vendored in `src/styles/gauge/`, source commit in each file's header).
+Built with Preact and esbuild, styled with [Gauge](https://github.com/KhaiStimpson/gauge-design-kit) (vendored in `src/styles/gauge/` at the commit in `GAUGE_COMMIT`; see [Gauge check](#gauge-check)).
 
 ```sh
 npm install
 npm run lint && npm run typecheck && npm test && npm run build
-npm run screenshots   # optional: renders dev/index.html in headless Chromium, runs axe (with contrast) on every state
+npm run a11y          # real-Chromium axe (with contrast) at 1280px and 320px, both themes, forced colours; writes nothing
+npm run gauge-check   # the Gauge check (runs a11y too; add -- --no-a11y to skip it)
+npm run screenshots   # same checks as a11y, and refreshes the PNGs in dev/screenshots/
 ```
 
 `npm run build` writes what the extensions ship: `dist/webview.js` (one IIFE, ~50 KB) and `dist/webview.css` (+ source maps). It also builds the dev harness into `dev/dist/` (never shipped).
@@ -142,4 +144,24 @@ dev/index.html?view=create|edit|discovery|rules&focus=SR4003&store=off&theme=dar
                &latency=150&slow=discover&fail=discover,previewMatches&empty=1
 ```
 
-Tests are Vitest + Testing Library + axe-core (jsdom; contrast is checked by `npm run screenshots` in Chromium). Screenshots go to `dev/screenshots/`.
+Tests are Vitest + Testing Library + axe-core (jsdom; contrast is checked by `npm run a11y` in Chromium). Screenshots go to `dev/screenshots/`.
+
+## Gauge check
+
+`npm run gauge-check` (CI: the `webview` job) enforces the Sagaro app standard §12 and fails with a list of problems:
+
+1. **Drift.** `src/styles/gauge/` holds the kit's `theme.css` and `components.css` (each with a two-line header naming the commit), `tokens.json` and `check-contrast.py` (byte for byte), `GAUGE_COMMIT` and `gauge.sha256`. The kit repo is private and this one is public, so CI checks the vendored files against the committed hash manifest. With `GAUGE_KIT_DIR=<kit clone>` set, it also checks the manifest against the kit at `GAUGE_COMMIT`. Git stores the folder byte for byte (`.gitattributes`: `-text`).
+2. **Contrast.** `python src/styles/gauge/check-contrast.py`.
+3. **Literal colours.** No hex, `rgb()`/`hsl()` or named colour in `src/**` (outside `styles/gauge/`), the VS Code page (`html.ts`) or the VS page (`WebviewPage.cs`). CSS system colours are allowed only inside `@media (forced-colors: active)`. `ThemeMapper.cs`'s `bg-0` values must equal `tokens.json`.
+4. **Unknown tokens.** Every `--gauge-*` / `--g-*` the app uses must be defined (or consumed, like `--g-value`) by the vendored kit.
+5. **Web surfaces.** `npm run a11y`. Under forced colours axe runs without its contrast rule, because axe reads authored colours, not the system palette.
+6. **Old names.** No `Lumen`, `Dump Debugger`, `SQL Plan Visualizer`, `SqlPlanViz`, `SqlLense`, `Swamee` or `Kelpie` in the webview, the extensions, the Marketplace pages, the CLI sources or `sagaro-rules --help` (lower-case "kelpie", the dog in the icon, is fine). `--no-cli` skips the `--help` run.
+
+**Updating Gauge:** clone the kit, then
+
+```sh
+npm run gauge-update -- --kit ../../../gauge-design-kit --commit <sha>
+npm run gauge-check
+```
+
+`gauge-update` copies the four files, writes the headers, `GAUGE_COMMIT` and `gauge.sha256`. Whoever runs it vouches for the manifest. Never edit the vendored files by hand.

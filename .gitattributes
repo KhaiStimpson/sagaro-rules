@@ -5,3 +5,6 @@
 *.nupkg binary
 *.snupkg binary
 *.vsix binary
+
+# Vendored Gauge kit files: stored and checked out byte for byte, so the drift check compares exact bytes.
+extensions/webview/src/styles/gauge/** -text

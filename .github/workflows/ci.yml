@@ -91,6 +91,59 @@ jobs:
           path: artifacts/packages/*.nupkg
           if-no-files-found: error
 
+  # The shared webview (extensions/webview): lint, types, unit tests, the real-Chromium axe / 320px /
+  # forced-colours pass, and the Gauge check (drift against the committed hash manifest, contrast, literal
+  # colours, unknown tokens, old names; Sagaro app standard §12).
+  webview:
+    name: Webview (lint, test, Gauge check, a11y)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extensions/webview
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extensions/webview/package-lock.json
+
+      # check-contrast.py
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+
+      # The old-name scan reads the CLI's --help.
+      - name: Set up .NET (version from global.json)
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Accessibility (axe at 1280px and 320px, both themes, forced colours)
+        run: npm run a11y
+
+      # a11y ran as its own step above.
+      - name: Gauge check
+        run: npm run gauge-check -- --no-a11y
+
   # Assumes a conventional extension layout at extensions/vscode (package.json with lint, typecheck and test scripts,
   # package-lock.json). Skipped step by step until that folder exists (hashFiles can't be used in a job-level if).
   vscode-extension:

@@ -26,6 +26,11 @@ h3 {
 .g-pane-h > h1 {
   font-size: 14px;
 }
+/* The kit's header actions don't wrap; at 320px the Rules header's filter and two buttons need to. */
+.g-pane-h .g-actions {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
 p {
   margin: 0;
 }

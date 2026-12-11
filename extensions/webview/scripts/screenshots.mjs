@@ -1,6 +1,9 @@
 // Renders dev/index.html (the UI against the mock host) in headless Chromium and saves
-// screenshots of each view in both themes, wide (1000x700) and narrow (360px).
+// screenshots of each view in both themes, wide (1280x800) and narrow (360px). Every scenario also gets
+// a real-browser axe pass (with colour contrast), a 320px overflow check for narrow ones, and an axe
+// pass with forced colours emulated (Sagaro app standard §12.5).
 // Usage: npm run screenshots   (builds first)   [-- --only=<name-substring>]
+//        npm run a11y          (same checks, writes no PNGs)
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -11,8 +14,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const page = pathToFileURL(resolve(here, "../dev/index.html")).href;
 const out = resolve(here, "../dev/screenshots");
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
+const checkOnly = process.argv.includes("--check");
 
-const WIDE = { width: 1000, height: 700 };
+const WIDE = { width: 1280, height: 800 };
 const NARROW = { width: 360, height: 760 };
 
 /** @type {{ name: string; query: string; sizes?: ("wide"|"narrow")[]; themes?: ("dark"|"light")[]; act?: (p: import("playwright").Page) => Promise<void> }[]} */
@@ -190,7 +194,24 @@ const scenarios = [
   },
 ];
 
-await mkdir(out, { recursive: true });
+/**
+ * @param {import("playwright").Page} p
+ * @param {{ forced?: boolean }} [options]
+ */
+async function runAxe(p, { forced = false } = {}) {
+  return p.evaluate(async (forced) => {
+    const results = await window.axe.run(document, {
+      runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
+      // Under forced colours the system palette sets text and background. axe still reads the authored
+      // colours (for example accent-ink on the primary button) against the forced Canvas, so its contrast
+      // numbers are wrong there (Chromium renders ButtonText on Canvas). The other rules still run.
+      rules: forced ? { "color-contrast": { enabled: false } } : {},
+    });
+    return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
+  }, forced);
+}
+
+if (!checkOnly) await mkdir(out, { recursive: true });
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const browser = await chromium.launch();
 let count = 0;
@@ -227,20 +248,24 @@ try {
         }
         await p.waitForTimeout(150);
         const file = join(out, `${s.name}-${theme}-${size}.png`);
-        await p.screenshot({ path: file });
+        if (!checkOnly) await p.screenshot({ path: file });
         // Real-browser axe pass, including colour contrast (jsdom can't compute colours).
         await p.addScriptTag({ path: axePath });
-        const violations = await p.evaluate(async () => {
-          const results = await window.axe.run(document, {
-            runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
-          });
-          return results.violations.map(
-            (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
-          );
-        });
+        const violations = await runAxe(p);
         if (violations.length) {
           axeFailures++;
           console.warn(`AXE ${s.name}-${theme}-${size}: ${violations.join(" | ")}`);
+        }
+        if (size === "wide" && theme === "dark") {
+          // Forced colours (Windows contrast themes): the system palette replaces Gauge's.
+          await p.emulateMedia({ forcedColors: "active" });
+          await p.waitForTimeout(50);
+          const forced = await runAxe(p, { forced: true });
+          await p.emulateMedia({ forcedColors: "none" });
+          if (forced.length) {
+            axeFailures++;
+            console.warn(`AXE ${s.name}-forced-colors: ${forced.join(" | ")}`);
+          }
         }
         if (size === "narrow") {
           // Gauge: everything fits at 320px wide, with no sideways scrolling.
@@ -256,7 +281,7 @@ try {
           }
         }
         if (errors.length) console.warn(`${s.name}: ${errors.join("; ")}`);
-        console.log(file);
+        console.log(checkOnly ? `checked ${s.name}-${theme}-${size}` : file);
         count++;
         await context.close();
       }
@@ -265,5 +290,7 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`${count} screenshots, ${axeFailures} with axe or 320px-overflow problems`);
+console.log(
+  `${count} ${checkOnly ? "views checked" : "screenshots"}, ${axeFailures} with axe, forced-colours or 320px-overflow problems`,
+);
 if (axeFailures) process.exitCode = 1;
