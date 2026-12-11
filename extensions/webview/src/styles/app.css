@@ -170,10 +170,11 @@ mark {
   color: inherit;
   background: none;
 }
+/* A pattern match in the live preview reads like a find match in Review: Gauge find-match fill. The preview has
+   no "current" match, so find-current is not used. Forced colours map it to Mark (below). */
 mark.hit {
-  background: var(--gauge-bg-4);
+  background: var(--gauge-find-match);
   color: var(--gauge-fg-0);
-  box-shadow: inset 0 -1px var(--gauge-fg-2);
 }
 mark.ph {
   color: var(--gauge-code);
