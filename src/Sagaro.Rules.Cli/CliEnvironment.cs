@@ -70,7 +70,10 @@ internal sealed class CliEnvironment
         return new CliEnvironment(Console.Out, Console.Error, Directory.GetCurrentDirectory(), color, protocolOutput is null ? null : Console.OpenStandardInput(), protocolOutput, storeHome);
     }
 
-    /// <summary><paramref name="text"/> in a colour on a terminal; the text itself always says the same thing.</summary>
+    /// <summary>
+    /// <paramref name="text"/> in a colour on a terminal; the text itself always says the same thing. Colour is for what
+    /// asks for action (red, yellow) or is quiet (gray); passing states stay in the default colour, so there is no green.
+    /// </summary>
     public string Paint(string text, ConsoleColor color)
     {
         if (!UseColor)
@@ -81,7 +84,6 @@ internal sealed class CliEnvironment
         string code = color switch
         {
             ConsoleColor.Red => "31",
-            ConsoleColor.Green => "32",
             ConsoleColor.Yellow => "33",
             ConsoleColor.Gray => "90",
             _ => "0",

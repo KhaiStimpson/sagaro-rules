@@ -54,13 +54,14 @@ internal static class TestCommand
 
         foreach (RuleTestOutcome outcome in report.Rules)
         {
-            (string label, ConsoleColor color) = outcome.Status switch
+            // PASS is plain text: passing states are never coloured.
+            string label = outcome.Status switch
             {
-                RuleTestStatus.Passed => ("PASS", ConsoleColor.Green),
-                RuleTestStatus.Failed => ("FAIL", ConsoleColor.Red),
-                _ => ("SKIP", ConsoleColor.Gray),
+                RuleTestStatus.Passed => "PASS",
+                RuleTestStatus.Failed => env.Paint("FAIL", ConsoleColor.Red),
+                _ => env.Paint("SKIP", ConsoleColor.Gray),
             };
-            o.WriteLine($"{env.Paint(label, color)}  {outcome.Rule.Id}  {outcome.Rule.Title}  ({RepoPath.Relative(root, outcome.Rule.Path)})");
+            o.WriteLine($"{label}  {outcome.Rule.Id}  {outcome.Rule.Title}  ({RepoPath.Relative(root, outcome.Rule.Path)})");
             foreach (string reason in outcome.Reasons)
             {
                 o.WriteLine("      " + reason.Replace("\n", "\n      ", StringComparison.Ordinal));
