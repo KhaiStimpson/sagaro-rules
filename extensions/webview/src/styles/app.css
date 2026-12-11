@@ -722,6 +722,12 @@ fieldset.layer-field > legend {
   color: var(--gauge-fg-1);
   font-size: 12.5px;
 }
+/* WCAG 2.2 target size: every link in a rule is at least 24px tall, however the text wraps. */
+.rules .g-entity {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
 .rule-projects {
   color: var(--gauge-fg-2);
 }
