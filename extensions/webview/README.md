@@ -50,6 +50,8 @@ The UI uses Gauge's dark or light theme, never a restyle of it. The host chooses
 | VS Code | Put `data-theme` on `<html>` from `window.activeColorTheme.kind`. The UI also follows VS Code's `vscode-light` / `vscode-dark` / `vscode-high-contrast[-light]` body class live, so theme switches need nothing else. High contrast maps to the nearest Gauge theme. |
 | Visual Studio | Put `data-theme` on `<html>`, return `theme` in `getInitialState`, and send `host/themeChanged` when the VS theme changes (`VSColorTheme.ThemeChanged`; dark if the tool-window background is dark). |
 
+**Reduced motion** follows the OS (`prefers-reduced-motion`; WebView2 reports the Windows animation setting the same way). VS Code also has its own `workbench.reduceMotion`: when it is `on`, the host puts `data-reduced-motion="on"` on `<html>` and sends `host/reducedMotionChanged { reducedMotion }` when it changes, and the page drops its slides, fades and reveals. `auto` is the OS setting. Visual Studio has no such setting.
+
 ### Sagaro standard: host-owned parts
 
 The webview lives in an IDE tab or tool window, so the parts of the Sagaro app standard (the shared UI rules for every Sagaro product; §1 "IDE-drawn surfaces", §3 "Window and shell", §10 "IDE-hosted UIs") that describe a window belong to the IDE, and the webview doesn't build them:

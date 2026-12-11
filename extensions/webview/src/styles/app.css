@@ -805,6 +805,16 @@ fieldset.layer-field > legend {
     animation: none;
   }
 }
+/* The host's reduced-motion setting (VS Code workbench.reduceMotion "on"): the same as the OS setting above and
+   the kit's own prefers-reduced-motion block, without redefining the motion tokens. */
+:root[data-reduced-motion="on"] :is(.nav-forward, .nav-back, .g-appear, .g-leaving, .g-menu, [class^="g-"]),
+:root[data-reduced-motion="on"] [class^="g-"] * {
+  transition: none !important;
+  animation: none !important;
+}
+:root[data-reduced-motion="on"] .g-progress--indeterminate > span {
+  width: 100%;
+}
 
 @media (forced-colors: active) {
   mark.hit,

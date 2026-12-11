@@ -107,6 +107,25 @@ describe("panels", () => {
     });
   });
 
+  it("passes VS Code's reduce-motion setting to the page and follows changes", async () => {
+    fake.settings["workbench"] = { reduceMotion: "on" };
+    const panels = manager();
+    panels.open({ view: "rules" });
+    const [panel] = fake.createdPanels;
+    expect(panel?.webview.html).toContain('data-reduced-motion="on"');
+    panel?.receive({ type: "request", id: 1, method: "getInitialState", params: null });
+    panel?.receive({ type: "notification", method: "ready", params: null });
+    await flush();
+    fake.workspace.fireConfigChange("workbench", "reduceMotion", "auto");
+    expect(panel?.posted.at(-1)).toEqual({
+      type: "notification",
+      method: "host/reducedMotionChanged",
+      params: { reducedMotion: false },
+    });
+    delete fake.settings["workbench"];
+    panels.dispose();
+  });
+
   it("reuses the singleton panel, revealing it and navigating once the page is ready", async () => {
     const panels = manager();
     panels.open({ view: "ruleEditor", mode: "create" });

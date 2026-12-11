@@ -133,6 +133,8 @@ export type UiNotificationMethod = keyof UiNotifications;
 export type HostNotifications = {
   "host/serverStatus": { status: ServerStatus; message?: string };
   "host/themeChanged": { theme: Theme };
+  /** VS Code's `workbench.reduceMotion` changed: `true` when it is "on" (the page also follows the OS setting). */
+  "host/reducedMotionChanged": { reducedMotion: boolean };
   /** Switch view, e.g. "Create rule from selection" while the panel is already open. */
   "host/navigate": ViewState;
   /** The server (re)initialized: the layers it offers. */

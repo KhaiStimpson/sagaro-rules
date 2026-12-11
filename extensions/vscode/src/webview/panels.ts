@@ -25,6 +25,11 @@ export function panelKey(view: ViewState, platform: Platform): string {
   return "create";
 }
 
+/** VS Code's own reduced-motion setting is "on" ("auto" is the OS setting, which the page sees itself). */
+export function reduceMotionOn(): boolean {
+  return vscode.workspace.getConfiguration("workbench").get<string>("reduceMotion") === "on";
+}
+
 export function panelTitle(view: ViewState, platform: Platform): string {
   if (view.view === "discovery") return "Rule suggestions";
   if (view.view === "rules") return "Rules";
@@ -61,6 +66,10 @@ export class PanelManager implements vscode.Disposable {
       vscode.window.onDidChangeActiveColorTheme((theme) =>
         this.broadcast("host/themeChanged", { theme: themeFor(theme.kind) }),
       ),
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration("workbench.reduceMotion"))
+          this.broadcast("host/reducedMotionChanged", { reducedMotion: reduceMotionOn() });
+      }),
     );
   }
 
@@ -140,6 +149,7 @@ export class PanelManager implements vscode.Disposable {
       styleUri: webview.asWebviewUri(vscode.Uri.joinPath(dist, "webview.css")).toString(),
       theme: themeFor(vscode.window.activeColorTheme.kind),
       title: panelTitle(view, this.platform),
+      reducedMotion: reduceMotionOn(),
     });
 
     const onMessage = webview.onDidReceiveMessage((message: unknown) => entry.router.receive(message));

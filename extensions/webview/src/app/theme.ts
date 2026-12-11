@@ -16,6 +16,15 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
   root.dataset["theme"] = theme;
 }
 
+/**
+ * The host's own reduced-motion setting (VS Code `workbench.reduceMotion: on`), on top of the OS's
+ * `prefers-reduced-motion`: `data-reduced-motion="on"` on <html> turns movement off (app.css).
+ */
+export function applyReducedMotion(on: boolean, root: HTMLElement = document.documentElement): void {
+  if (on) root.dataset["reducedMotion"] = "on";
+  else delete root.dataset["reducedMotion"];
+}
+
 /** Follows VS Code's theme class on the body. Returns a function that stops watching. */
 export function followVsCodeTheme(body: HTMLElement = document.body): () => void {
   const sync = () => {

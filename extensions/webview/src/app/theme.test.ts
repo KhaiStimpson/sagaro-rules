@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { followVsCodeTheme, themeFromVsCodeBody } from "./theme";
+import { applyReducedMotion, followVsCodeTheme, themeFromVsCodeBody } from "./theme";
 
 describe("VS Code theme mapping", () => {
   it("maps VS Code's body classes to Gauge's two themes", () => {
@@ -26,5 +26,15 @@ describe("VS Code theme mapping", () => {
     expect(document.documentElement.dataset["theme"]).toBe("light");
     stop();
     document.body.className = "";
+  });
+});
+
+describe("applyReducedMotion", () => {
+  it("marks <html> while the host's reduce-motion setting is on", () => {
+    const root = document.createElement("html");
+    applyReducedMotion(true, root);
+    expect(root.getAttribute("data-reduced-motion")).toBe("on");
+    applyReducedMotion(false, root);
+    expect(root.hasAttribute("data-reduced-motion")).toBe(false);
   });
 });

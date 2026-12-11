@@ -9,6 +9,8 @@ export type PageOptions = {
   styleUri: string;
   theme: Theme;
   title: string;
+  /** VS Code's `workbench.reduceMotion` is "on" ("auto" follows the OS through prefers-reduced-motion). */
+  reducedMotion?: boolean;
 };
 
 export function createNonce(): string {
@@ -34,7 +36,7 @@ export function contentSecurityPolicy(cspSource: string, nonce: string): string 
 export function renderPage(options: PageOptions): string {
   const csp = escapeAttribute(contentSecurityPolicy(options.cspSource, options.nonce));
   return `<!doctype html>
-<html lang="en" data-theme="${options.theme}">
+<html lang="en" data-theme="${options.theme}"${options.reducedMotion ? ' data-reduced-motion="on"' : ""}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
