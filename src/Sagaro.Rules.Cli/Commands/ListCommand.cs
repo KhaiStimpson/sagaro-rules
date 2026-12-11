@@ -44,7 +44,7 @@ internal static class ListCommand
             Rule rule = entry.Rule;
             string status = entry.Status switch
             {
-                InventoryStatus.Active => env.Paint("runs", ConsoleColor.Green),
+                InventoryStatus.Active => "runs",
                 InventoryStatus.Shadowed => env.Paint("SHADOWED", ConsoleColor.Yellow) + $" by {entry.HiddenBy!.Id} ({inventory.Display(entry.HiddenBy)})",
                 InventoryStatus.Duplicate => env.Paint("duplicate", ConsoleColor.Gray) + $" of {entry.HiddenBy!.Id} ({inventory.Display(entry.HiddenBy)})",
                 InventoryStatus.Disabled => env.Paint("disabled", ConsoleColor.Gray),

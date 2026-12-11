@@ -66,6 +66,24 @@ describe("DiscoveryPanel", () => {
     expect(screen.getByText("Dismissed “Use DateTime.UtcNow, not DateTime.Now”.")).toBeTruthy();
   });
 
+  it("moves between suggestions with J / K, but not while a dismissal is open", async () => {
+    renderWithHost(<DiscoveryPanel onCreateRule={vi.fn()} />);
+    await advance(20);
+    const items = screen.getAllByRole("listitem").filter((li) => li.classList.contains("suggestion"));
+    const first = items[0] as HTMLElement;
+    const second = items[1] as HTMLElement;
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(document.activeElement).toBe(first.querySelector(".g-entity"));
+    fireEvent.keyDown(document.activeElement as Element, { key: "j" });
+    expect(document.activeElement).toBe(second.querySelector(".g-entity"));
+
+    fireEvent.click(within(second).getByRole("button", { name: "Dismiss" }));
+    const confirm = within(second).getByRole("button", { name: "Dismiss suggestion" });
+    confirm.focus();
+    expect(fireEvent.keyDown(confirm, { key: "k" })).toBe(true);
+    expect(document.activeElement).toBe(confirm);
+  });
+
   it("cancels a dismissal with Escape", async () => {
     const { host } = renderWithHost(<DiscoveryPanel onCreateRule={vi.fn()} />);
     await advance(20);

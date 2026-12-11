@@ -2,12 +2,14 @@
 
 The UI shared by both IDE extensions: the **rule editor** (with live preview and inference from a before/after example), the **rules list** (every rule with its layer and whether it runs), the **discovery panel**, and a **server status strip**. The VS Code extension hosts it in a webview panel; the VS 2026 extension hosts it in WebView2 inside a tool window. Either way the UI talks only to its host, and the host talks to the `sagaro-rules serve` JSON-RPC process (protocol v2, see [`docs/protocol.md`](../../docs/protocol.md)).
 
-Built with Preact and esbuild, styled with [Gauge](https://github.com/KhaiStimpson/gauge-design-kit) (vendored in `src/styles/gauge/`, source commit in each file's header).
+Built with Preact and esbuild, styled with [Gauge](https://github.com/KhaiStimpson/gauge-design-kit) (vendored in `src/styles/gauge/` at the commit in `GAUGE_COMMIT`; see [Gauge check](#gauge-check)).
 
 ```sh
 npm install
 npm run lint && npm run typecheck && npm test && npm run build
-npm run screenshots   # optional: renders dev/index.html in headless Chromium, runs axe (with contrast) on every state
+npm run a11y          # real-Chromium axe (with contrast) at 1280px and 320px, both themes, forced colours; writes nothing
+npm run gauge-check   # the Gauge check (runs a11y too; add -- --no-a11y to skip it)
+npm run screenshots   # same checks as a11y, and refreshes the PNGs in dev/screenshots/
 ```
 
 `npm run build` writes what the extensions ship: `dist/webview.js` (one IIFE, ~50 KB) and `dist/webview.css` (+ source maps). It also builds the dev harness into `dev/dist/` (never shipped).
@@ -36,8 +38,8 @@ The host generates the page. No inline script or style is needed; the only scrip
 ```
 
 - **CSP**: `script-src 'nonce-…'` (or the webview's own source) and `style-src` limited to the extension's files. No `'unsafe-inline'`, no `'unsafe-eval'`, no network access: the UI never fetches anything. (The one dynamic style, a progress value, is set through the CSSOM, which CSP allows.)
-- VS Code: `{cspSource}` is `webview.cspSource`; turn on `enableScripts` and set `localResourceRoots` to the `dist/` folder.
-- WebView2: serve the page and `dist/` under one origin (the VS extension answers `WebResourceRequested` for `https://sagaro-rules.local/`; `SetVirtualHostNameToFolderMapping` also works) and use that origin in the CSP. Set `DefaultBackgroundColor` to Gauge `bg-0` (`#181818` dark, `#FFFFFF` light) so nothing flashes before the page paints. The user-data folder is `%LOCALAPPDATA%\SagaroRules\WebView2` (spike decision).
+- VS Code: `{cspSource}` is `webview.cspSource`; turn on `enableScripts` and set `localResourceRoots` to the `dist/` folder. VS Code injects default styles into every webview (`<style id="_defaultStyles">`: body padding, editor fonts, `code` colours); the bundle removes them at boot, because Gauge styles the whole page.
+- WebView2: serve the page and `dist/` under one origin (the VS extension answers `WebResourceRequested` for `https://sagaro-rules.local/`; `SetVirtualHostNameToFolderMapping` also works) and use that origin in the CSP. Set `DefaultBackgroundColor` to Gauge `bg-0` (`#181818` dark, `#FFFFFF` light) so nothing flashes before the page paints. The user-data folder is `%LOCALAPPDATA%\Sagaro\Rules\WebView2` (Sagaro app data lives under `%LOCALAPPDATA%\Sagaro\<Product>`).
 
 ### Theme
 
@@ -47,6 +49,17 @@ The UI uses Gauge's dark or light theme, never a restyle of it. The host chooses
 | --- | --- |
 | VS Code | Put `data-theme` on `<html>` from `window.activeColorTheme.kind`. The UI also follows VS Code's `vscode-light` / `vscode-dark` / `vscode-high-contrast[-light]` body class live, so theme switches need nothing else. High contrast maps to the nearest Gauge theme. |
 | Visual Studio | Put `data-theme` on `<html>`, return `theme` in `getInitialState`, and send `host/themeChanged` when the VS theme changes (`VSColorTheme.ThemeChanged`; dark if the tool-window background is dark). |
+
+**Reduced motion** follows the OS (`prefers-reduced-motion`; WebView2 reports the Windows animation setting the same way). VS Code also has its own `workbench.reduceMotion`: when it is `on`, the host puts `data-reduced-motion="on"` on `<html>` and sends `host/reducedMotionChanged { reducedMotion }` when it changes, and the page drops its slides, fades and reveals. `auto` is the OS setting. Visual Studio has no such setting.
+
+### Sagaro standard: host-owned parts
+
+The webview lives in an IDE tab or tool window, so the parts of the Sagaro app standard (the shared UI rules for every Sagaro product; §1 "IDE-drawn surfaces", §3 "Window and shell", §10 "IDE-hosted UIs") that describe a window belong to the IDE, and the webview doesn't build them:
+
+- **Window:** title bar, window size and minimum size, nav rail, docked inspector and its splitter, `InspectorWidth`. The editor's "From an example" aside is a side panel inside the page (fixed grid, stacks below 760px), not the standard's resizable inspector. The page still fits at 320px.
+- **Settings, About, theme (§5, §6):** theme and reduced motion follow the IDE; settings live in VS Code settings and the VS Options page (*Sagaro Rules: Open Settings* in VS Code's palette, *Extensions > Sagaro Rules > Open Settings* in VS); About is the IDE's extension page. There is no Settings or About view, no theme control and no `settings.json`.
+- **Keyboard (§4, §10):** the host's command palette and keybindings. Ctrl+K (a chord prefix in both IDEs), G-chords, Alt+←/→, F6 and Ctrl+, are not bound in the webview; only J/K moves through the Rules and Suggestions lists (see [Keyboard](#keyboard)).
+- **High contrast:** VS Code's high-contrast themes map to the nearest Gauge theme; inside a webview they don't trigger `forced-colors`, only Windows contrast themes do. Host-drawn UI (status bar, QuickPicks, Error List, lightbulb, InfoBar, Options) keeps the host's own theme.
 
 ### Boot sequence
 
@@ -133,6 +146,15 @@ The spike fixes method names and top-level fields; the nested shapes below are t
 - `previewMatches` is sent as `{ pattern, replace?, maxResults: 200, projects? }` (`projects` = assembly names when the rule is for one project).
 - **Saving an existing rule** also uses `createRule` (protocol v1 has no update): the draft carries the existing `id`, and the server should overwrite that rule's file rather than allocate a new id.
 
+## Keyboard
+
+| Keys | Where | Does |
+| --- | --- | --- |
+| **J / K** | Rules list, Suggestions list | Next / previous record: focus moves to the rule's file link, or the suggestion's first evidence link (its *Create rule…* button when it has none). From outside the list, J goes to the first record and K to the last; no wrap. Ignored in text fields and the filter, with Ctrl / Alt / Meta, and while a dismissal is open. |
+| **Esc** | Dismiss form, *Show projects* menu | Closes it and returns focus. |
+
+Everything else is the host's: its command palette and keybindings (see [Sagaro standard: host-owned parts](#sagaro-standard-host-owned-parts)). Neither VS Code nor Visual Studio binds bare letters while a webview has focus, so J / K don't collide with them.
+
 ## Development
 
 `dev/index.html` runs the real UI against `src/dev/mockHost.ts`, which speaks the bridge with fixtures modelled on `samples/` (IsBlank / DateTime.Now / HttpClient). Build, then open the file directly in a browser (no server needed):
@@ -142,4 +164,39 @@ dev/index.html?view=create|edit|discovery|rules&focus=SR4003&store=off&theme=dar
                &latency=150&slow=discover&fail=discover,previewMatches&empty=1
 ```
 
-Tests are Vitest + Testing Library + axe-core (jsdom; contrast is checked by `npm run screenshots` in Chromium). Screenshots go to `dev/screenshots/`.
+Tests are Vitest + Testing Library + axe-core (jsdom; contrast is checked by `npm run a11y` in Chromium). Screenshots go to `dev/screenshots/`.
+
+## Gauge check
+
+`npm run gauge-check` (CI: the `webview` job) enforces the Sagaro app standard §12 and fails with a list of problems:
+
+1. **Drift.** `src/styles/gauge/` holds the kit's `theme.css` and `components.css` (each with a two-line header naming the commit), `tokens.json` and `check-contrast.py` (byte for byte), `GAUGE_COMMIT` and `gauge.sha256`. The kit repo is private and this one is public, so CI checks the vendored files against the committed hash manifest. With `GAUGE_KIT_DIR=<kit clone>` set, it also checks the manifest against the kit at `GAUGE_COMMIT`. Git stores the folder byte for byte (`.gitattributes`: `-text`).
+2. **Contrast.** `python src/styles/gauge/check-contrast.py`.
+3. **Literal colours.** No hex, `rgb()`/`hsl()` or named colour in `src/**` (outside `styles/gauge/`), the VS Code page (`html.ts`) or the VS page (`WebviewPage.cs`). CSS system colours are allowed only inside `@media (forced-colors: active)`. `ThemeMapper.cs`'s `bg-0` values must equal `tokens.json`.
+4. **Unknown tokens.** Every `--gauge-*` / `--g-*` the app uses must be defined (or consumed, like `--g-value`) by the vendored kit.
+5. **Web surfaces.** `npm run a11y`. Under forced colours axe runs without its contrast rule, because axe reads authored colours, not the system palette.
+6. **Old names.** No `Lumen`, `Dump Debugger`, `SQL Plan Visualizer`, `SqlPlanViz`, `SqlLense`, `Swamee` or `Kelpie` in the webview, the extensions, the Marketplace pages, the CLI sources or `sagaro-rules --help` (lower-case "kelpie", the dog in the icon, is fine). `--no-cli` skips the `--help` run.
+
+### Check an adaptation (Gauge DESIGN.md), 2026-12-12, Gauge 6189364
+
+Walked against the dev harness and the VS Code Extension Development Host after the Sagaro standard changes (screenshots in [`docs/screenshots/sagaro-ui/`](../../docs/screenshots/sagaro-ui/)).
+
+| # | Check | Result |
+| --- | --- | --- |
+| 1 | Contrast script passes | Pass: `check-contrast.py`, 1628 pairings AA in both themes; axe contrast clean on every view in both themes. |
+| 2 | Selection shown by label, fill and edge in both themes | Pass: the rule opened from a diagnostic has `aria-current`, the `sel` fill, `sel-fg` text and the 2px `sel-edge` (`rules-selected-*`). |
+| 3 | Focus and selection can be told apart | Pass: the 2px accent ring with its offset surrounds the row; the selection is the fill and the leading edge. |
+| 4 | Palette and menus return focus on Escape | Pass: no in-page palette (the host's); the *Show projects* popover and the dismiss form close on Esc and return focus (Vitest). |
+| 5 | Severity reads without colour; nothing neutral is coloured | Pass: every severity is a word; "Workspace loaded", "Server ready", "Runs in…" are plain text; the CLI prints `runs` / `PASS` uncoloured. |
+| 6 | Fits at 320px | Pass: `npm run a11y` overflow check on every narrow view (`*-320-*`). |
+| 7 | Motion uses role tokens, nothing overshoots, reduced motion removes movement | Pass: navigate / layout / reveal / progress from kit tokens; `prefers-reduced-motion` and VS Code's `workbench.reduceMotion: on` remove the slides. |
+| 8 | Works under `forced-colors: active` | Pass: axe (minus its contrast rule) on every view with forced colours; the selected rule maps to Highlight / HighlightText (`rules-selected-forced-colors-dark`). |
+
+**Updating Gauge:** clone the kit, then
+
+```sh
+npm run gauge-update -- --kit ../../../gauge-design-kit --commit <sha>
+npm run gauge-check
+```
+
+`gauge-update` copies the four files, writes the headers, `GAUGE_COMMIT` and `gauge.sha256`. Whoever runs it vouches for the manifest. Never edit the vendored files by hand.

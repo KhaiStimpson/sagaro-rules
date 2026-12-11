@@ -13,7 +13,10 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit",
-    "screenshots": "npm run build && node scripts/screenshots.mjs"
+    "screenshots": "npm run build && node scripts/screenshots.mjs",
+    "a11y": "npm run build && node scripts/screenshots.mjs --check",
+    "gauge-check": "node scripts/gauge-check.mjs",
+    "gauge-update": "node scripts/gauge-update.mjs"
   },
   "dependencies": {
     "preact": "^10.27.2"

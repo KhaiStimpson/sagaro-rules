@@ -73,7 +73,7 @@ describe("panels", () => {
   it("keys the rules list as a singleton, focused on a rule or not", () => {
     expect(panelKey({ view: "rules" }, "win32")).toBe("rules");
     expect(panelKey({ view: "rules", focus: "SR4001" }, "win32")).toBe("rules");
-    expect(panelTitle({ view: "rules" }, "win32")).toBe("Sagaro rules");
+    expect(panelTitle({ view: "rules" }, "win32")).toBe("Rules");
   });
 
   it("focuses the open rules list on another rule (Show in the Rules view from a hover)", () => {
@@ -105,6 +105,25 @@ describe("panels", () => {
       method: "host/capabilities",
       params: capabilities,
     });
+  });
+
+  it("passes VS Code's reduce-motion setting to the page and follows changes", async () => {
+    fake.settings["workbench"] = { reduceMotion: "on" };
+    const panels = manager();
+    panels.open({ view: "rules" });
+    const [panel] = fake.createdPanels;
+    expect(panel?.webview.html).toContain('data-reduced-motion="on"');
+    panel?.receive({ type: "request", id: 1, method: "getInitialState", params: null });
+    panel?.receive({ type: "notification", method: "ready", params: null });
+    await flush();
+    fake.workspace.fireConfigChange("workbench", "reduceMotion", "auto");
+    expect(panel?.posted.at(-1)).toEqual({
+      type: "notification",
+      method: "host/reducedMotionChanged",
+      params: { reducedMotion: false },
+    });
+    delete fake.settings["workbench"];
+    panels.dispose();
   });
 
   it("reuses the singleton panel, revealing it and navigating once the page is ready", async () => {

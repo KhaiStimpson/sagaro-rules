@@ -8,6 +8,7 @@ import { LoadingIndicator } from "../ui/LoadingIndicator";
 import { LAYER_TEXT } from "../ui/layers";
 import { plural, splitPath } from "../ui/paths";
 import { isNotRunning, ruleStatus } from "../ui/ruleStatus";
+import { useListKeys } from "../ui/useListKeys";
 
 export type RulesPanelProps = {
   /** A rule id to scroll to and highlight (e.g. from a diagnostic). */
@@ -39,6 +40,9 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
   const generation = useRef(0);
   const focused = useRef<HTMLLIElement>(null);
   const scrolled = useRef(false);
+  const list = useRef<HTMLUListElement>(null);
+  // J / K: each rule's file link.
+  useListKeys(list, { item: ".rule-item", target: ".rule-file" });
 
   const refresh = useCallback(() => {
     const controller = new AbortController();
@@ -105,7 +109,7 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
             <option value="all">All layers</option>
             {presentLayers.map((l) => (
               <option key={l} value={l}>
-                {LAYER_TEXT[l].badge}
+                {LAYER_TEXT[l].short}
               </option>
             ))}
           </select>
@@ -155,7 +159,7 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
           </ErrorCallout>
         ) : null}
         {shown.length > 0 ? (
-          <ul class="rule-list" aria-label="Rules">
+          <ul ref={list} class="rule-list" aria-label="Rules">
             {shown.map((rule) => {
               const status = ruleStatus(rule);
               const by = status.by;
@@ -168,7 +172,7 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
                   key={rule.path}
                   ref={isFocus ? focused : undefined}
                   tabIndex={isFocus ? -1 : undefined}
-                  class={isFocus ? "rule-item is-focus" : "rule-item"}
+                  class={isFocus ? "rule-item is-selected" : "rule-item"}
                   aria-labelledby={titleId}
                   aria-current={isFocus ? true : undefined}
                 >
@@ -177,9 +181,7 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
                       <span class="g-mono rule-id">{rule.id}</span> {rule.title}
                     </h2>
                     <span class={severity.className}>{severity.label}</span>
-                    <span class={isStoreLayer(rule.layer) ? "layer-badge is-store" : "layer-badge"}>
-                      {LAYER_TEXT[rule.layer]?.badge ?? rule.layer}
-                    </span>
+                    <span class="rule-layer">{LAYER_TEXT[rule.layer]?.short ?? rule.layer}</span>
                   </div>
                   <p class="rule-status">
                     {isNotRunning(status) ? (
@@ -205,7 +207,6 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
                     <button
                       type="button"
                       class="g-entity g-entity--sans rule-file"
-                      title={rule.path}
                       aria-describedby={titleId}
                       onClick={() => open(rule.path)}
                     >

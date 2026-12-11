@@ -91,12 +91,62 @@ describe("RulesPanel", () => {
     expect(screen.getByText("1 rule")).toBeTruthy();
   });
 
-  it("highlights the rule it was opened for", async () => {
+  it("selects the rule it was opened for", async () => {
     renderPanel({}, "sr4003");
     await advance(20);
     const focused = item("SR4003");
     expect(focused.getAttribute("aria-current")).toBe("true");
+    expect(focused.classList.contains("is-selected")).toBe(true);
     expect(document.activeElement).toBe(focused);
+    expect(item("SR4001").classList.contains("is-selected")).toBe(false);
+  });
+
+  describe("J / K", () => {
+    const fileLink = (id: string) => within(item(id)).getAllByRole("button")[0];
+    const press = (key: string, target: Element = document.activeElement ?? document.body) =>
+      fireEvent.keyDown(target, { key });
+
+    it("moves focus through the rules' file links, without wrapping", async () => {
+      renderPanel();
+      await advance(20);
+      press("j", document.body);
+      expect(document.activeElement).toBe(fileLink("SR0002"));
+      expect(document.activeElement?.classList.contains("rule-file")).toBe(true);
+      press("j");
+      expect(document.activeElement).toBe(fileLink("SR0003"));
+      press("k");
+      expect(document.activeElement).toBe(fileLink("SR0002"));
+      // Nothing before the first: K is not handled and focus stays.
+      expect(press("k")).toBe(true);
+      expect(document.activeElement).toBe(fileLink("SR0002"));
+    });
+
+    it("goes to the last rule with K from outside the list, and stops there", async () => {
+      renderPanel();
+      await advance(20);
+      press("k", document.body);
+      expect(document.activeElement).toBe(fileLink("SR4004"));
+      expect(press("j")).toBe(true);
+      expect(document.activeElement).toBe(fileLink("SR4004"));
+    });
+
+    it("ignores J / K in the layer filter and with a modifier", async () => {
+      renderPanel();
+      await advance(20);
+      const select = screen.getByLabelText("Layer");
+      select.focus();
+      expect(press("j", select)).toBe(true);
+      expect(document.activeElement).toBe(select);
+      expect(fireEvent.keyDown(document.body, { key: "j", ctrlKey: true })).toBe(true);
+      expect(document.activeElement).toBe(select);
+    });
+  });
+
+  it("shows the layer as plain text, not a badge", async () => {
+    renderPanel();
+    await advance(20);
+    const layer = within(item("SR4001")).getByText("Store: this repo");
+    expect(layer.className).toBe("rule-layer");
   });
 
   it("hands New rule and Edit to the app", async () => {

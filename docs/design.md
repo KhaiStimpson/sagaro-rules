@@ -13,7 +13,7 @@ Status: **0.1.0 built and verified, not published** (see [section 17](#17-built-
 | PR platform | **GitHub** (GitHub App for the PR bot). |
 | Rule packs / NuGet feed / repo layout | **Deferred.** Not in the MVP. The engine ships as a local `.nupkg` until a feed is chosen. |
 | Brand surfaces (README, docs site, icon, Marketplace listing) | Sagaro brand: cream `#F4EFE5`, slate `#34495A`, sand, rust `#A4513B`; Georgia headlines; no Gauge sky blue. Icon: the Sagaro kelpie crop with its own product symbol and tile colour (symbol still to be chosen). |
-| UI inside the tool (extension panels, rule editor, discovery list) | **Gauge** (`KhaiStimpson/gauge-design-kit`): dark-first greys, sky-blue accent only for links, focus and the primary action, severity always written as text, **no rust**. Webview panels load Gauge's `theme.css`/`components.css`. Native IDE UI (lightbulb, Error List) stays the host's own. |
+| UI inside the tool (extension panels, rule editor, discovery list) | **Gauge** (`KhaiStimpson/gauge-design-kit`): dark-first greys, sky-blue accent only for links, focus and the primary action, severity always written as text, **no rust**. Webview panels load Gauge's `theme.css`/`components.css`. Native IDE UI (lightbulb, Error List) stays the host's own. The IDE owns the window, settings, About, theme and keybindings: see [the webview README, "Sagaro standard: host-owned parts"](../extensions/webview/README.md#sagaro-standard-host-owned-parts). |
 | Voice | Sagaro's: a plain answer first, the evidence one click away. For example, a diagnostic says what to do and names the rule file it came from. |
 
 ### Decisions made while building 0.1.0

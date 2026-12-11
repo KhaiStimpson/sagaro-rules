@@ -24,8 +24,10 @@ export function HighlightedText({ text, highlights }: HighlightedTextProps) {
     if (h.start > cursor) parts.push(<span key={`t${cursor}`}>{text.slice(cursor, h.start)}</span>);
     const end = Math.min(text.length, h.start + h.length);
     parts.push(
+      // The label is a hover hint for pointer users and, in g-sr-only, the same words for screen readers.
       <mark key={`m${h.start}`} class={h.className ?? "hit"} title={h.label}>
         {text.slice(h.start, end)}
+        {h.label ? <span class="g-sr-only"> ({h.label})</span> : null}
       </mark>,
     );
     cursor = end;

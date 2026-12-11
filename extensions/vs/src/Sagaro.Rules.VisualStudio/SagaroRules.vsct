@@ -33,6 +33,9 @@
       <Group guid="guidSagaroRulesCmdSet" id="SagaroServerGroup" priority="0x0200">
         <Parent guid="guidSagaroRulesCmdSet" id="SagaroExtensionsMenu" />
       </Group>
+      <Group guid="guidSagaroRulesCmdSet" id="SagaroSettingsGroup" priority="0x0300">
+        <Parent guid="guidSagaroRulesCmdSet" id="SagaroExtensionsMenu" />
+      </Group>
       <Group guid="guidSagaroRulesCmdSet" id="ContextMenuGroup" priority="0x0700">
         <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_CODEWIN" />
       </Group>
@@ -137,6 +140,17 @@
           <LocCanonicalName>SagaroRules.ShowOutput</LocCanonicalName>
         </Strings>
       </Button>
+      <!-- Tools > Options > Sagaro Rules > General. About is the IDE's own Extensions > Manage Extensions page. -->
+      <Button guid="guidSagaroRulesCmdSet" id="OpenSettings" priority="0x0100" type="Button">
+        <Parent guid="guidSagaroRulesCmdSet" id="SagaroSettingsGroup" />
+        <Icon guid="ImageCatalogGuid" id="Settings" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Open Settings</ButtonText>
+          <CanonicalName>SagaroRules.OpenSettings</CanonicalName>
+          <LocCanonicalName>SagaroRules.OpenSettings</LocCanonicalName>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
 
@@ -158,6 +172,7 @@
       <IDSymbol name="ContextMenuGroup" value="0x1103" />
       <IDSymbol name="ContextSubMenuGroup" value="0x1104" />
       <IDSymbol name="ErrorListMenuGroup" value="0x1105" />
+      <IDSymbol name="SagaroSettingsGroup" value="0x1106" />
       <IDSymbol name="CreateRuleFromSelection" value="0x0100" />
       <IDSymbol name="CreateRule" value="0x0101" />
       <IDSymbol name="ShowSuggestions" value="0x0102" />
@@ -167,6 +182,7 @@
       <IDSymbol name="ShowOutput" value="0x0106" />
       <IDSymbol name="ShowRules" value="0x0107" />
       <IDSymbol name="ShowRuleFromErrorList" value="0x0108" />
+      <IDSymbol name="OpenSettings" value="0x0109" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

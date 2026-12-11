@@ -6,6 +6,9 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 
 ### Added
 
+- **Open Settings** in both IDEs: *Sagaro Rules: Open Settings* in VS Code's command palette (the Settings UI filtered to Sagaro Rules) and *Extensions > Sagaro Rules > Open Settings* in Visual Studio.
+- **J / K** move through the Rules and Suggestions lists in the webview.
+
 - **Install the Claude Code plugin from GitHub**: `claude plugin marketplace add KhaiStimpson/sagaro-rules`. A release workflow publishes the built plugin, with the CLI bundled, to the `claude-plugin-dist` branch, which the marketplace points at.
 - **User rule store** (`~/.sagaro`, `SAGARO_HOME` overrides it; [docs/store.md](docs/store.md)): global, user repo and user project layers below the repo's two, keyed by the repo's normalized `origin` URL so clones and worktrees share them. Store baselines and `dismissed.yaml` merge with the repo's. Settings in `~/.sagaro/config.yaml`, overridden per repo; JSON schemas for `config.yaml` and `repos.yaml`.
 - **CLI**: every command reads the store (`--no-store`, `SAGARO_NO_STORE=1` or `store.enabled: false` to switch it off). New `check` (the solution, `--files`, or `--changed-since <ref>`; text or JSON; baselines respected), `list` (every rule with its layer and whether it runs), `promote` (store → repo with a repo id, examples checked; `--pr` opens a rule PR), `adopt` (repo → store), `export --format claude-md`, and `config`. `discover --accept`, `pr-scan --create` and `baseline` can target the store.
@@ -19,6 +22,11 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 - The live preview (`previewMatches`, the rule editor) found nothing for operator, unary and statement patterns: its text pre-filter looked for the index key (`Equality:ToLower`) instead of the name (`ToLower`). Found by Claude Code while drafting a rule from review comments.
 
 ### Changed
+
+- **Webview UI matches the Sagaro app standard** (Gauge 6189364): the rule opened from a diagnostic is shown as selected, code boxes use Gauge's text-area size, the layer is plain text instead of a pill, matches use Gauge's find colours, and type sizes follow Gauge's roles. View names are the same in both IDEs: *Rules*, *Rule suggestions*, *New rule*, *Edit SR0004* (VS tool-window captions keep the *Sagaro Rules:* prefix).
+- **Visual Studio keeps WebView2's profile in `%LOCALAPPDATA%\Sagaro\Rules\WebView2`.** It starts empty; the old `%LOCALAPPDATA%\SagaroRules` folder can be deleted.
+- **The icon's tile is the final heather `#CDB9D6`**, copied from the Sagaro brand set.
+- **CLI**: passing states (`runs`, `PASS`) are printed in the default colour instead of green.
 
 - **Layering is by explicit layer, not folder depth.** The analyzer reads each rule file's layer from `AdditionalFiles` metadata (`SagaroLayer`); files without it are layered as before. Inside the repo the deepest `.sagaro` folder still wins, in the CLI and the analyzer alike. A repo rule with a store rule's id shadows it (and `check` warns); a store rule identical to a repo rule is skipped.
 - New repo and project rules take ids from `SR0001`–`SR3999`; `SR4000`–`SR4999` are for the store. Existing rules anywhere in `SR0001`–`SR4999` keep working.
@@ -52,6 +60,11 @@ The first release: rules as YAML files, run by a Roslyn analyzer package, with a
 - **CI** (GitHub Actions): format, build, test, pack and consumer verification, `sagaro-rules test` on the samples, and both extensions.
 
 ### Changed
+
+- **Webview UI matches the Sagaro app standard** (Gauge 6189364): the rule opened from a diagnostic is shown as selected, code boxes use Gauge's text-area size, the layer is plain text instead of a pill, matches use Gauge's find colours, and type sizes follow Gauge's roles. View names are the same in both IDEs: *Rules*, *Rule suggestions*, *New rule*, *Edit SR0004* (VS tool-window captions keep the *Sagaro Rules:* prefix).
+- **Visual Studio keeps WebView2's profile in `%LOCALAPPDATA%\Sagaro\Rules\WebView2`.** It starts empty; the old `%LOCALAPPDATA%\SagaroRules` folder can be deleted.
+- **The icon's tile is the final heather `#CDB9D6`**, copied from the Sagaro brand set.
+- **CLI**: passing states (`runs`, `PASS`) are printed in the default colour instead of green.
 
 - Renamed from the working name House Rules: package `Sagaro.Rules`, ids `SR`, rules in `.sagaro/rules/`, CLI `sagaro-rules`.
 - The id pool grew from the prototype's `SR0001`–`SR0999` to `SR0001`–`SR4999`; `SR5000`–`SR8999` are kept for rule packs.

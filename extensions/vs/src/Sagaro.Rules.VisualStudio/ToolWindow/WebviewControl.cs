@@ -52,9 +52,12 @@ internal sealed class WebviewControl : UserControl, IBridgeHost, IDisposable
         Loaded += (_, _) => _package.JoinableTaskFactory.RunAsync(InitializeAsync).Task.FileAndForget("SagaroRules/WebviewInit");
     }
 
-    /// <summary>%LOCALAPPDATA%\SagaroRules\WebView2 (spike decision: never under the VS install or the extension folder).</summary>
+    /// <summary>
+    /// %LOCALAPPDATA%\Sagaro\Rules\WebView2: Sagaro app data lives under %LOCALAPPDATA%\Sagaro\&lt;Product&gt; (app standard §6),
+    /// never under the VS install or the extension folder. Starts fresh: the old %LOCALAPPDATA%\SagaroRules folder is left alone.
+    /// </summary>
     public static string UserDataFolder { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SagaroRules", "WebView2");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sagaro", "Rules", "WebView2");
 
     public static string WebviewFolder => Path.Combine(SagaroRulesPackage.InstallDirectory, "webview");
 

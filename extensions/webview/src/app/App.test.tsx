@@ -164,6 +164,34 @@ describe("Status strip", () => {
     expect(screen.getByText("dotnet build")).toBeTruthy();
   });
 
+  it("lists the projects that didn't load in a popover reachable by keyboard", () => {
+    renderApp({
+      server: {
+        status: "ready",
+        workspaceLoaded: { ...WORKSPACE_LOADED, projectsNotLoaded: ["Contoso.Web", "Contoso.Jobs"] },
+      },
+    });
+    const show = screen.getByRole("button", { name: "Show projects" });
+    const list = document.getElementById(show.getAttribute("aria-controls") ?? "") as HTMLElement;
+    expect(list.getAttribute("aria-label")).toBe("Projects that didn't load fully");
+    expect(list.hidden).toBe(true);
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(show);
+    expect(list.hidden).toBe(false);
+    expect(within(list).getByText("Contoso.Jobs")).toBeTruthy();
+    expect(show.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(list.hidden).toBe(true);
+    expect(document.activeElement).toBe(show);
+    fireEvent.click(show);
+    expect(list.hidden).toBe(false);
+    act(() => {
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    expect(list.hidden).toBe(true);
+    expect(document.querySelector("[title]:not(mark)")).toBeNull();
+  });
+
   it("shows a load error with Retry, which restarts the server", async () => {
     const { host } = renderApp();
     act(() => host.emit("sagaro/workspaceLoaded", { ...WORKSPACE_LOADED, error: "MSBuild couldn't load." }));

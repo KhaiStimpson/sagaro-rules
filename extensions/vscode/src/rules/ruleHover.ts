@@ -102,11 +102,11 @@ export function ruleHoverMarkdown(origin: RuleOrigin, links: HoverLinks): string
   const text: LayerText = LAYER_TEXT[origin.layer] ?? {
     label: origin.layer,
     hint: origin.layer,
-    badge: origin.layer,
+    short: origin.layer,
   };
   const lines: string[] = [];
   lines.push(`**Sagaro rule ${origin.id}**${origin.title ? `: ${escapeMarkdown(origin.title)}` : ""}`);
-  lines.push(`Layer: ${escapeMarkdown(text.badge)} (${escapeMarkdown(text.hint.toLowerCase())})`);
+  lines.push(`Layer: ${escapeMarkdown(text.short)} (${escapeMarkdown(text.hint.toLowerCase())})`);
   lines.push(`Rule file: [${escapeMarkdown(fileName(origin.path))}](${links.file(origin.path)})`);
   const status = origin.status;
   if (status && status.kind !== "runs") {

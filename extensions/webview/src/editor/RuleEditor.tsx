@@ -368,7 +368,7 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack, backLabel }:
           >
             <textarea
               id={field("usings")}
-              class="g-field g-mono code-input short"
+              class="g-field g-mono code-input"
               rows={1}
               spellcheck={false}
               placeholder="e.g. Contoso.Orders.Extensions"
@@ -410,7 +410,7 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack, backLabel }:
               <FormField id={field("include")} label="Include files" className="grow">
                 <textarea
                   id={field("include")}
-                  class="g-field g-mono code-input short"
+                  class="g-field g-mono code-input"
                   rows={2}
                   spellcheck={false}
                   placeholder="e.g. src/**"
@@ -421,7 +421,7 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack, backLabel }:
               <FormField id={field("exclude")} label="Exclude files" className="grow">
                 <textarea
                   id={field("exclude")}
-                  class="g-field g-mono code-input short"
+                  class="g-field g-mono code-input"
                   rows={2}
                   spellcheck={false}
                   placeholder="e.g. **/Generated/**"
@@ -432,7 +432,7 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack, backLabel }:
               <FormField id={field("projects")} label="Projects" className="grow">
                 <textarea
                   id={field("projects")}
-                  class="g-field g-mono code-input short"
+                  class="g-field g-mono code-input"
                   rows={2}
                   spellcheck={false}
                   placeholder="e.g. Contoso.Domain*"

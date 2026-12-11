@@ -45,6 +45,8 @@ export class Uri {
 /** Settings the tests set: `settings["sagaroRules"]["trace"] = "verbose"`. */
 export const settings: Record<string, Record<string, unknown>> = {};
 
+const configChanged = new EventEmitter<{ affectsConfiguration(section: string): boolean }>();
+
 export const workspace = {
   getConfiguration(section: string) {
     return {
@@ -52,6 +54,12 @@ export const workspace = {
         return settings[section]?.[key] as T | undefined;
       },
     };
+  },
+  onDidChangeConfiguration: configChanged.event,
+  /** Test helper: change one setting and fire onDidChangeConfiguration. */
+  fireConfigChange(section: string, key: string, value: unknown): void {
+    settings[section] = { ...settings[section], [key]: value };
+    configChanged.fire({ affectsConfiguration: (s) => s === `${section}.${key}` || s === section });
   },
 };
 

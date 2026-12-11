@@ -73,6 +73,7 @@ describe("Sagaro Rules in VS Code (samples/)", () => {
       "sagaroRules.showRules",
       "sagaroRules.restartServer",
       "sagaroRules.reloadProjects",
+      "sagaroRules.openSettings",
     ]) {
       assert.ok(commands.includes(id), `${id} is missing`);
     }

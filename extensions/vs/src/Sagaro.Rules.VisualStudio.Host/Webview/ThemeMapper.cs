@@ -20,6 +20,10 @@ public static class ThemeMapper
     public static string ToWire(GaugeTheme theme) => theme == GaugeTheme.Dark ? "dark" : "light";
 
     /// <summary>Gauge <c>bg-0</c>: WebView2's <c>DefaultBackgroundColor</c>, so nothing flashes before the page paints.</summary>
+    /// <remarks>
+    /// Kept in step with <c>themes.dark.bg-0</c> and <c>themes.light.bg-0</c> in the vendored
+    /// <c>extensions/webview/src/styles/gauge/tokens.json</c>: <c>npm run gauge-check</c> fails if these values drift.
+    /// </remarks>
     public static (byte Red, byte Green, byte Blue) BackgroundOf(GaugeTheme theme) =>
         theme == GaugeTheme.Dark ? ((byte)0x18, (byte)0x18, (byte)0x18) : ((byte)0xFF, (byte)0xFF, (byte)0xFF);
 

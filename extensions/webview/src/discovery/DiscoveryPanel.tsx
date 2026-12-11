@@ -6,6 +6,7 @@ import { describeError } from "../ui/describeError";
 import { ErrorCallout } from "../ui/ErrorCallout";
 import { LoadingIndicator } from "../ui/LoadingIndicator";
 import { plural } from "../ui/paths";
+import { useListKeys } from "../ui/useListKeys";
 import { isSuggestionKind, KIND_LABELS, KINDS } from "./kinds";
 import { SuggestionItem } from "./SuggestionItem";
 
@@ -28,6 +29,9 @@ export function DiscoveryPanel({ onCreateRule }: DiscoveryPanelProps) {
   const [announcement, setAnnouncement] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const generation = useRef(0);
+  const list = useRef<HTMLUListElement>(null);
+  // J / K: the first evidence link of each suggestion (its Create rule button when it has none).
+  useListKeys(list, { item: ".suggestion", target: ".g-entity, .g-btn", pausedBy: ".dismiss-form" });
 
   const refresh = useCallback(() => {
     const controller = new AbortController();
@@ -131,7 +135,7 @@ export function DiscoveryPanel({ onCreateRule }: DiscoveryPanelProps) {
           </div>
         ) : null}
         {shown.length > 0 ? (
-          <ul class="suggestions g-appear" aria-label="Suggestions">
+          <ul ref={list} class="suggestions g-appear" aria-label="Suggestions">
             {shown.map((s) => (
               <SuggestionItem
                 key={s.id}

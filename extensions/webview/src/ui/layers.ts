@@ -10,16 +10,16 @@ export type LayerText = {
   label: string;
   /** One line under the label: where the file goes and what it reaches. */
   hint: string;
-  /** The short badge in the rules list. */
-  badge: string;
+  /** The short name: the rules list, its layer filter, the QuickPick and the hover. */
+  short: string;
 };
 
 export const LAYER_TEXT: Record<RuleLayer, LayerText> = {
-  repo: { label: "Repo", hint: "Committed, every project", badge: "Repo" },
-  project: { label: "Project", hint: "Committed, this project", badge: "Project" },
-  userRepo: { label: "This repo", hint: "Your store, every project in this repo", badge: "Store: this repo" },
-  userProject: { label: "This project", hint: "Your store, this project only", badge: "Store: this project" },
-  global: { label: "Global", hint: "Your store, every repo", badge: "Store: global" },
+  repo: { label: "Repo", hint: "Committed, every project", short: "Repo" },
+  project: { label: "Project", hint: "Committed, this project", short: "Project" },
+  userRepo: { label: "This repo", hint: "Your store, every project in this repo", short: "Store: this repo" },
+  userProject: { label: "This project", hint: "Your store, this project only", short: "Store: this project" },
+  global: { label: "Global", hint: "Your store, every repo", short: "Store: global" },
 };
 
 /** The order the picker offers layers in: the usual choice first, the widest reach last. */

@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import tokens from "../styles/gauge/tokens.json";
 
-/** Gauge `loading-delay` and `loading-min` (tokens.json). Not motion, so reduced motion keeps them. */
-export const LOADING_DELAY_MS = 300;
-export const LOADING_MIN_MS = 400;
+/** A Gauge duration ("300ms") in ms. */
+const ms = (value: string) => Number.parseFloat(value);
+
+/**
+ * Gauge `loading-delay` and `loading-min`, read from the vendored tokens.json (not the stylesheet, which jsdom
+ * tests don't load). Not motion, so reduced motion keeps them.
+ */
+export const LOADING_DELAY_MS = ms(tokens.motion["loading-delay"]);
+export const LOADING_MIN_MS = ms(tokens.motion["loading-min"]);
 
 /**
  * Whether a loading indicator should be visible: only once work has run for `loading-delay`,
