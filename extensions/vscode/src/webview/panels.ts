@@ -27,7 +27,7 @@ export function panelKey(view: ViewState, platform: Platform): string {
 
 export function panelTitle(view: ViewState, platform: Platform): string {
   if (view.view === "discovery") return "Rule suggestions";
-  if (view.view === "rules") return "Sagaro rules";
+  if (view.view === "rules") return "Rules";
   if (view.mode === "edit") {
     const name = view.draft?.id ?? (view.rulePath ? pathApi(platform).basename(view.rulePath) : "rule");
     return `Edit ${name}`;

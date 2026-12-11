@@ -73,7 +73,7 @@ describe("panels", () => {
   it("keys the rules list as a singleton, focused on a rule or not", () => {
     expect(panelKey({ view: "rules" }, "win32")).toBe("rules");
     expect(panelKey({ view: "rules", focus: "SR4001" }, "win32")).toBe("rules");
-    expect(panelTitle({ view: "rules" }, "win32")).toBe("Sagaro rules");
+    expect(panelTitle({ view: "rules" }, "win32")).toBe("Rules");
   });
 
   it("focuses the open rules list on another rule (Show in the Rules view from a hover)", () => {

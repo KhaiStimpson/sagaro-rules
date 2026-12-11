@@ -6,11 +6,15 @@ namespace Sagaro.Rules.VisualStudio.Host.Bridge;
 /// <summary><c>ViewState</c> values for <c>InitialState.view</c> and <c>host/navigate</c>.</summary>
 public static class Views
 {
-    public const string RuleEditorCaption = "Sagaro Rules: Rule Editor";
+    // View names match the webview headings and the VS Code panel titles; tool-window captions keep the product
+    // prefix because they share space with Solution Explorer.
+    public const string CaptionPrefix = "Sagaro Rules: ";
 
-    public const string SuggestionsCaption = "Sagaro Rules: Suggestions";
+    public const string NewRuleCaption = CaptionPrefix + "New rule";
 
-    public const string RulesCaption = "Sagaro Rules: Rules";
+    public const string SuggestionsCaption = CaptionPrefix + "Rule suggestions";
+
+    public const string RulesCaption = CaptionPrefix + "Rules";
 
     /// <summary><c>{ view: "discovery" }</c>.</summary>
     public static JObject Discovery() => new() { ["view"] = "discovery" };
@@ -70,8 +74,22 @@ public static class Views
     {
         "discovery" => SuggestionsCaption,
         "rules" => RulesCaption,
-        _ => RuleEditorCaption,
+        _ when (string?)view["mode"] == "edit" => CaptionPrefix + "Edit " + EditedName(view),
+        _ => NewRuleCaption,
     };
+
+    /// <summary>The rule an edit view is for: the draft's id, else the rule file's name (as the VS Code panel title).</summary>
+    private static string EditedName(JObject view)
+    {
+        string? id = (string?)view["draft"]?["id"];
+        if (!string.IsNullOrWhiteSpace(id))
+        {
+            return id!;
+        }
+
+        string? path = (string?)view["rulePath"];
+        return string.IsNullOrWhiteSpace(path) ? "rule" : System.IO.Path.GetFileName(path);
+    }
 
     /// <summary>Drops trailing whitespace and the common indentation, so a selected block reads as written.</summary>
     public static string TrimSelection(string selection)

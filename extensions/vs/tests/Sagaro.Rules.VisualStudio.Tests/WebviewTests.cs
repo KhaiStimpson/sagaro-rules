@@ -139,8 +139,12 @@ public sealed class ViewsTests
     [Fact]
     public void Captions_follow_the_view()
     {
-        Views.CaptionOf(Views.Discovery()).ShouldBe("Sagaro Rules: Suggestions");
-        Views.CaptionOf(Views.CreateRule()).ShouldBe("Sagaro Rules: Rule Editor");
+        Views.CaptionOf(Views.Discovery()).ShouldBe("Sagaro Rules: Rule suggestions");
+        Views.CaptionOf(Views.CreateRule()).ShouldBe("Sagaro Rules: New rule");
+        Views.CaptionOf(new JObject { ["view"] = "ruleEditor", ["mode"] = "edit", ["draft"] = new JObject { ["id"] = "SR0004" } })
+            .ShouldBe("Sagaro Rules: Edit SR0004");
+        Views.CaptionOf(new JObject { ["view"] = "ruleEditor", ["mode"] = "edit", ["rulePath"] = @"C:\repo\.sagaro\rules\SR0004.yaml" })
+            .ShouldBe("Sagaro Rules: Edit SR0004.yaml");
     }
 
     [Fact]

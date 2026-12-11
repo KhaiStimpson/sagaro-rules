@@ -29,6 +29,14 @@ internal static class SagaroCommands
         Add(commands, PackageIds.ReloadProjects, package, ReloadProjectsAsync);
         Add(commands, PackageIds.AddSchemaLines, package, AddSchemaLinesAsync);
         Add(commands, PackageIds.ShowOutput, package, p => p.Log.ShowAsync());
+        Add(commands, PackageIds.OpenSettings, package, OpenSettingsAsync);
+    }
+
+    /// <summary>Extensions > Sagaro Rules > Open Settings: Tools > Options > Sagaro Rules > General.</summary>
+    private static async Task OpenSettingsAsync(SagaroRulesPackage package)
+    {
+        await package.JoinableTaskFactory.SwitchToMainThreadAsync(package.DisposalToken);
+        package.ShowOptionPage(typeof(SagaroOptionsPage));
     }
 
     private static void Add(OleMenuCommandService commands, int id, SagaroRulesPackage package, Func<SagaroRulesPackage, Task> run)

@@ -16,7 +16,7 @@ A thin VSIX over the `sagaro-rules serve` JSON-RPC server. It adds the **rule ed
 | **Extensions > Sagaro Rules** | Create Rule from Selection…, Create Rule…, Show Suggestions, Show Rules, Add YAML Schema Line to Rule Files, Restart Server, Reload Projects, Show Server Output |
 | **Editor context menu > Sagaro Rules** | Create Rule from Selection… |
 | **Error List context menu** | *Show Sagaro Rule* (only on a Sagaro rule's diagnostic, SR0001–SR4999): the Rules view, focused on that rule, with its layer, file and what shadows it. The id comes from the Code column, or from the end of a store rule's message (`(SR4001, user store: …)`). |
-| **Tool window** | Served entirely from WebView2's `WebResourceRequested` on `https://sagaro-rules.local/` (the generated page, `webview.js`, `webview.css`; 404 otherwise). One window, three views: *Sagaro Rules: Rule Editor*, *Sagaro Rules: Rules* and *Sagaro Rules: Suggestions* (caption follows the view). Docked with Solution Explorer by default. |
+| **Tool window** | Served entirely from WebView2's `WebResourceRequested` on `https://sagaro-rules.local/` (the generated page, `webview.js`, `webview.css`; 404 otherwise). One window, three views: *Sagaro Rules: New rule* (or *Sagaro Rules: Edit SR0004*), *Sagaro Rules: Rules* and *Sagaro Rules: Rule suggestions* (caption follows the view). Docked with Solution Explorer by default. |
 | **Status bar** | `Sagaro Rules: starting the server…` → `Loading projects (3/12)` → `ready (12 projects)`, or why it failed |
 | **Output > Sagaro Rules** | The server's stderr (its log), plus the extension's own notes (launch command line, touched projects) |
 | **Info bar** | When the server stops unexpectedly or can't start: the reason, with **Restart** and **Show Output** |
@@ -108,7 +108,7 @@ Close Visual Studio first (or let the installer wait for it). Uninstall from *Ex
 
 ## Debug
 
-Open `extensions/vs/Sagaro.Rules.VisualStudio.sln` in VS 2026, set *Sagaro.Rules.VisualStudio* as the startup project and press F5: it builds with `DeployExtension` and starts `devenv.exe /rootsuffix Exp` (the experimental instance). Reset the instance with `C:\Program Files\Microsoft Visual Studio\18\Community\VSSDK\ResetExperimental.cmd`. Debug builds enable WebView2 DevTools (right-click > Inspect in the tool window). WebView2 keeps its profile in `%LOCALAPPDATA%\SagaroRules\WebView2`.
+Open `extensions/vs/Sagaro.Rules.VisualStudio.sln` in VS 2026, set *Sagaro.Rules.VisualStudio* as the startup project and press F5: it builds with `DeployExtension` and starts `devenv.exe /rootsuffix Exp` (the experimental instance). Reset the instance with `C:\Program Files\Microsoft Visual Studio\18\Community\VSSDK\ResetExperimental.cmd`. Debug builds enable WebView2 DevTools (right-click > Inspect in the tool window). WebView2 keeps its profile in `%LOCALAPPDATA%\Sagaro\Rules\WebView2`. Versions before that used `%LOCALAPPDATA%\SagaroRules\WebView2`; after upgrading you can delete `%LOCALAPPDATA%\SagaroRules` (it held only WebView2's cache).
 
 ## Publisher
 

@@ -573,6 +573,10 @@ export class SagaroController implements vscode.Disposable {
     register("sagaroRules.reloadProjects", () => this.reloadProjects());
     register("sagaroRules.showOutput", () => this.output.show());
     register("sagaroRules.showMenu", () => this.showMenu());
+    // Settings are VS Code configuration; About is the extension's page (app standard §5 exception).
+    register("sagaroRules.openSettings", () =>
+      vscode.commands.executeCommand("workbench.action.openSettings", "@ext:sagaro.sagaro-rules"),
+    );
   }
 
   private async openEditor(view: ViewState): Promise<void> {
@@ -781,6 +785,7 @@ export class SagaroController implements vscode.Disposable {
       { label: "$(refresh) Reload Projects", command: "sagaroRules.reloadProjects" },
       { label: "$(debug-restart) Restart Server", command: "sagaroRules.restartServer" },
       { label: "$(output) Show Output", command: "sagaroRules.showOutput" },
+      { label: "$(settings-gear) Open Settings", command: "sagaroRules.openSettings" },
     ];
     const item = await vscode.window.showQuickPick(items, { title: "Sagaro Rules" });
     if (item) await vscode.commands.executeCommand(item.command);

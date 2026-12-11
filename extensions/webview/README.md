@@ -39,7 +39,7 @@ The host generates the page. No inline script or style is needed; the only scrip
 
 - **CSP**: `script-src 'nonce-…'` (or the webview's own source) and `style-src` limited to the extension's files. No `'unsafe-inline'`, no `'unsafe-eval'`, no network access: the UI never fetches anything. (The one dynamic style, a progress value, is set through the CSSOM, which CSP allows.)
 - VS Code: `{cspSource}` is `webview.cspSource`; turn on `enableScripts` and set `localResourceRoots` to the `dist/` folder.
-- WebView2: serve the page and `dist/` under one origin (the VS extension answers `WebResourceRequested` for `https://sagaro-rules.local/`; `SetVirtualHostNameToFolderMapping` also works) and use that origin in the CSP. Set `DefaultBackgroundColor` to Gauge `bg-0` (`#181818` dark, `#FFFFFF` light) so nothing flashes before the page paints. The user-data folder is `%LOCALAPPDATA%\SagaroRules\WebView2` (spike decision).
+- WebView2: serve the page and `dist/` under one origin (the VS extension answers `WebResourceRequested` for `https://sagaro-rules.local/`; `SetVirtualHostNameToFolderMapping` also works) and use that origin in the CSP. Set `DefaultBackgroundColor` to Gauge `bg-0` (`#181818` dark, `#FFFFFF` light) so nothing flashes before the page paints. The user-data folder is `%LOCALAPPDATA%\Sagaro\Rules\WebView2` (Sagaro app data lives under `%LOCALAPPDATA%\Sagaro\<Product>`).
 
 ### Theme
 
@@ -49,6 +49,15 @@ The UI uses Gauge's dark or light theme, never a restyle of it. The host chooses
 | --- | --- |
 | VS Code | Put `data-theme` on `<html>` from `window.activeColorTheme.kind`. The UI also follows VS Code's `vscode-light` / `vscode-dark` / `vscode-high-contrast[-light]` body class live, so theme switches need nothing else. High contrast maps to the nearest Gauge theme. |
 | Visual Studio | Put `data-theme` on `<html>`, return `theme` in `getInitialState`, and send `host/themeChanged` when the VS theme changes (`VSColorTheme.ThemeChanged`; dark if the tool-window background is dark). |
+
+### Sagaro standard: host-owned parts
+
+The webview lives in an IDE tab or tool window, so the parts of the Sagaro app standard (the shared UI rules for every Sagaro product; §1 "IDE-drawn surfaces", §3 "Window and shell", §10 "IDE-hosted UIs") that describe a window belong to the IDE, and the webview doesn't build them:
+
+- **Window:** title bar, window size and minimum size, nav rail, docked inspector and its splitter, `InspectorWidth`. The editor's "From an example" aside is a side panel inside the page (fixed grid, stacks below 760px), not the standard's resizable inspector. The page still fits at 320px.
+- **Settings, About, theme (§5, §6):** theme and reduced motion follow the IDE; settings live in VS Code settings and the VS Options page (*Sagaro Rules: Open Settings* in VS Code's palette, *Extensions > Sagaro Rules > Open Settings* in VS); About is the IDE's extension page. There is no Settings or About view, no theme control and no `settings.json`.
+- **Keyboard (§4, §10):** the host's command palette and keybindings. Ctrl+K (a chord prefix in both IDEs), G-chords, Alt+←/→, F6 and Ctrl+, are not bound in the webview; only J/K moves through the Rules and Suggestions lists (see [Keyboard](#keyboard)).
+- **High contrast:** VS Code's high-contrast themes map to the nearest Gauge theme; inside a webview they don't trigger `forced-colors`, only Windows contrast themes do. Host-drawn UI (status bar, QuickPicks, Error List, lightbulb, InfoBar, Options) keeps the host's own theme.
 
 ### Boot sequence
 

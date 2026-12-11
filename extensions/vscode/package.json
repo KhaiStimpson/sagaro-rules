@@ -100,6 +100,11 @@
         "command": "sagaroRules.showMenu",
         "title": "Show Commands",
         "category": "Sagaro Rules"
+      },
+      {
+        "command": "sagaroRules.openSettings",
+        "title": "Open Settings",
+        "category": "Sagaro Rules"
       }
     ],
     "menus": {

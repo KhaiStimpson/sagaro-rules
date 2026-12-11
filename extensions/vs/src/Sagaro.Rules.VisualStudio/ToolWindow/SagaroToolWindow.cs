@@ -7,7 +7,7 @@ using Sagaro.Rules.VisualStudio.Host.Bridge;
 namespace Sagaro.Rules.VisualStudio.ToolWindow;
 
 /// <summary>
-/// "Sagaro Rules: Rule Editor" / "Sagaro Rules: Suggestions": one tool window hosting the shared webview, switching
+/// "Sagaro Rules: New rule" / "Sagaro Rules: Rules" / "Sagaro Rules: Rule suggestions": one tool window hosting the shared webview, switching
 /// views with <c>host/navigate</c>. The caption follows the view the host last asked for.
 /// </summary>
 [Guid(PackageGuids.ToolWindowString)]

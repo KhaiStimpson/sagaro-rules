@@ -25,4 +25,5 @@ internal static class PackageIds
     public const int ShowOutput = 0x0106;
     public const int ShowRules = 0x0107;
     public const int ShowRuleFromErrorList = 0x0108;
+    public const int OpenSettings = 0x0109;
 }
