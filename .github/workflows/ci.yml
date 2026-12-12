@@ -31,45 +31,69 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
 
 jobs:
-  dotnet:
-    name: .NET (${{ matrix.os }})
-    strategy:
+  format:
+    name: Check formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The SDK resolver applies global.json (including rollForward) on the hosted image.
+      - &probe-sdk
+        name: Check for a compatible .NET SDK
+        id: sdk
+        continue-on-error: true
+        run: dotnet --version
+      - &install-sdk
+        name: Install missing .NET SDK
+        if: steps.sdk.outcome == 'failure'
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # Restore the whole solution, including the tools and intentionally failing sample.
+      - run: dotnet restore SagaroRules.sln
+      - run: dotnet format SagaroRules.sln --verify-no-changes --no-restore --exclude samples/
+
+  # CLI integration tests restore many isolated repositories. Run them independently
+  # of the package and sample builds, which also start their own dotnet processes.
+  cli-tests:
+    name: CLI tests (${{ matrix.os }})
+    strategy: &platforms
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - *probe-sdk
+      - *install-sdk
+      - run: dotnet build tests/Sagaro.Rules.Cli.Tests -c Release -warnaserror
+      - run: dotnet test --project tests/Sagaro.Rules.Cli.Tests -c Release --no-build
+
+  dotnet:
+    name: .NET (${{ matrix.os }})
+    strategy: *platforms
     runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: pwsh
     steps:
       - uses: actions/checkout@v7
+      - *probe-sdk
+      - *install-sdk
 
-      - name: Set up .NET (version from global.json)
-        uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-
-      - name: Restore
-        run: dotnet restore SagaroRules.sln
-
-      # samples/ stands in for a customer repo and has its own style settings.
-      - name: Check formatting
-        run: dotnet format SagaroRules.sln --verify-no-changes --no-restore --exclude samples/
-
-      # Every project under src/ and tests/ (warnings are errors via Directory.Build.props), except test fixtures
-      # (tests/*/Fixtures/**: data the tests copy and restore themselves).
-      # Not the solution: samples/Contoso.Orders fails its build on purpose (SR0003 is an error rule).
+      # Build one graph. Match solution paths even on Linux. Fixtures are test data,
+      # Contoso.Orders fails by design, and the CLI test project runs separately.
       - name: Build
         run: |
-          $projects = Get-ChildItem src, tests -Recurse -Filter *.csproj | Where-Object { $_.FullName -notmatch '[\\/]Fixtures[\\/]' }
-          foreach ($project in $projects) {
-            dotnet build $project.FullName -c Release --no-restore -warnaserror
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+          $projects = Get-ChildItem src, tests -Recurse -Filter *.csproj |
+            Where-Object { $_.FullName -notmatch '[\\/]Fixtures[\\/]' -and $_.Name -ne 'Sagaro.Rules.Cli.Tests.csproj' } |
+            ForEach-Object { [IO.Path]::GetRelativePath($PWD.Path, $_.FullName).Replace('/', '\') }
+          @{ solution = @{ path = 'SagaroRules.sln'; projects = $projects } } |
+            ConvertTo-Json -Depth 3 | Set-Content ci.slnf
+          dotnet build ci.slnf -c Release -warnaserror
 
-      # Includes tests/Sagaro.Rules.Package.Tests (Category=Integration: packs and builds the consumer sample).
       - name: Test
-        run: dotnet test --solution SagaroRules.sln -c Release
+        run: dotnet test --solution ci.slnf -c Release --no-build
 
       - name: Pack and verify from a clean consumer
         run: ./tools/pack-and-verify.ps1
@@ -78,10 +102,12 @@ jobs:
       - name: Test rule examples
         run: |
           dotnet restore samples/Contoso.Orders.Api/Contoso.Orders.Api.csproj
-          dotnet restore samples/Bookings/Bookings.slnx
-          dotnet run --project src/Sagaro.Rules.Cli -c Release --no-restore -- test samples/Contoso.Orders.Api/Contoso.Orders.Api.csproj
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet run --project src/Sagaro.Rules.Cli -c Release --no-restore -- test samples/Bookings/Bookings.slnx
+          dotnet restore samples/Bookings/Bookings.slnx
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project src/Sagaro.Rules.Cli -c Release --no-build -- test samples/Contoso.Orders.Api/Contoso.Orders.Api.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project src/Sagaro.Rules.Cli -c Release --no-build -- test samples/Bookings/Bookings.slnx
 
       - name: Upload package
         if: matrix.os == 'ubuntu-latest'
@@ -212,8 +238,9 @@ jobs:
         id: detect
         run: echo "present=${{ hashFiles('extensions/vs/**/*.csproj') != '' }}" >> $env:GITHUB_OUTPUT
 
-      - name: Set up .NET (version from global.json)
-        if: steps.detect.outputs.present == 'true'
+      - *probe-sdk
+      - name: Install missing .NET SDK
+        if: steps.detect.outputs.present == 'true' && steps.sdk.outcome == 'failure'
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
