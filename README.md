@@ -4,13 +4,28 @@
 
 <p align="center"><a href="https://github.com/KhaiStimpson/sagaro-rules/actions/workflows/ci.yml"><img src="https://github.com/KhaiStimpson/sagaro-rules/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a> <a href="https://vibecoded.fyi/"><img src="https://vibecoded.fyi/badges/terminal/main/proudly-vibe-coded-midnight-glow.svg" alt="Proudly Vibe Coded - Midnight Glow"></a></p>
 
-**Sagaro Rules turns your team's unwritten coding rules into Roslyn analyzers and code fixes, without writing analyzer code.** A rule is a small YAML file in the repo. It shows up as a squiggle with a fix in Visual Studio 2026 and VS Code, and it fails the build in CI. Each finding says what to do and names the rule file it came from.
+**Turn a recurring code review comment into a C# diagnostic.** Write a YAML rule once and Roslyn can flag the same pattern in Visual Studio 2026, VS Code and `dotnet build`. Add a replacement to offer a code fix. Choose error severity to block a build.
+
+[Rules on Sagaro](https://sagaro.stimpson.dev/rules/) · [Install locally](#get-started) · [Rule format](docs/rule-format.md) · [Examples](#see-it-working)
+
+## Try a rule
+
+The [Bookings sample](samples/Bookings) has an `IsBlank()` extension that reviewers want everyone to use. Its [SR0010 rule](samples/Bookings/.sagaro/rules/SR0010-use-isblank.yaml) matches a call to `string.IsNullOrWhiteSpace(name)` and offers `name.IsBlank()` in its place.
+
+With the .NET 10 SDK specified in [global.json](global.json), run the sample's rule tests from the repository root. You can do this before installing an extension or packaging the analyser.
+
+```powershell
+dotnet restore samples/Bookings/Bookings.slnx
+dotnet run --project src/Sagaro.Rules.Cli -c Release -- test samples/Bookings/Bookings.slnx
+```
+
+The CLI checks the examples embedded in each rule and reports `All 10 rules pass their examples.` for this sample. For SR0010, the `bad` example should trigger a diagnostic and the `good` example should pass. Here is the rule with its help link omitted.
 
 ```yaml
 # .sagaro/rules/SR0010-use-isblank.yaml
 id: SR0010
 title: Use IsBlank() instead of string.IsNullOrWhiteSpace
-severity: warning
+severity: info
 message: "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace($value$)"
 match: "string.IsNullOrWhiteSpace($value:string$)"
 replace: "$value$.IsBlank()"
@@ -83,7 +98,7 @@ Put rules in `.sagaro/rules/` at the repo root and in any project folder. How th
 ```powershell
 dotnet pack src/Sagaro.Rules.Cli -c Release                                  # artifacts/packages/Sagaro.Rules.Cli.0.1.0.nupkg
 dotnet tool install --tool-path .tools Sagaro.Rules.Cli --add-source artifacts/packages
-.tools/sagaro-rules test path/to/your.sln
+./.tools/sagaro-rules test samples/Bookings/Bookings.slnx
 ```
 
 **The extensions** (each bundles the `sagaro-rules serve` server; both need the .NET 10 SDK):
@@ -91,7 +106,7 @@ dotnet tool install --tool-path .tools Sagaro.Rules.Cli --add-source artifacts/p
 - VS Code: `code --install-extension artifacts/sagaro-rules-0.1.0.vsix` ([build and settings](extensions/vscode/README.md)).
 - Visual Studio 2026: run `artifacts/Sagaro.Rules.VisualStudio.vsix` with `VSIXInstaller.exe` ([build and install](extensions/vs/README.md)).
 
-To try it on this repo: open `samples/Bookings/Bookings.slnx` and look at the Problems panel or Error List, or run `sagaro-rules test samples/Bookings/Bookings.slnx`.
+To see diagnostics in the editor, open [Bookings.slnx](samples/Bookings/Bookings.slnx) and check the Problems panel or Error List.
 
 ## Docs
 
