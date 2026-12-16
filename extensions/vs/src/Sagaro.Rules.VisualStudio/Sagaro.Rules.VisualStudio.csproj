@@ -63,7 +63,10 @@
     <!-- Marketplace icon and preview image: the brand assets, linked rather than copied. -->
     <Content Include="$(SagaroRepoRoot)assets\icon\sagaro-rules-128.png" Link="Resources\sagaro-rules-128.png" IncludeInVSIX="true" VSIXSubPath="Resources" />
     <Content Include="$(SagaroRepoRoot)assets\icon\sagaro-rules-200.png" Link="Resources\sagaro-rules-200.png" IncludeInVSIX="true" VSIXSubPath="Resources" />
+    <!-- The licence (the manifest's <License>; VSSDK needs a real Resources\LICENSE.txt, so it's a copy of the repo's
+         LICENSE that tools/build-release.ps1 checks) and the third-party notices, linked from the repo root. -->
     <Content Include="Resources\LICENSE.txt" IncludeInVSIX="true" VSIXSubPath="Resources" />
+    <Content Include="$(SagaroRepoRoot)THIRD-PARTY-NOTICES.md" Link="Resources\THIRD-PARTY-NOTICES.md" IncludeInVSIX="true" VSIXSubPath="Resources" />
   </ItemGroup>
 
   <Import Project="Bundling.targets" />

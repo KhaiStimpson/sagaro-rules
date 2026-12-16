@@ -1,1 +1,4 @@
 server/
+# Copied in by build.ps1 from the repo root.
+/LICENSE
+/THIRD-PARTY-NOTICES.md

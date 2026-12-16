@@ -183,6 +183,10 @@ Enforced by the build: [`.editorconfig`](.editorconfig) (explicit types, braces,
 - The PR bot is built and tested against replayed webhooks, but the GitHub App isn't registered or hosted anywhere.
 - Open findings from dogfooding are in [FINDINGS.md](samples/Bookings/FINDINGS.md); open questions are in [design section 13](docs/design.md#13-risks-and-open-questions).
 
-## Contributing and license
+## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md); report security problems as described in [SECURITY.md](SECURITY.md). Sagaro Rules is released under the [MIT License](LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md); report security problems as described in [SECURITY.md](SECURITY.md).
+
+## Licence
+
+Sagaro Rules is released under the [MIT License](LICENSE). Every release artifact carries it. The extensions, the CLI tool package and the Claude Code plugin also bundle third-party code, listed with its licences in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

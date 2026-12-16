@@ -120,13 +120,34 @@ foreach ($entry in $files.GetEnumerator()) {
   Copy-Item $entry.Key (Join-Path $OutDir $entry.Value)
 }
 
-# Both VSIXs must carry the server; a VSIX without it installs but can't start.
+# Both VSIXs must carry the server (a VSIX without it installs but can't start), and every file the licence and the
+# third-party notices (the Sagaro.Rules package bundles no third-party code and declares MIT in its nuspec).
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-foreach ($vsix in "sagaro-rules-vscode-$version.vsix", "Sagaro.Rules.VisualStudio-$version.vsix") {
-  $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $OutDir $vsix))
-  try { $hasServer = @($zip.Entries | Where-Object { $_.FullName -like '*server/sagaro-rules.dll' }).Count -gt 0 } finally { $zip.Dispose() }
-  if (-not $hasServer) { throw "$vsix has no server/sagaro-rules.dll" }
+function Get-Entries([string] $file) {
+  $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $OutDir $file))
+  try { return @($zip.Entries | ForEach-Object FullName) } finally { $zip.Dispose() }
 }
+$required = [ordered]@{
+  "sagaro-rules-vscode-$version.vsix"       = 'extension/server/sagaro-rules.dll', 'extension/LICENSE*', 'extension/THIRD-PARTY-NOTICES.md'
+  "Sagaro.Rules.VisualStudio-$version.vsix" = 'server/sagaro-rules.dll', 'Resources/LICENSE.txt', 'Resources/THIRD-PARTY-NOTICES.md'
+  "Sagaro.Rules.Cli.$version.nupkg"         = 'LICENSE', 'THIRD-PARTY-NOTICES.md'
+}
+foreach ($entry in $required.GetEnumerator()) {
+  $entries = Get-Entries $entry.Key
+  foreach ($pattern in $entry.Value) {
+    if (-not @($entries | Where-Object { $_ -like $pattern }).Count) { throw "$($entry.Key) has no $pattern" }
+  }
+  Write-Host "  $($entry.Key): $($entry.Value -join ', ')"
+}
+# The VSIX's licence is a committed copy (VSSDK needs Resources\LICENSE.txt); it must match the repo's.
+$vsLicense = Join-Path $root 'extensions/vs/src/Sagaro.Rules.VisualStudio/Resources/LICENSE.txt'
+if ((Get-Content $vsLicense -Raw).Replace("`r", '') -ne (Get-Content (Join-Path $root 'LICENSE') -Raw).Replace("`r", '')) {
+  throw "$vsLicense differs from LICENSE: copy LICENSE over it"
+}
+$zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $OutDir "Sagaro.Rules.$version.nupkg"))
+try { $nuspec = [IO.StreamReader]::new(($zip.Entries | Where-Object FullName -EQ 'Sagaro.Rules.nuspec').Open()).ReadToEnd() } finally { $zip.Dispose() }
+if ($nuspec -notmatch '<license type="expression">MIT</license>') { throw "Sagaro.Rules.$version.nupkg doesn't declare MIT" }
+Write-Host "  Sagaro.Rules.$version.nupkg: license expression MIT"
 
 $sums = Get-ChildItem $OutDir -File | Sort-Object Name | ForEach-Object {
   "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"

@@ -71,7 +71,9 @@ jobs:
           Copy-Item extensions/claude $dist -Recurse
           # The repo ignores server/; the dist branch must carry it.
           Remove-Item (Join-Path $dist '.gitignore') -Force
-          if (-not (Test-Path (Join-Path $dist 'server/sagaro-rules.dll'))) { throw 'the staged plugin has no server/sagaro-rules.dll' }
+          foreach ($file in 'server/sagaro-rules.dll', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
+            if (-not (Test-Path (Join-Path $dist $file))) { throw "the staged plugin has no $file" }
+          }
           "DIST=$dist" >> $env:GITHUB_ENV
 
       - name: The staged CLI answers a hook and the MCP handshake
