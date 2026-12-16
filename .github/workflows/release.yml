@@ -1,0 +1,160 @@
+# Release: push a version tag on a commit that is on main (docs/releasing.md):
+#
+#   git tag -a v0.1.0 -m "Sagaro Rules 0.1.0" && git push origin v0.1.0
+#
+# Builds what people install by hand with tools/build-release.ps1 (the Sagaro.Rules package, verified from a clean
+# consumer; the sagaro-rules CLI tool package; the VS Code and Visual Studio VSIXs, each with the server bundled) and
+# attaches them, with SHA256SUMS.txt, to a GitHub release whose notes are the version's CHANGELOG.md section.
+# The tag must be v<VersionPrefix> from Directory.Build.props; a suffix (v0.2.0-preview.1) packs with that
+# VersionSuffix and makes a prerelease. A tag that is not on main, or doesn't match, fails before anything is built.
+# Nothing is pushed to NuGet.org or a Marketplace.
+#
+# Dry run: run it by hand (Actions > Release > Run workflow, or gh workflow run release.yml --ref <branch>), or open a
+# PR that changes the release tooling. The same build runs and is uploaded as a workflow artifact; no release is created.
+#
+# The Claude Code plugin publishes from the same tag in release-claude-plugin.yml.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version_suffix:
+        description: 'Prerelease suffix for the dry run (e.g. preview.1); empty builds VersionPrefix'
+        required: false
+        default: ''
+  # A dry run for PRs that change the release tooling (workflow_dispatch only works once a workflow is on main).
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - tools/build-release.ps1
+      - tools/pack-and-verify.ps1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  build:
+    name: Build the release files
+    # The Visual Studio extension needs MSBuild from Visual Studio; the rest builds there too.
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag is on main
+        if: github.event_name == 'push'
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::Tag $env:GITHUB_REF_NAME points at $env:GITHUB_SHA, which is not on main. Tag a commit on main."
+            exit 1
+          }
+
+      - name: Work out the version
+        id: version
+        env:
+          INPUT_SUFFIX: ${{ inputs.version_suffix }}
+        run: |
+          [xml] $props = Get-Content Directory.Build.props -Raw
+          $prefix = @($props.Project.PropertyGroup | ForEach-Object { $_['VersionPrefix'] } | Where-Object { $_ })[0].InnerText.Trim()
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            $tagVersion = $env:GITHUB_REF_NAME.Substring(1)
+            if ($tagVersion -notmatch '^(?<core>\d+\.\d+\.\d+)(-(?<suffix>[0-9A-Za-z][0-9A-Za-z.-]*))?$') {
+              Write-Host "::error::Tag $env:GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-suffix."
+              exit 1
+            }
+            if ($Matches.core -ne $prefix) {
+              Write-Host "::error::Tag $env:GITHUB_REF_NAME doesn't match VersionPrefix $prefix in Directory.Build.props."
+              exit 1
+            }
+            $suffix = if ($Matches.ContainsKey('suffix')) { $Matches.suffix } else { '' }
+          } else {
+            $suffix = $env:INPUT_SUFFIX.Trim()
+            if ($suffix -and $suffix -notmatch '^[0-9A-Za-z][0-9A-Za-z.-]*$') { Write-Host "::error::Bad suffix '$suffix'."; exit 1 }
+          }
+          $version = if ($suffix) { "$prefix-$suffix" } else { $prefix }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "suffix=$suffix" >> $env:GITHUB_OUTPUT
+          "prerelease=$(if ($suffix) { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
+          Write-Host "Sagaro Rules $version"
+
+      # The SDK resolver applies global.json (including rollForward) on the hosted image.
+      - name: Check for a compatible .NET SDK
+        id: sdk
+        continue-on-error: true
+        run: dotnet --version
+      - name: Install missing .NET SDK
+        if: steps.sdk.outcome == 'failure'
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Build, pack and verify
+        run: ./tools/build-release.ps1 -VersionSuffix '${{ steps.version.outputs.suffix }}' -OutDir "$env:RUNNER_TEMP/release" -NotesPath "$env:RUNNER_TEMP/release-notes.md"
+
+      - name: Summary
+        run: |
+          "## Sagaro Rules ${{ steps.version.outputs.version }}" >> $env:GITHUB_STEP_SUMMARY
+          '| File | Bytes |' >> $env:GITHUB_STEP_SUMMARY
+          '|---|---:|' >> $env:GITHUB_STEP_SUMMARY
+          Get-ChildItem "$env:RUNNER_TEMP/release" -File | Sort-Object Name | ForEach-Object { "| $($_.Name) | $($_.Length) |" >> $env:GITHUB_STEP_SUMMARY }
+
+      - name: Upload the release files
+        uses: actions/upload-artifact@v7
+        with:
+          name: sagaro-rules-${{ steps.version.outputs.version }}
+          path: |
+            ${{ runner.temp }}/release/
+            ${{ runner.temp }}/release-notes.md
+          if-no-files-found: error
+
+  release:
+    name: Create the GitHub release
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: sagaro-rules-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -l dist dist/release
+          flags=(--title "Sagaro Rules $GITHUB_REF_NAME" --notes-file dist/release-notes.md --verify-tag)
+          if [[ "${{ needs.build.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" dist/release/* "${flags[@]}"

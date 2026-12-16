@@ -6,14 +6,15 @@
 # plugin as the only commit of the claude-plugin-dist branch, which .claude-plugin/marketplace.json points at. The
 # branch has no history, so the binaries don't pile up in the repo.
 #
-# Runs on a version tag (v0.2.0) or by hand. Claude Code only offers an update when the plugin's version changes, so
-# release by bumping VersionPrefix (Directory.Build.props, plugin.json and marketplace.json; PluginFilesTests keeps
-# them equal) and tagging.
+# Runs on a version tag on main (v0.2.0; the same tag release.yml makes the GitHub release from) or by hand. Prerelease
+# tags (v0.2.0-preview.1) are skipped: the dist branch is what every marketplace install gets, so it only moves on a
+# release. Claude Code only offers an update when the plugin's version changes, so release by bumping VersionPrefix
+# (Directory.Build.props, plugin.json and marketplace.json; PluginFilesTests keeps them equal) and tagging.
 name: Release Claude Code plugin
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*.*.*', '!v*-*']
   workflow_dispatch:
 
 permissions:
@@ -35,6 +36,15 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: The tag is on main
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+          if ($LASTEXITCODE -ne 0) { throw "tag ${{ github.ref_name }} points at a commit that is not on main" }
 
       - name: Set up .NET (version from global.json)
         uses: actions/setup-dotnet@v6
