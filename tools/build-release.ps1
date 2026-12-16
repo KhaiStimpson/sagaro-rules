@@ -131,7 +131,8 @@ foreach ($vsix in "sagaro-rules-vscode-$version.vsix", "Sagaro.Rules.VisualStudi
 $sums = Get-ChildItem $OutDir -File | Sort-Object Name | ForEach-Object {
   "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
 }
-$sums | Set-Content (Join-Path $OutDir 'SHA256SUMS.txt') -Encoding utf8NoBOM
+# LF line endings, so `sha256sum -c SHA256SUMS.txt` works on Linux and macOS too.
+[IO.File]::WriteAllText((Join-Path $OutDir 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"))
 
 # Notes: the CHANGELOG section for VersionPrefix (a prerelease of 0.2.0 uses 0.2.0's section, else Unreleased).
 $changelog = Get-Content (Join-Path $root 'CHANGELOG.md')
