@@ -54,6 +54,12 @@
     <None Include="..\Sagaro.Rules.Core\bin\$(Configuration)\netstandard2.0\Sagaro.Rules.Core.dll" Link="msbuild\analyzers\Sagaro.Rules.Core.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
+  <!-- The tool package bundles third-party assemblies: ship the licence and their notices with it. -->
+  <ItemGroup>
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Sagaro.Rules.Cli.Tests" />
   </ItemGroup>

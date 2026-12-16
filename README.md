@@ -6,7 +6,7 @@
 
 **Turn a recurring code review comment into a C# diagnostic.** Write a YAML rule once and Roslyn can flag the same pattern in Visual Studio 2026, VS Code and `dotnet build`. Add a replacement to offer a code fix. Choose error severity to block a build.
 
-[Rules on Sagaro](https://sagaro.stimpson.dev/rules/) · [Install locally](#get-started) · [Rule format](docs/rule-format.md) · [Examples](#see-it-working)
+[Rules on Sagaro](https://sagaro.stimpson.dev/rules/) · [Install](#install-from-a-github-release) · [Rule format](docs/rule-format.md) · [Examples](#see-it-working)
 
 ## Try a rule
 
@@ -75,38 +75,42 @@ All taken from the real tools on [`samples/Bookings`](samples/Bookings) and `sam
 
 More in [`docs/screenshots/`](docs/screenshots). The first prototype's screenshots, taken under the working name "House Rules", are in [`docs/screenshots/prototype/`](docs/screenshots/prototype).
 
-## Get started
+## Install from a GitHub release
 
-Sagaro Rules 0.1.0 isn't on a feed yet, so everything installs from local builds.
+Sagaro Rules isn't on NuGet.org, the Visual Studio Marketplace or Open VSX yet. Each [GitHub release](https://github.com/KhaiStimpson/sagaro-rules/releases) attaches the files to install by hand, with `SHA256SUMS.txt`. Every piece needs the .NET 10 SDK.
 
-**The package** (analyzers, fixes, create-rule refactoring):
-
-```powershell
-./tools/pack-and-verify.ps1        # packs artifacts/packages/Sagaro.Rules.0.1.0.nupkg and builds a clean consumer from it
-```
-
-Add `artifacts/packages` as a package source in your `nuget.config` (as [`samples/PackageConsumer/nuget.config`](samples/PackageConsumer/nuget.config) does), then:
-
-```xml
-<PackageReference Include="Sagaro.Rules" Version="0.1.0" PrivateAssets="all" />
-```
-
-Put rules in `.sagaro/rules/` at the repo root and in any project folder. How the package finds them: [packaging](docs/packaging.md).
-
-**The CLI:**
+**The package** (analyzers, fixes, create-rule refactoring). Put the downloaded `Sagaro.Rules.0.1.0.nupkg` in a folder, add that folder as a package source, and reference it:
 
 ```powershell
-dotnet pack src/Sagaro.Rules.Cli -c Release                                  # artifacts/packages/Sagaro.Rules.Cli.0.1.0.nupkg
-dotnet tool install --tool-path .tools Sagaro.Rules.Cli --add-source artifacts/packages
-./.tools/sagaro-rules test samples/Bookings/Bookings.slnx
+dotnet nuget add source C:\packages\sagaro --name sagaro-local    # or a <packageSources> entry in nuget.config
+dotnet add package Sagaro.Rules --version 0.1.0 --source sagaro-local
 ```
 
-**The extensions** (each bundles the `sagaro-rules serve` server; both need the .NET 10 SDK):
+Mark the reference `PrivateAssets="all"`, then put rules in `.sagaro/rules/` at the repo root and in any project folder ([packaging](docs/packaging.md)).
 
-- VS Code: `code --install-extension artifacts/sagaro-rules-0.1.0.vsix` ([build and settings](extensions/vscode/README.md)).
-- Visual Studio 2026: run `artifacts/Sagaro.Rules.VisualStudio.vsix` with `VSIXInstaller.exe` ([build and install](extensions/vs/README.md)).
+**The CLI** (`Sagaro.Rules.Cli.0.1.0.nupkg`, a .NET tool), from the same folder:
 
-To see diagnostics in the editor, open [Bookings.slnx](samples/Bookings/Bookings.slnx) and check the Problems panel or Error List.
+```powershell
+dotnet tool install --global Sagaro.Rules.Cli --version 0.1.0 --add-source C:\packages\sagaro
+sagaro-rules test path/to/YourSolution.slnx
+```
+
+**VS Code**: `code --install-extension sagaro-rules-vscode-0.1.0.vsix` (or *Extensions: Install from VSIX...*).
+
+**Visual Studio 2026**: double-click `Sagaro.Rules.VisualStudio-0.1.0.vsix`, or run it with `VSIXInstaller.exe`, with Visual Studio closed.
+
+**Claude Code**: the plugin installs from this repo, with the CLI bundled:
+
+```
+claude plugin marketplace add KhaiStimpson/sagaro-rules
+claude plugin install sagaro-rules@sagaro
+```
+
+Neither IDE updates the VSIXs by itself; install the next release's files over them. To see diagnostics in the editor, open [Bookings.slnx](samples/Bookings/Bookings.slnx) from a clone and check the Problems panel or Error List.
+
+### From source
+
+`./tools/pack-and-verify.ps1` packs `artifacts/packages/Sagaro.Rules.0.1.0.nupkg` and builds a clean consumer from it ([`samples/PackageConsumer/nuget.config`](samples/PackageConsumer/nuget.config) shows the package source). `./tools/build-release.ps1` builds every file a release attaches into `artifacts/release/` (Windows, with Visual Studio 2026 for the VS extension). Extension builds: [VS Code](extensions/vscode/README.md), [Visual Studio](extensions/vs/README.md).
 
 ## Docs
 
@@ -172,13 +176,17 @@ Enforced by the build: [`.editorconfig`](.editorconfig) (explicit types, braces,
 
 ## Status
 
-**0.1.0, built and verified, not published.**
+**0.1.0, released on GitHub, not on the public feeds.**
 
-- The package, CLI and both extensions are local builds: no NuGet feed or Marketplace publisher has been chosen.
+- The package, CLI and both extensions install from the [GitHub release](#install-from-a-github-release): no NuGet feed or Marketplace publisher has been chosen.
 - Rule packs (NuGet packages of rule files, `SR5000`–`SR8999`) are deferred.
 - The PR bot is built and tested against replayed webhooks, but the GitHub App isn't registered or hosted anywhere.
 - Open findings from dogfooding are in [FINDINGS.md](samples/Bookings/FINDINGS.md); open questions are in [design section 13](docs/design.md#13-risks-and-open-questions).
 
-## Contributing and license
+## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md); report security problems as described in [SECURITY.md](SECURITY.md). Sagaro Rules is released under the [MIT License](LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md); report security problems as described in [SECURITY.md](SECURITY.md).
+
+## Licence
+
+Sagaro Rules is released under the [MIT License](LICENSE). Every release artifact carries it. The extensions, the CLI tool package and the Claude Code plugin also bundle third-party code, listed with its licences in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

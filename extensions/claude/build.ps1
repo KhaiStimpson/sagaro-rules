@@ -12,6 +12,8 @@ if (Test-Path $server) { Remove-Item $server -Recurse -Force }
 Copy-Item (Join-Path $repo 'artifacts/server') $server -Recurse
 if (-not (Test-Path (Join-Path $server 'sagaro-rules.dll'))) { throw "the publish didn't produce sagaro-rules.dll" }
 Write-Host "Bundled the CLI in $server"
+# The licence and third-party notices every Sagaro artifact carries (copies; the sources are at the repo root).
+foreach ($file in 'LICENSE', 'THIRD-PARTY-NOTICES.md') { Copy-Item (Join-Path $repo $file) (Join-Path $plugin $file) -Force }
 if (-not $NoZip) {
   $zip = Join-Path $repo 'artifacts/sagaro-rules-claude-plugin.zip'
   New-Item -ItemType Directory -Force (Split-Path $zip) | Out-Null

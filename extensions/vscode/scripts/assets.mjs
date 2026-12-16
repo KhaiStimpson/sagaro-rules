@@ -3,6 +3,7 @@
 //   ../../schema/sagaro-rule.schema.json -> schema/
 //   ../../assets/icon/sagaro-rules-128.png -> images/icon.png
 //   ../../artifacts/server/            -> server/          (the published `sagaro-rules serve`, if present)
+//   ../../LICENSE, ../../THIRD-PARTY-NOTICES.md -> ./     (the licence and notices every Sagaro artifact carries)
 //
 // --require-server: fail when artifacts/server/sagaro-rules.dll is missing (npm run package).
 // --skip-webview-build: copy the webview's existing dist/ without rebuilding it.
@@ -55,7 +56,10 @@ cpSync(join(repo, "schema", "sagaro-rule.schema.json"), join(root, "schema", "sa
 fresh(join(root, "images"));
 cpSync(join(repo, "assets", "icon", "sagaro-rules-128.png"), join(root, "images", "icon.png"));
 
-// 4. Server
+// 4. Licence and third-party notices
+for (const file of ["LICENSE", "THIRD-PARTY-NOTICES.md"]) cpSync(join(repo, file), join(root, file));
+
+// 5. Server
 const published = join(repo, "artifacts", "server");
 const server = join(root, "server");
 rmSync(server, { recursive: true, force: true });
