@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Sagaro.Rules.Cli.Checking;
+using Sagaro.Rules.Cli.Hooks;
 
 namespace Sagaro.Rules.Cli.Mcp;
 
@@ -149,14 +150,3 @@ internal enum PipeStatus
 
 /// <summary>A pipe request's outcome, and the server's answer when there is one.</summary>
 internal sealed record PipeReply(PipeStatus Status, JsonObject? Answer);
-
-/// <summary>A check's findings as the hooks read them (from the pipe, or from <c>check --format json</c>).</summary>
-internal sealed record HookReport(IReadOnlyList<HookFinding> Findings, int Baselined, IReadOnlyList<string> Warnings)
-{
-    public static HookReport From(CheckReport report) => new(
-        [.. report.Findings.Select(f => new HookFinding(f.Path, f.Line, f.Column, f.Severity, f.RuleId, f.Message, Sagaro.Rules.Core.Authoring.RuleLayers.ToName(f.Layer)))],
-        report.Baselined,
-        report.Warnings);
-}
-
-internal sealed record HookFinding(string Path, int Line, int Column, string Severity, string RuleId, string Message, string Layer);

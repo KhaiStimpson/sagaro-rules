@@ -55,6 +55,9 @@ internal sealed class CliEnvironment
     /// <summary>The same environment with the store switched off (<c>--no-store</c>).</summary>
     public CliEnvironment WithoutStore() => new(Output, Error, CurrentDirectory, UseColor, ProtocolInput, ProtocolOutput, storeHome: null) { PullRequests = PullRequests };
 
+    /// <summary>The same store and PRs, writing elsewhere and working in another folder: for a command that runs another one's steps.</summary>
+    public CliEnvironment With(TextWriter output, TextWriter error, string currentDirectory) => new(output, error, currentDirectory, storeHome: StoreHome) { PullRequests = PullRequests };
+
     /// <summary>serve: the JSON-RPC input (stdin unless a test passes a pipe).</summary>
     public Stream? ProtocolInput { get; }
 
