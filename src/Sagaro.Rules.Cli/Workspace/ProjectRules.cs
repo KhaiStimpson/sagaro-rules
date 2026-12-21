@@ -77,4 +77,42 @@ internal static class ProjectRules
 
     /// <summary>The repo's rule files for <paramref name="project"/>: its own folder is the project layer, the others the repo layer. The store is added by <see cref="RuleSources"/>.</summary>
     public static IReadOnlyList<RuleFile> FilesFor(Project project) => Read(BaseDirectories(project), Path.GetDirectoryName(project.FilePath));
+
+    /// <summary>Folders under <paramref name="root"/> holding <c>.sagaro/rules</c> (when no workspace is loaded), skipping build output.</summary>
+    public static IEnumerable<string> FoldersWithRules(string root, int depth)
+    {
+        if (Directory.Exists(SagaroRoot.RulesFolder(root)))
+        {
+            yield return Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
+        }
+
+        if (depth == 0)
+        {
+            yield break;
+        }
+
+        IEnumerable<string> children;
+        try
+        {
+            children = Directory.GetDirectories(root);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            yield break;
+        }
+
+        foreach (string child in children)
+        {
+            string name = Path.GetFileName(child);
+            if (name is "bin" or "obj" or "node_modules" or ".git" or ".vs" or ".sagaro")
+            {
+                continue;
+            }
+
+            foreach (string folder in FoldersWithRules(child, depth - 1))
+            {
+                yield return folder;
+            }
+        }
+    }
 }

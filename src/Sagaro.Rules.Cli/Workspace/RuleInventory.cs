@@ -1,4 +1,3 @@
-using Sagaro.Rules.Cli.Authoring;
 using Sagaro.Rules.Cli.Store;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Rules;
@@ -57,7 +56,7 @@ internal sealed class RuleInventory
         string rootFull = root.TrimEnd(Path.DirectorySeparatorChar);
         List<RuleFile> repoWide = [.. ProjectRules.Read([rootFull]).Select(f => new RuleFile(f.Path, f.Text, RuleLayer.Repo))];
         Dictionary<string, List<RuleFile>> byProject = new(StringComparer.OrdinalIgnoreCase);
-        foreach (string folder in RuleCreator.FoldersWithRules(root, depth: 6).Where(f => !string.Equals(f, rootFull, StringComparison.OrdinalIgnoreCase)))
+        foreach (string folder in ProjectRules.FoldersWithRules(root, depth: 6).Where(f => !string.Equals(f, rootFull, StringComparison.OrdinalIgnoreCase)))
         {
             byProject[folder] = [.. ProjectRules.Read([folder]).Select(f => new RuleFile(f.Path, f.Text, RuleLayer.Project))];
         }
