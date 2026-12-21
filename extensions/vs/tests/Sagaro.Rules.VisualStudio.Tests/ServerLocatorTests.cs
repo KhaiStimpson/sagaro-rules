@@ -7,8 +7,12 @@ public sealed class ServerLocatorTests
     private const string Extension = @"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Extensions\sagaro";
     private const string Bundled = Extension + @"\server\sagaro-rules.dll";
     private const string Dotnet = @"C:\Program Files\dotnet\dotnet.exe";
+    private const string DefaultPath = @"C:\Windows;C:\Program Files\dotnet";
+    private const string ConfiguredDll = @"D:\dev\sagaro-rules.dll";
+    private const string ConfiguredExe = @"D:\tools\sagaro-rules.exe";
+    private const string Tool = @"C:\Users\me\.dotnet\tools\sagaro-rules.exe";
 
-    private static ServerLocatorInputs Inputs(string? configured = null, string? path = @"C:\Windows;C:\Program Files\dotnet", string? dotnetRoot = null) => new()
+    private static ServerLocatorInputs Inputs(string? configured = null, string? path = DefaultPath, string? dotnetRoot = null) => new()
     {
         ConfiguredPath = configured,
         BundledServerDirectory = Extension + @"\server",
@@ -35,74 +39,33 @@ public sealed class ServerLocatorTests
         spec.Environment["DOTNET_NOLOGO"].ShouldBe("1");
     }
 
-    [Fact]
-    public void Given_a_configured_dll_Then_it_wins_over_the_bundled_one()
+    [Theory]
+    [InlineData("a configured dll wins over the bundled one", ConfiguredDll, DefaultPath, null, new[] { Bundled, Dotnet, ConfiguredDll }, Dotnet, new[] { ConfiguredDll, "serve" }, ServerSource.Configured)]
+    [InlineData("a configured executable in quotes runs directly", "\"" + ConfiguredExe + "\"", DefaultPath, null, new[] { ConfiguredExe }, ConfiguredExe, new[] { "serve" }, ServerSource.Configured)]
+    [InlineData("a tool on PATH when nothing is bundled", null, @"C:\Windows;C:\Users\me\.dotnet\tools", null, new[] { Tool }, Tool, new[] { "serve" }, ServerSource.Path)]
+    [InlineData("DOTNET_ROOT before PATH", null, DefaultPath, @"D:\dotnet", new[] { Bundled, Dotnet, @"D:\dotnet\dotnet.exe" }, @"D:\dotnet\dotnet.exe", new[] { Bundled, "serve" }, ServerSource.Bundled)]
+    [InlineData("dotnet only in Program Files", null, @"C:\Windows", null, new[] { Bundled, Dotnet }, Dotnet, new[] { Bundled, "serve" }, ServerSource.Bundled)]
+    public void Given_several_places_to_look_When_resolved_Then_the_first_in_order_is_used(
+        string because, string? configured, string path, string? dotnetRoot, string[] existing, string fileName, string[] arguments, ServerSource source)
     {
-        ServerLaunchResult result = ServerLocator.Resolve(Inputs(configured: @"D:\dev\sagaro-rules.dll"), Existing(Bundled, Dotnet, @"D:\dev\sagaro-rules.dll"));
+        ServerLaunchSpec spec = ServerLocator.Resolve(Inputs(configured, path, dotnetRoot), Existing(existing)).Spec.ShouldNotBeNull(because);
 
-        result.Spec!.Arguments.ShouldBe([@"D:\dev\sagaro-rules.dll", "serve"]);
-        result.Spec.Source.ShouldBe(ServerSource.Configured);
+        spec.FileName.ShouldBe(fileName);
+        spec.Arguments.ShouldBe(arguments);
+        spec.Source.ShouldBe(source);
     }
 
-    [Fact]
-    public void Given_a_configured_executable_in_quotes_Then_it_runs_directly()
+    [Theory]
+    [InlineData(@"D:\missing\sagaro-rules.dll", DefaultPath, new[] { Bundled, Dotnet }, @"D:\missing\sagaro-rules.dll")] // no fallback to the bundled one
+    [InlineData(null, DefaultPath, new string[0], "Server path")]
+    [InlineData(null, @"C:\Windows", new[] { Bundled }, ".NET 10")]
+    public void Given_the_server_or_dotnet_is_missing_When_resolved_Then_the_error_says_what_to_fix(
+        string? configured, string path, string[] existing, string expectedInError)
     {
-        ServerLaunchResult result = ServerLocator.Resolve(Inputs(configured: "\"D:\\tools\\sagaro-rules.exe\""), Existing(@"D:\tools\sagaro-rules.exe"));
-
-        result.Spec!.FileName.ShouldBe(@"D:\tools\sagaro-rules.exe");
-        result.Spec.Arguments.ShouldBe(["serve"]);
-    }
-
-    [Fact]
-    public void Given_a_configured_path_that_does_not_exist_Then_the_error_names_it()
-    {
-        ServerLaunchResult result = ServerLocator.Resolve(Inputs(configured: @"D:\missing\sagaro-rules.dll"), Existing(Bundled, Dotnet));
+        ServerLaunchResult result = ServerLocator.Resolve(Inputs(configured, path), Existing(existing));
 
         result.Spec.ShouldBeNull();
-        result.Error.ShouldNotBeNull().ShouldContain(@"D:\missing\sagaro-rules.dll");
-    }
-
-    [Fact]
-    public void Given_no_bundled_server_Then_a_tool_on_PATH_is_used()
-    {
-        const string Tool = @"C:\Users\me\.dotnet\tools\sagaro-rules.exe";
-        ServerLaunchResult result = ServerLocator.Resolve(Inputs(path: @"C:\Windows;C:\Users\me\.dotnet\tools"), Existing(Tool));
-
-        result.Spec!.FileName.ShouldBe(Tool);
-        result.Spec.Source.ShouldBe(ServerSource.Path);
-    }
-
-    [Fact]
-    public void Given_nothing_Then_the_error_says_what_to_do()
-    {
-        ServerLaunchResult result = ServerLocator.Resolve(Inputs(), Existing());
-
-        result.Spec.ShouldBeNull();
-        result.Error.ShouldNotBeNull().ShouldContain("Server path");
-    }
-
-    [Fact]
-    public void Given_the_bundled_server_but_no_dotnet_Then_the_error_asks_for_the_runtime()
-    {
-        ServerLaunchResult result = ServerLocator.Resolve(Inputs(path: @"C:\Windows"), Existing(Bundled));
-
-        result.Error.ShouldNotBeNull().ShouldContain(".NET 10");
-    }
-
-    [Fact]
-    public void Given_DOTNET_ROOT_Then_its_dotnet_is_preferred()
-    {
-        ServerLaunchResult result = ServerLocator.Resolve(Inputs(dotnetRoot: @"D:\dotnet"), Existing(Bundled, Dotnet, @"D:\dotnet\dotnet.exe"));
-
-        result.Spec!.FileName.ShouldBe(@"D:\dotnet\dotnet.exe");
-    }
-
-    [Fact]
-    public void Given_dotnet_only_in_Program_Files_Then_it_is_found()
-    {
-        ServerLaunchResult result = ServerLocator.Resolve(Inputs(path: @"C:\Windows"), Existing(Bundled, Dotnet));
-
-        result.Spec!.FileName.ShouldBe(Dotnet);
+        result.Error.ShouldNotBeNull().ShouldContain(expectedInError);
     }
 
     [Fact]
@@ -123,10 +86,10 @@ public sealed class CommandLineTests
     [InlineData("a\"b", "\"a\\\"b\"")]
     [InlineData(@"C:\dir with space\", "\"C:\\dir with space\\\\\"")]
     [InlineData(@"a\\""b", "\"a\\\\\\\\\\\"b\"")]
-    public void Quote_round_trips_through_CommandLineToArgvW_rules(string argument, string expected) =>
+    public void Given_an_argument_When_quoted_Then_CommandLineToArgvW_reads_it_back(string argument, string expected) =>
         CommandLine.Quote(argument).ShouldBe(expected);
 
     [Fact]
-    public void Join_quotes_only_what_needs_it() =>
+    public void Given_arguments_When_joined_Then_only_those_that_need_it_are_quoted() =>
         CommandLine.Join([@"C:\a b\s.dll", "serve"]).ShouldBe("\"C:\\a b\\s.dll\" serve");
 }
