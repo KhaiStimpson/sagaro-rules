@@ -35,7 +35,7 @@ internal static class RuleCreator
         bool store = RuleLayers.IsStore(layer);
         if (store && (sources?.Store is null || sources.Repo is null))
         {
-            return RuleCreation.Failure("The user rule store is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false), so a store rule can't be written. Pick the repo or project layer.");
+            return RuleCreation.Failure($"The user rule store is {UserStore.SwitchedOff}, so a store rule can't be written. Pick the repo or project layer.");
         }
 
         // The user repo and project layers live under the repo's key: never under a guess (git didn't answer in time).

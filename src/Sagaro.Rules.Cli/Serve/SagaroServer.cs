@@ -337,7 +337,7 @@ internal sealed class SagaroServer : IDisposable
 
         // A new dismissed.yaml only reaches the analyzer once the projects re-evaluate their AdditionalFiles.
         bool created = !File.Exists(DiscoveryService.DismissalPath(workspace.Root));
-        string path = DiscoveryService.Dismiss(workspace.Root, suggestion, parameters.Reason);
+        string path = DiscoveryService.Dismiss(workspace, suggestion, parameters.Reason, inStore: false);
         Notify("sagaro/rulesChanged", new RulesChangedParams { Paths = [path] });
         return new DismissSuggestionResult
         {
@@ -393,7 +393,7 @@ internal sealed class SagaroServer : IDisposable
             RuleLoadResult loaded = RuleLoader.Load(files);
             foreach (RuleLoadError error in CompiledRuleSet.Create(loaded).Errors)
             {
-                errors.TryAdd(error.Path + "|" + error.Line + "|" + error.Message, ProtocolMapper.ToFileError(error));
+                errors.TryAdd(error.Key, ProtocolMapper.ToFileError(error));
             }
 
             Dictionary<string, Rule> effective = loaded.Rules.ToDictionary(r => r.Id, StringComparer.OrdinalIgnoreCase);
@@ -506,9 +506,7 @@ internal sealed class SagaroServer : IDisposable
             return new RunExamplesResult { Status = "failed", Errors = [.. draft.Errors], Reasons = [.. draft.Errors.Select(e => e.Message)] };
         }
 
-        Project? project = projects.FirstOrDefault(x => parameters.ProjectPath is not null && string.Equals(x.FilePath, Path.GetFullPath(parameters.ProjectPath), StringComparison.OrdinalIgnoreCase))
-            ?? projects.FirstOrDefault(x => CompiledScope.Create(draft.Rule).AppliesToProject(x.AssemblyName))
-            ?? (projects.Count > 0 ? projects[0] : null);
+        Project? project = RuleTestRunner.ProjectFor(draft.Rule, projects, parameters.ProjectPath is { } wanted ? Path.GetFullPath(wanted) : null);
         if (project is null)
         {
             return new RunExamplesResult { Status = "skipped", Reasons = ["There's no C# project to compile the examples against."] };

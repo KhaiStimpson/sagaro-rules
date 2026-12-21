@@ -126,7 +126,7 @@ internal static class InstallLocalCommand
     {
         if (env.Store is not { } store)
         {
-            env.Error.WriteLine("install-local adds the user rule store to local builds, and the store is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false).");
+            env.Error.WriteLine($"install-local adds the user rule store to local builds, and the store is {UserStore.SwitchedOff}.");
             return ExitCodes.UsageError;
         }
 

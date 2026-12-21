@@ -180,7 +180,7 @@ internal static class PrScanCommand
             return ExitCodes.UsageError;
         }
 
-        string where = RuleLayers.IsStore(layer) ? "user store: " + Path.GetRelativePath(sources.Store!.Home, created.Path).Replace('\\', '/') : RepoPath.Relative(root, created.Path);
+        string where = sources.Display(root, created.Path, layer);
         string next = RuleLayers.IsStore(layer) ? "Run sagaro-rules test to check it; sagaro-rules promote " + created.Id + " moves it into the repo." : "Run sagaro-rules test to check it, then open a PR.";
         await env.Output.WriteLineAsync($"Created {created.Id} in {where}. {next}");
         return ExitCodes.Ok;

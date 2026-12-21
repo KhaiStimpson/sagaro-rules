@@ -32,7 +32,7 @@ internal static class FixAllCommand
 
         using (workspace)
         {
-            IReadOnlyList<FileFix> fixes = await SolutionFixer.FixAsync(workspace, ruleId, cancellationToken);
+            IReadOnlyList<FileFix> fixes = await SolutionFixer.FixAsync(workspace, workspace.Solution, ruleId, cancellationToken);
             if (!dryRun)
             {
                 SolutionFixer.Write(fixes);
@@ -40,12 +40,7 @@ internal static class FixAllCommand
 
             if (format == "json")
             {
-                CliJson.Write(env.Output, new
-                {
-                    dryRun,
-                    fixes = fixes.Sum(f => f.Total),
-                    files = fixes.Select(f => new { path = RepoPath.Relative(workspace.Root, f.Path), byRule = f.FixedByRule, diff = dryRun ? UnifiedDiff.Create(RepoPath.Relative(workspace.Root, f.Path), f.OldText.ToString(), f.NewText.ToString()) : null }),
-                });
+                CliJson.Write(env.Output, SolutionFixer.ToJson(workspace.Root, fixes, dryRun));
                 return ExitCodes.Ok;
             }
 

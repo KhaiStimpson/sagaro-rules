@@ -1,11 +1,14 @@
+using Sagaro.Rules.Core.Rules;
+
 namespace Sagaro.Rules.Cli.Testing;
 
 /// <summary>Everything <c>sagaro-rules test</c> found.</summary>
-internal sealed class RuleTestReport(IReadOnlyList<RuleTestOutcome> rules, IReadOnlyList<RuleProblem> problems)
+internal sealed class RuleTestReport(IReadOnlyList<RuleTestOutcome> rules, IReadOnlyList<RuleLoadError> problems)
 {
     public IReadOnlyList<RuleTestOutcome> Rules { get; } = rules;
 
-    public IReadOnlyList<RuleProblem> Problems { get; } = problems;
+    /// <summary>Rule file problems (what the analyzer reports as SR9999), once each.</summary>
+    public IReadOnlyList<RuleLoadError> Problems { get; } = problems;
 
     public int Failed => Rules.Count(r => r.Status == RuleTestStatus.Failed);
 

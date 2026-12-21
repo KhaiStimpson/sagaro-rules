@@ -141,13 +141,13 @@ internal sealed class RuleInventory
     /// <summary>Where a rule file is, as people read it: repo-relative, or <c>user store: repos/.../x.yaml</c>.</summary>
     public string Display(Rule rule) =>
         rule.IsFromStore && Store is not null
-            ? "user store: " + Path.GetRelativePath(Store.Home, rule.Path).Replace('\\', '/')
+            ? Store.Display(rule.Path)
             : RepoPath.Relative(Root, rule.Path);
 
     /// <summary>Any rule file's path as people read it (store files as <c>user store: ...</c>).</summary>
     public string DisplayPath(string path) =>
         Store is not null && Path.GetFullPath(path).StartsWith(Store.Home + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-            ? "user store: " + Path.GetRelativePath(Store.Home, path).Replace('\\', '/')
+            ? Store.Display(path)
             : RepoPath.Relative(Root, path);
 
     /// <summary>The project a project-layer rule applies to (its folder relative to the root), or "all projects".</summary>

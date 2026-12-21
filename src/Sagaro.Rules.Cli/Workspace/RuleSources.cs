@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Sagaro.Rules.Cli.Store;
+using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Rules;
 
@@ -67,6 +68,10 @@ internal sealed class RuleSources
         store.Remember(repo);
         return new RuleSources(store, repo);
     }
+
+    /// <summary>A rule file's path as people read it: relative to <paramref name="root"/>, or <c>user store: ...</c>.</summary>
+    public string Display(string root, string path, RuleLayer layer) =>
+        RuleLayers.IsStore(layer) ? Store!.Display(path) : RepoPath.Relative(root, path);
 
     /// <summary>Every rule file <paramref name="project"/> loads, each with its layer: the store's, then the repo's.</summary>
     public IReadOnlyList<RuleFile> FilesFor(Project project)

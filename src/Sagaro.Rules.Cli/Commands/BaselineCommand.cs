@@ -65,7 +65,7 @@ internal static class BaselineCommand
         {
             if (mode.Store && workspace.Rules.Store is null)
             {
-                await env.Error.WriteLineAsync("--store needs the user rule store, and it is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false).");
+                await env.Error.WriteLineAsync(UserStore.OptionNeedsStore);
                 return ExitCodes.UsageError;
             }
 

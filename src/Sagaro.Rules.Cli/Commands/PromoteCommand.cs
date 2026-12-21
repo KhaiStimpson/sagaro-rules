@@ -1,11 +1,11 @@
 using System.CommandLine;
 using Microsoft.CodeAnalysis;
 using Sagaro.Rules.Cli.Git;
+using Sagaro.Rules.Cli.Store;
 using Sagaro.Rules.Cli.Testing;
 using Sagaro.Rules.Cli.Workspace;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Rules;
-using Sagaro.Rules.Core.Scoping;
 
 namespace Sagaro.Rules.Cli.Commands;
 
@@ -43,7 +43,7 @@ internal static class PromoteCommand
     {
         if (env.Store is null)
         {
-            await env.Error.WriteLineAsync("promote moves rules out of the user store, and the store is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false).");
+            await env.Error.WriteLineAsync($"promote moves rules out of the user store, and the store is {UserStore.SwitchedOff}.");
             return ExitCodes.UsageError;
         }
 
@@ -87,10 +87,7 @@ internal static class PromoteCommand
         using (workspace)
         {
             Rule candidate = RuleParser.Parse(newPath, content).Rule!;
-            IReadOnlyList<Project> projects = workspace.Projects;
-            Project? runOn = projects.FirstOrDefault(x => projectFile is not null && string.Equals(x.FilePath, projectFile, StringComparison.OrdinalIgnoreCase))
-                ?? projects.FirstOrDefault(x => CompiledScope.Create(candidate).AppliesToProject(x.AssemblyName))
-                ?? (projects.Count > 0 ? projects[0] : null);
+            Project? runOn = RuleTestRunner.ProjectFor(candidate, workspace.Projects, projectFile);
             if (runOn is null)
             {
                 await env.Error.WriteLineAsync("There's no C# project to run the rule's examples against.");

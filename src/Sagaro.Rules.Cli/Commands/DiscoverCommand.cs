@@ -97,7 +97,7 @@ internal static class DiscoverCommand
     {
         if (store && workspace.Rules.Store is null)
         {
-            await env.Error.WriteLineAsync("--store needs the user rule store, and it is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false).");
+            await env.Error.WriteLineAsync(UserStore.OptionNeedsStore);
             return ExitCodes.UsageError;
         }
 
@@ -113,8 +113,8 @@ internal static class DiscoverCommand
             return ExitCodes.Failed;
         }
 
-        string file = store ? DiscoveryService.DismissInStore(workspace, suggestion, reason) : DiscoveryService.Dismiss(workspace.Root, suggestion, reason);
-        await env.Output.WriteLineAsync($"Dismissed \"{suggestion.Title}\": discover won't suggest it again ({(store ? "user store: " + CommandSupport.StoreRelative(workspace, file) : RepoPath.Relative(workspace.Root, file))}).");
+        string file = DiscoveryService.Dismiss(workspace, suggestion, reason, inStore: store);
+        await env.Output.WriteLineAsync($"Dismissed \"{suggestion.Title}\": discover won't suggest it again ({(store ? workspace.Rules.Store!.Display(file) : RepoPath.Relative(workspace.Root, file))}).");
         return ExitCodes.Ok;
     }
 
@@ -140,7 +140,7 @@ internal static class DiscoverCommand
             return ExitCodes.UsageError;
         }
 
-        await env.Output.WriteLineAsync($"Created {created.Id} in {CommandSupport.Describe(workspace, created.Path, created.Layer)}. Run sagaro-rules test to check it.");
+        await env.Output.WriteLineAsync($"Created {created.Id} in {workspace.Rules.Display(workspace.Root, created.Path, created.Layer)}. Run sagaro-rules test to check it.");
         return ExitCodes.Ok;
     }
 

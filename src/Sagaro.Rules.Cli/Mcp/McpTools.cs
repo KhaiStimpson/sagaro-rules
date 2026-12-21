@@ -318,17 +318,7 @@ internal sealed class McpTools : IDisposable
             SolutionFixer.Write(fixes);
         }
 
-        return new
-        {
-            dryRun,
-            fixes = fixes.Sum(f => f.Total),
-            files = fixes.Select(f => new
-            {
-                path = RepoPath.Relative(workspace.Root, f.Path),
-                byRule = f.FixedByRule,
-                diff = dryRun ? UnifiedDiff.Create(RepoPath.Relative(workspace.Root, f.Path), f.OldText.ToString(), f.NewText.ToString()) : null,
-            }),
-        };
+        return SolutionFixer.ToJson(workspace.Root, fixes, dryRun);
     }
 
     private async Task<object> PromoteAsync(JsonObject args, CancellationToken cancellationToken)
