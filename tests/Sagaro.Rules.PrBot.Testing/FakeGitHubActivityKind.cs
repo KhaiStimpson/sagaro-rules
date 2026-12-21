@@ -1,4 +1,4 @@
-namespace Sagaro.Rules.PrBot.GitHub;
+namespace Sagaro.Rules.PrBot.Testing;
 
 public enum FakeGitHubActivityKind
 {

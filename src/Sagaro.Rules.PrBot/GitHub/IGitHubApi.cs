@@ -2,8 +2,7 @@ namespace Sagaro.Rules.PrBot.GitHub;
 
 /// <summary>
 /// The GitHub operations the bot needs. Expected failures (not found, conflict, forbidden, unavailable) are values;
-/// exceptions mean a bug. Adapters: <see cref="GitHubRestApi"/> (REST, as the App) and <see cref="FakeGitHubApi"/>
-/// (in memory). Both pass the same contract suite.
+/// exceptions mean a bug. <see cref="GitHubRestApi"/> and the tests' in-memory fake pass the same contract suite.
 /// </summary>
 public interface IGitHubApi
 {

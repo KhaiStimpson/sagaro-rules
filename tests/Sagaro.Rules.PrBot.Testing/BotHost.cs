@@ -46,7 +46,6 @@ public sealed class BotHost : IAsyncDisposable
         Dictionary<string, string?> config = new()
         {
             ["PrBot:WebhookSecret"] = Secret,
-            ["PrBot:UseFakeGitHub"] = "true",
         };
         foreach (KeyValuePair<string, string?> setting in settings ?? new Dictionary<string, string?>())
         {
@@ -59,7 +58,6 @@ public sealed class BotHost : IAsyncDisposable
             b.Configuration.AddInMemoryCollection(config);
             b.Logging.ClearProviders();
         });
-        builder.Services.AddSingleton(gitHub);
         builder.Services.AddSingleton<IGitHubApi>(gitHub);
         if (store is not null)
         {

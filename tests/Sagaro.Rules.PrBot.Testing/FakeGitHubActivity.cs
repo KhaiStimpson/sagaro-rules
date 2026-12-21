@@ -1,4 +1,6 @@
-namespace Sagaro.Rules.PrBot.GitHub;
+using Sagaro.Rules.PrBot.GitHub;
+
+namespace Sagaro.Rules.PrBot.Testing;
 
 /// <summary>Something the bot did to the <see cref="FakeGitHubApi"/>, in order; replay prints these.</summary>
 public sealed record FakeGitHubActivity(

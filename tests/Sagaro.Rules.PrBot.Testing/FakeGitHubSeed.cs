@@ -1,6 +1,7 @@
 using System.Text.Json;
+using Sagaro.Rules.PrBot.GitHub;
 
-namespace Sagaro.Rules.PrBot.GitHub;
+namespace Sagaro.Rules.PrBot.Testing;
 
 /// <summary>
 /// Loads repos into a <see cref="FakeGitHubApi"/> from JSON: <c>repositories[]</c> with <c>owner</c>, <c>name</c>,

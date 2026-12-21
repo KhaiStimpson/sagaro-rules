@@ -2,12 +2,13 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Sagaro.Rules.PrBot.GitHub;
 
-namespace Sagaro.Rules.PrBot.GitHub;
+namespace Sagaro.Rules.PrBot.Testing;
 
 /// <summary>
-/// GitHub in memory: repos with branches, commit snapshots, pull requests and review comments. Used by the tests, the
-/// replay tool and local runs (<c>PrBot:UseFakeGitHub</c>); passes the same contract suite as <see cref="GitHubRestApi"/>.
+/// GitHub in memory: repos with branches, commit snapshots, pull requests and review comments. Used by the tests
+/// and the replay tool; passes the same contract suite as <see cref="GitHubRestApi"/>.
 /// </summary>
 public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
 {

@@ -15,6 +15,10 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 - PR bot: ignores `/rule` inside nested code fences, replies when GitHub times out, no longer counts disabled rules as covering a request, and deletes its branch when a pull request can't be opened.
 - Visual Studio: the rule editor no longer opens with the previous solution's projects or draft.
 
+### Removed
+
+- PR bot: the `UseFakeGitHub` and `FakeGitHubSeedPath` settings. To try the bot without GitHub, use the replay tool ([docs/pr-bot.md](docs/pr-bot.md#replay-payloads)).
+
 ## [0.1.0] - 2026-12-16
 
 The first public release. Sagaro Rules turns a recurring code review comment into a C# diagnostic: write a rule once as a YAML file in `.sagaro/rules/`, and a Roslyn analyzer flags the pattern in Visual Studio 2026, VS Code and `dotnet build`, with a code fix when the rule has a replacement. A CLI, extensions for both IDEs and a Claude Code plugin help you write, test and discover rules.
