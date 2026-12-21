@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.CodeAnalysis;
+using Sagaro.Rules.Cli.Authoring;
 using Sagaro.Rules.Cli.Checking;
 using Sagaro.Rules.Cli.Commands;
 using Sagaro.Rules.Cli.Fixing;
@@ -324,21 +325,21 @@ internal sealed class McpTools : IDisposable
 
     private async Task<object> PromoteAsync(JsonObject args, CancellationToken cancellationToken)
     {
-        List<string> argv = ["promote", Required(args, "id"), _directory];
-        if (args["layer"]?.GetValue<string>() is { } layer)
+        string id = Required(args, "id");
+        RuleLayer? layer = null;
+        if (args["layer"]?.GetValue<string>() is { } layerName)
         {
-            argv.AddRange(["--layer", layer]);
-        }
+            if (layerName is not ("repo" or "project"))
+            {
+                return new ToolFailure($"'{layerName}' isn't a layer a rule can be promoted to: use repo or project.");
+            }
 
-        if (args["pr"]?.GetValue<bool>() == true)
-        {
-            argv.Add("--pr");
+            layer = layerName == "project" ? RuleLayer.Project : RuleLayer.Repo;
         }
 
         StringWriter output = new();
         StringWriter error = new();
-        CliEnvironment env = new(output, error, _directory, storeHome: _env.StoreHome) { PullRequests = _env.PullRequests };
-        int exit = await CliApp.RunAsync([.. argv], env, cancellationToken);
+        int exit = await RulePromoter.PromoteAsync(_env.With(output, error, _directory), new PromoteRequest(id, _directory, layer, PullRequest: args["pr"]?.GetValue<bool>() == true), cancellationToken);
         string text = (output.ToString() + error.ToString()).Replace("Loading ", "", StringComparison.Ordinal).Trim();
         return exit == ExitCodes.Ok ? new { promoted = true, output = text } : new ToolFailure(text);
     }
