@@ -53,6 +53,8 @@ internal static class CliApp
             return ExitCodes.UsageError;
         }
 
+        // System.CommandLine prints no help at all for a hidden command, even when asked for that command's own.
+        parsed.CommandResult.Command.Hidden = false;
         return await parsed.InvokeAsync(new InvocationConfiguration { Output = env.Output, Error = env.Error }, cancellationToken);
     }
 }
