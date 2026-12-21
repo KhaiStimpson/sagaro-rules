@@ -5,34 +5,17 @@ namespace Sagaro.Rules.Core.Tests;
 public sealed class RuleIdsHelpUrlTests
 {
     [Theory]
-    [InlineData("SR0001")]
-    [InlineData("SR0042")]
-    [InlineData("SR4999")]
-    [InlineData(" sr0007 ")]
-    public void Given_a_pool_id_When_the_default_help_url_is_built_Then_it_is_the_shared_rule_page(string id)
-    {
-        string url = RuleIds.DefaultHelpUrl(id);
-
-        url.ShouldBe(RuleIds.HelpUrlBase + "rule.md");
-    }
-
-    [Theory]
+    [InlineData("SR0001", "rule.md")]
+    [InlineData("SR0042", "rule.md")]
+    [InlineData("SR4999", "rule.md")]
+    [InlineData(" sr0007 ", "rule.md")]
+    [InlineData("SR5000", "rule.md")]
     [InlineData("SR9000", "SR9000.md")]
     [InlineData("SR9999", "SR9999.md")]
     [InlineData("sr9999", "SR9999.md")]
-    public void Given_a_reserved_id_When_the_default_help_url_is_built_Then_it_is_that_id_s_own_page(string id, string page)
+    public void Given_an_id_When_the_default_help_url_is_built_Then_only_reserved_ids_have_their_own_page(string id, string page)
     {
-        string url = RuleIds.DefaultHelpUrl(id);
-
-        url.ShouldBe(RuleIds.HelpUrlBase + page);
-    }
-
-    [Fact]
-    public void Given_an_id_outside_the_pool_When_the_default_help_url_is_built_Then_it_still_links_to_the_shared_rule_page()
-    {
-        string url = RuleIds.DefaultHelpUrl("SR5000");
-
-        url.ShouldBe(RuleIds.HelpUrlBase + "rule.md");
+        RuleIds.DefaultHelpUrl(id).ShouldBe(RuleIds.HelpUrlBase + page);
     }
 
     [Theory]

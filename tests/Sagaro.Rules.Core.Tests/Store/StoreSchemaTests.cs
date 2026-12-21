@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Json.Schema;
 using Sagaro.Rules.Core.Store;
-using YamlDotNet.RepresentationModel;
 
 namespace Sagaro.Rules.Core.Tests.Store;
 
@@ -62,20 +61,5 @@ public sealed class StoreSchemaTests
     public void Given_an_index_with_a_bad_key_When_validated_Then_the_schema_rejects_it() =>
         Validate(ReposSchema, "\"../etc\":\n  paths: [x]\n").ShouldBeFalse();
 
-    private static bool Validate(JsonSchema schema, string yaml)
-    {
-        YamlStream stream = [];
-        stream.Load(new StringReader(yaml));
-        JsonNode? json = ToJson(stream.Documents[0].RootNode);
-        return schema.Evaluate(json).IsValid;
-    }
-
-    private static JsonNode? ToJson(YamlNode node) => node switch
-    {
-        YamlMappingNode map => new JsonObject(map.Children.Select(c => KeyValuePair.Create(((YamlScalarNode)c.Key).Value!, ToJson(c.Value)))),
-        YamlSequenceNode list => new JsonArray([.. list.Children.Select(ToJson)]),
-        YamlScalarNode { Value: "true" or "false" } scalar when scalar.Style == YamlDotNet.Core.ScalarStyle.Plain => JsonValue.Create(scalar.Value == "true"),
-        YamlScalarNode scalar => JsonValue.Create(scalar.Value),
-        _ => null,
-    };
+    private static bool Validate(JsonSchema schema, string yaml) => schema.Evaluate(YamlJson.ToJson(yaml)).IsValid;
 }

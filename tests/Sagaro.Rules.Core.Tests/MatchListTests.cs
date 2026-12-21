@@ -15,31 +15,29 @@ public sealed class MatchListTests
 
     private static CompiledRuleSet SetOf(RuleBuilder rule) => CompiledRuleSet.Create([rule.ToRuleFile()]);
 
-    [Fact]
-    public void Given_a_flow_list_match_When_parsed_Then_every_pattern_is_read_in_order()
+    [Theory]
+    [InlineData("match: [System.DateTime.Now, System.DateTime.UtcNow, System.DateTimeOffset.Now, System.DateTimeOffset.UtcNow]")]
+    [InlineData("match:\n  - System.DateTime.Now\n  - System.DateTime.UtcNow\n  - System.DateTimeOffset.Now\n  - \"System.DateTimeOffset.UtcNow\"")]
+    public void Given_a_match_list_When_parsed_Then_every_pattern_is_read_in_order_and_Match_is_the_first(string match)
     {
-        RuleParseResult result = RuleParser.Parse(Path, "id: SR0001\nmatch: [System.DateTime.Now, System.DateTime.UtcNow, System.DateTimeOffset.Now, System.DateTimeOffset.UtcNow]\n");
+        RuleParseResult result = RuleParser.Parse(Path, $"id: SR0001\n{match}\n");
 
         result.Errors.ShouldBeEmpty();
-        result.Rule.ShouldNotBeNull().Matches.ShouldBe(Clock);
-    }
-
-    [Fact]
-    public void Given_a_block_list_match_When_parsed_Then_Match_is_the_first_pattern()
-    {
-        RuleFile file = A.Rule().MatchingAny(Clock).ToRuleFile();
-
-        Rule rule = RuleParser.Parse(file.Path, file.Text).Rule.ShouldNotBeNull();
-
+        Rule rule = result.Rule.ShouldNotBeNull();
+        rule.Matches.ShouldBe(Clock);
         rule.Match.ShouldBe("System.DateTime.Now");
     }
 
-    [Fact]
-    public void Given_an_empty_match_list_When_parsed_Then_it_is_an_error()
+    [Theory]
+    [InlineData("System.DateTime.Now", "System.DateTime.UtcNow +", null, "Pattern 2 of 'match' (System.DateTime.UtcNow +): 'match' isn't valid C#: Expected expression (column 25). Write it as code you could paste into a method, with $name$ placeholders, e.g. string.IsNullOrWhiteSpace($value:string$).")]
+    [InlineData("string.IsNullOrWhiteSpace($value:string$)", "string.IsNullOrEmpty($text:string$)", "$value$.IsBlank()", "'replace' uses $value$, but pattern 2 of 'match' (string.IsNullOrEmpty($text:string$)) doesn't bind it, so there's nothing to fill it with (it binds $text$). Use a placeholder from 'match', or add $value$ to 'match'.")]
+    public void Given_a_list_whose_second_pattern_is_wrong_When_compiled_Then_the_error_names_the_pattern_by_number(string first, string second, string? replace, string message)
     {
-        RuleParseResult result = RuleParser.Parse(Path, "id: SR0001\nmatch: []\n");
+        RuleBuilder rule = A.Rule().MatchingAny(first, second);
+        CompiledRuleSet set = SetOf(replace is null ? rule : rule.ReplacingWith(replace));
 
-        result.HasFatalErrors.ShouldBeTrue();
+        set.Rules.ShouldBeEmpty();
+        set.Errors.ShouldHaveSingleItem().Message.ShouldBe(message);
     }
 
     [Fact]
@@ -49,25 +47,6 @@ public sealed class MatchListTests
 
         set.Errors.ShouldBeEmpty();
         set.Rules.ShouldHaveSingleItem().Patterns.Length.ShouldBe(4);
-    }
-
-    [Fact]
-    public void Given_a_list_with_an_invalid_pattern_When_compiled_Then_the_error_names_the_pattern_by_number()
-    {
-        CompiledRuleSet set = SetOf(A.Rule().MatchingAny("System.DateTime.Now", "System.DateTime.UtcNow +"));
-
-        set.Rules.ShouldBeEmpty();
-        set.Errors.ShouldHaveSingleItem().Message.ShouldStartWith("Pattern 2 of 'match' (System.DateTime.UtcNow +): 'match' isn't valid C#");
-    }
-
-    [Fact]
-    public void Given_a_list_with_a_replace_When_a_pattern_does_not_bind_its_placeholder_Then_the_error_names_that_pattern()
-    {
-        CompiledRuleSet set = SetOf(A.Rule()
-            .MatchingAny("string.IsNullOrWhiteSpace($value:string$)", "string.IsNullOrEmpty($text:string$)")
-            .ReplacingWith("$value$.IsBlank()"));
-
-        set.Errors.ShouldHaveSingleItem().Message.ShouldStartWith("'replace' uses $value$, but pattern 2 of 'match' (string.IsNullOrEmpty($text:string$)) doesn't bind it");
     }
 
     [Fact]

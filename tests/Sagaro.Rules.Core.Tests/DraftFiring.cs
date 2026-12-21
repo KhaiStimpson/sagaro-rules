@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Evaluation;
-using Sagaro.Rules.Core.Matching;
 using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Core.Tests;
@@ -10,9 +9,6 @@ namespace Sagaro.Rules.Core.Tests;
 /// <summary>Runs a drafted rule (from inference or discovery) the way the analyzer would, to check it really fires.</summary>
 internal static class DraftFiring
 {
-    public static void ShouldCompile(this RuleDraft draft) =>
-        CompiledPattern.Compile(new Rule { Id = "SR0001", Match = draft.Match, Replace = draft.Replace }).Error.ShouldBeNull();
-
     /// <summary>The draft's findings in <paramref name="tree"/> (the draft becomes rule SR0001).</summary>
     public static ImmutableArray<RuleFinding> FindingsIn(this RuleDraft draft, SyntaxTree tree, SemanticModel model)
     {

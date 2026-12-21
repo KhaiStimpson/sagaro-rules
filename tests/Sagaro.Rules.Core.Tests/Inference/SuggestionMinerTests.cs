@@ -5,7 +5,7 @@ namespace Sagaro.Rules.Core.Tests.Inference;
 public sealed class SuggestionMinerTests
 {
     [Fact]
-    public void Given_equivalent_suggestions_with_different_names_When_mined_Then_they_form_one_cluster()
+    public void Given_equivalent_suggestions_with_different_names_When_mined_Then_they_form_one_cluster_with_a_ready_rule_draft()
     {
         ReviewSuggestion[] suggestions =
         [
@@ -18,15 +18,6 @@ public sealed class SuggestionMinerTests
         SuggestionCluster cluster = result.Clusters.ShouldHaveSingleItem();
         cluster.Count.ShouldBe(2);
         cluster.Summary.ShouldBe("Suggested 2 times by 2 reviewers");
-    }
-
-    [Fact]
-    public void Given_a_cluster_When_mined_Then_it_carries_a_ready_rule_draft()
-    {
-        ReviewSuggestion[] suggestions = [new("string.IsNullOrWhiteSpace(customer.Name)", "customer.Name.IsBlank()", "alice", 12, "src/Customer.cs")];
-
-        SuggestionCluster cluster = SuggestionMiner.Mine(suggestions).Clusters.ShouldHaveSingleItem();
-
         (cluster.Draft.Match, cluster.Draft.Replace).ShouldBe(("string.IsNullOrWhiteSpace($name$)", "$name$.IsBlank()"));
     }
 

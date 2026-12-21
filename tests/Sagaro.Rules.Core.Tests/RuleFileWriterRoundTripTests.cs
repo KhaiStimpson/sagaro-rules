@@ -22,6 +22,7 @@ public sealed class RuleFileWriterRoundTripTests
             Id = "SR0005",
             Title = "Use \"IsBlank\" (C:\\ paths too)",
             Severity = "error",
+            Enabled = false,
             Message = "Use $value$.IsBlank()",
             HelpUrl = "https://wiki.contoso.com/SR0005",
             Match = "string.IsNullOrWhiteSpace($value:string$)",
@@ -43,6 +44,7 @@ public sealed class RuleFileWriterRoundTripTests
         parsed.Id.ShouldBe(rule.Id);
         parsed.Title.ShouldBe(rule.Title);
         parsed.Severity.ShouldBe(rule.Severity);
+        parsed.Enabled.ShouldBeFalse();
         parsed.Message.ShouldBe(rule.Message);
         parsed.HelpUrl.ShouldBe(rule.HelpUrl);
         parsed.Match.ShouldBe(rule.Match);
@@ -53,16 +55,6 @@ public sealed class RuleFileWriterRoundTripTests
         parsed.Scope.ShouldNotBeNull().Include.ShouldBe(rule.Scope.Include);
         parsed.Scope.Exclude.ShouldBe(rule.Scope.Exclude);
         parsed.Scope.Projects.ShouldBe(rule.Scope.Projects);
-    }
-
-    [Fact]
-    public void Given_a_disabled_rule_When_rendered_and_parsed_Then_it_is_still_disabled()
-    {
-        Rule rule = new() { Id = "SR0005", Title = "Off", Match = "System.DateTime.Now", Enabled = false };
-
-        Rule parsed = RoundTrip(rule);
-
-        parsed.Enabled.ShouldBeFalse();
     }
 
     [Fact]

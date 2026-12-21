@@ -1,51 +1,26 @@
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Inference;
 
 namespace Sagaro.Rules.Core.Tests.Inference;
 
-/// <summary>Inferred drafts with binary and statement roots run in the engine and fire on the code they came from.</summary>
+/// <summary>Inferred drafts run in the engine, fire on the code they came from and fix it to the after code.</summary>
 public sealed class InferredRuleFiringTests
 {
-    [Fact]
-    public void Given_a_count_comparison_rewritten_to_any_When_inferred_Then_the_draft_fires_on_the_before_code()
+    [Theory]
+    [InlineData("items.Count() > 0", "items.Any()", "bool any = items.Count() > 0;", false)]
+    [InlineData("if (x == null) throw new ArgumentNullException(nameof(x));", "ArgumentNullException.ThrowIfNull(x);", "if (x == null) throw new ArgumentNullException(nameof(x));", false)]
+    [InlineData("if (x == null) throw new ArgumentNullException(nameof(x));", "ArgumentNullException.ThrowIfNull(x);", "if (x == null) throw new ArgumentNullException(nameof(x));", true)]
+    [InlineData("string.IsNullOrWhiteSpace(customer.Name)", "customer.Name.IsBlank()", "bool blank = string.IsNullOrWhiteSpace(customer.Name);", true)]
+    [InlineData("DateTime.Now", "clock.Now", "System.DateTime now = DateTime.Now;", true)]
+    public void Given_an_inferred_draft_When_run_on_the_before_code_Then_it_fires_once_and_its_fix_is_the_after_code(string before, string after, string body, bool withContext)
     {
-        ContextCode code = ContextCode.Create("bool any = items.Count() > 0;");
-        RuleDraft draft = RuleInference.Infer("items.Count() > 0", "items.Any()").Draft.ShouldNotBeNull();
+        ContextCode code = ContextCode.Create(body);
+        RuleDraft draft = RuleInference.Infer(before, after, withContext ? code.Context : null).Draft.ShouldNotBeNull();
 
         RuleFinding finding = draft.FindingsIn(code.Tree, code.Model).ShouldHaveSingleItem();
 
-        finding.Replacement.ShouldBe("items.Any()");
-    }
-
-    [Fact]
-    public void Given_a_count_comparison_rewritten_to_any_When_inferred_Then_the_draft_compiles()
-    {
-        RuleDraft draft = RuleInference.Infer("items.Count() > 0", "items.Any()").Draft.ShouldNotBeNull();
-
-        draft.ShouldCompile();
-    }
-
-    [Fact]
-    public void Given_a_null_check_statement_rewritten_to_throw_if_null_When_inferred_Then_the_draft_fires_on_the_before_code()
-    {
-        const string Before = "if (x == null) throw new ArgumentNullException(nameof(x));";
-        ContextCode code = ContextCode.Create(Before);
-        RuleDraft draft = RuleInference.Infer(Before, "ArgumentNullException.ThrowIfNull(x);").Draft.ShouldNotBeNull();
-
-        RuleFinding finding = draft.FindingsIn(code.Tree, code.Model).ShouldHaveSingleItem();
-
-        finding.Replacement.ShouldBe("ArgumentNullException.ThrowIfNull(x);");
-    }
-
-    [Fact]
-    public void Given_a_null_check_statement_inferred_with_context_When_run_Then_the_qualified_draft_fires()
-    {
-        const string Before = "if (x == null) throw new ArgumentNullException(nameof(x));";
-        ContextCode code = ContextCode.Create(Before);
-        RuleDraft draft = RuleInference.Infer(Before, "ArgumentNullException.ThrowIfNull(x);", code.Context).Draft.ShouldNotBeNull();
-
-        draft.FindingsIn(code.Tree, code.Model).ShouldHaveSingleItem().Node.ShouldBeAssignableTo<IfStatementSyntax>();
+        finding.Node.ToString().ShouldBe(before);
+        finding.Replacement.ShouldBe(after);
     }
 }

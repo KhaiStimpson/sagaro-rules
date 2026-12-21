@@ -7,18 +7,14 @@ namespace Sagaro.Rules.Core.Tests;
 /// <summary>Explicit layers (docs/store.md): global → user repo → user project → repo → project.</summary>
 public sealed class RuleLayerLoaderTests
 {
-    public static TheoryData<RuleLayer, RuleLayer> LowerThenHigher => new()
-    {
-        { RuleLayer.Global, RuleLayer.UserRepo },
-        { RuleLayer.UserRepo, RuleLayer.UserProject },
-        { RuleLayer.UserProject, RuleLayer.Repo },
-        { RuleLayer.Global, RuleLayer.Project },
-        { RuleLayer.Repo, RuleLayer.Project },
-    };
-
     [Theory]
-    [MemberData(nameof(LowerThenHigher))]
-    public void Given_the_same_id_at_two_layers_When_loaded_Then_the_higher_layer_wins(RuleLayer lower, RuleLayer higher)
+    [InlineData(RuleLayer.Global, RuleLayer.UserRepo, false)]
+    [InlineData(RuleLayer.UserRepo, RuleLayer.UserProject, false)]
+    // The user project's store path is deeper on disk than the repo's .sagaro: depth must not decide.
+    [InlineData(RuleLayer.UserProject, RuleLayer.Repo, true)]
+    [InlineData(RuleLayer.Global, RuleLayer.Project, true)]
+    [InlineData(RuleLayer.Repo, RuleLayer.Project, false)]
+    public void Given_the_same_id_at_two_layers_When_loaded_Then_the_higher_one_wins_and_only_a_checked_in_rule_shadows_a_store_rule(RuleLayer lower, RuleLayer higher, bool shadows)
     {
         RuleFile low = Build(lower).WithId("SR4001").WithSeverity("warning").ToRuleFile();
         RuleFile high = Build(higher).WithId("SR4001").WithSeverity("error").ToRuleFile();
@@ -28,18 +24,19 @@ public sealed class RuleLayerLoaderTests
         Rule winner = result.Rules.ShouldHaveSingleItem();
         winner.Layer.ShouldBe(higher);
         winner.DiagnosticSeverity.ShouldBe(DiagnosticSeverity.Error);
+        result.Shadowed.Any().ShouldBe(shadows);
     }
 
-    [Fact]
-    public void Given_a_store_file_deeper_on_disk_than_the_repo_rule_When_loaded_Then_the_repo_rule_still_wins()
+    [Theory]
+    [InlineData(RuleLayer.Repo, RuleLayer.Project, "enabled: false")]
+    [InlineData(RuleLayer.Global, RuleLayer.UserRepo, "enabled: false")]
+    [InlineData(RuleLayer.Repo, RuleLayer.Project, "severity: loud")]
+    public void Given_a_disabled_or_broken_rule_over_a_lower_one_When_loaded_Then_neither_runs(RuleLayer lower, RuleLayer higher, string line)
     {
-        // The store path (C:\Users\dev\.sagaro\repos\github.com\owner\repo\projects\src\Test\rules) is deeper than the repo's .sagaro: depth must not decide.
-        RuleFile store = A.Rule().WithId("SR4001").WithSeverity("error").InStore(RuleLayer.UserProject).ToRuleFile();
-        RuleFile repo = A.Rule().WithId("SR4001").WithSeverity("info").InRepo().AtLayer(RuleLayer.Repo).ToRuleFile();
+        RuleFile low = Build(lower).WithId("SR4001").ToRuleFile();
+        RuleFile high = Build(higher).WithId("SR4001").WithLine(line).ToRuleFile();
 
-        RuleLoadResult result = RuleLoader.Load([store, repo]);
-
-        result.Rules.ShouldHaveSingleItem().Layer.ShouldBe(RuleLayer.Repo);
+        RuleLoader.Load([low, high]).Rules.ShouldBeEmpty();
     }
 
     [Fact]
@@ -55,18 +52,6 @@ public sealed class RuleLayerLoaderTests
         shadowing.Shadowed.Layer.ShouldBe(RuleLayer.Global);
         shadowing.By.Layer.ShouldBe(RuleLayer.Repo);
         shadowing.ToString().ShouldContain("shadows your store rule");
-    }
-
-    [Fact]
-    public void Given_a_user_project_rule_over_a_user_repo_rule_When_loaded_Then_nothing_is_reported_as_shadowed()
-    {
-        RuleFile userRepo = A.Rule().WithId("SR4001").InStore(RuleLayer.UserRepo).ToRuleFile();
-        RuleFile userProject = A.Rule().WithId("SR4001").InStore(RuleLayer.UserProject).ToRuleFile();
-
-        RuleLoadResult result = RuleLoader.Load([userRepo, userProject]);
-
-        result.Shadowed.ShouldBeEmpty();
-        result.Rules.ShouldHaveSingleItem().Layer.ShouldBe(RuleLayer.UserProject);
     }
 
     [Fact]
@@ -128,15 +113,6 @@ public sealed class RuleLayerLoaderTests
 
         result.Rules.Single(r => r.Id == "SR0001").Layer.ShouldBe(RuleLayer.Repo);
         result.Rules.Single(r => r.Id == "SR0002").Layer.ShouldBe(RuleLayer.Project);
-    }
-
-    [Fact]
-    public void Given_a_higher_layer_that_disables_a_store_rule_When_loaded_Then_neither_runs()
-    {
-        RuleFile global = A.Rule().WithId("SR4001").InStore(RuleLayer.Global).ToRuleFile();
-        RuleFile userRepo = A.Rule().WithId("SR4001").Disabled().InStore(RuleLayer.UserRepo).ToRuleFile();
-
-        RuleLoader.Load([global, userRepo]).Rules.ShouldBeEmpty();
     }
 
     private static RuleBuilder Build(RuleLayer layer) => layer switch
