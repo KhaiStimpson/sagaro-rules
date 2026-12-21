@@ -105,7 +105,7 @@ describe("RuleEditor live preview", () => {
     await createRule();
     const usings = screen.getByLabelText("Usings");
     expect(usings.getAttribute("aria-invalid")).toBe("true");
-    expect(document.getElementById("usings-err")?.textContent).toContain(message);
+    expect(document.getElementById(`${usings.id}-err`)?.textContent).toContain(message);
   });
 
   it("shows the server's parse errors inline", async () => {
