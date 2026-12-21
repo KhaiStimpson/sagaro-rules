@@ -454,7 +454,7 @@ export class SagaroController implements vscode.Disposable {
     }
   }
 
-  // The reload gap (design.md section 15)
+  // The reload gap (design.md section 14)
 
   private ruleCreatedDeps() {
     return {

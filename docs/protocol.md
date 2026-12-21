@@ -2,7 +2,7 @@
 
 The contract between the server (`src/Sagaro.Rules.Cli/Serve`, DTOs in `Serve/Protocol/`) and its clients: the VS Code
 and Visual Studio extensions, and the shared webview, whose TypeScript mirror is
-`extensions/webview/src/protocol/types.ts` and `methods.ts`. Change both together. Background: [spikes/cli-serve.md](spikes/cli-serve.md).
+`extensions/webview/src/protocol/types.ts` and `methods.ts`. Change both together. Background: [design.md](design.md#71-the-server).
 
 ## Version 2: the user store
 

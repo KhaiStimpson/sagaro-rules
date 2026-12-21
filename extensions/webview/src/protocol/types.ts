@@ -1,11 +1,8 @@
 /*
  * Sagaro Rules serve protocol v2: TypeScript mirror of the server's C# DTOs.
  *
- * Source of truth: `src/Sagaro.Rules.Cli/Serve/Protocol` (C#), as recommended in
- * `docs/spikes/cli-serve.md`. Method, notification and top-level field names are exactly
- * the spike's. The spike leaves the shape of nested objects (matches, suggestions, drafts,
- * placeholders, errors) open; the shapes below are this UI's proposal and the server DTOs
- * should use the same camelCase names. Keep the two in step: change both or neither.
+ * Source of truth: `src/Sagaro.Rules.Cli/Serve/Protocol` (C#), described in `docs/protocol.md`.
+ * Names here are the camelCase of the C# ones. Keep the two in step: change both or neither.
  *
  * Positions are LSP-style: zero-based line and character (UTF-16 code units).
  * Paths are absolute file system paths as the server sees them.

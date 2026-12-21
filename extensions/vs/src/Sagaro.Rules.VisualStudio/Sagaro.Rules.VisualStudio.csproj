@@ -34,7 +34,7 @@
     <!-- VS provides every assembly below at run time: compile against them, ship none of them. -->
     <PackageReference Include="Microsoft.VisualStudio.SDK" ExcludeAssets="runtime" />
     <PackageReference Include="Microsoft.VSSDK.BuildTools" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
-    <!-- VS 2026 ships WebView2 1.0.3967.48 (Core, Wpf and the loader) in PrivateAssemblies (docs/spikes/cli-serve.md). -->
+    <!-- VS 2026 ships WebView2 1.0.3967.48 (Core, Wpf and the loader) in PrivateAssemblies (docs/design.md, section 7.1). -->
     <PackageReference Include="Microsoft.Web.WebView2" ExcludeAssets="runtime; native; build; buildtransitive" />
     <!-- Reached through the host library too; VS ships 2.26.66 with binding redirects up to 2.26. -->
     <PackageReference Include="StreamJsonRpc" ExcludeAssets="runtime" />

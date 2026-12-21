@@ -18,7 +18,7 @@ public sealed class DiskProjectFileSystem : IProjectFileSystem
 
 /// <summary>
 /// Touches project files (timestamp only, content unchanged) so the project system re-evaluates the
-/// <c>.sagaro/rules/**</c> glob and picks up a new rule file (docs/spikes/cli-serve.md; design.md section 15).
+/// <c>.sagaro/rules/**</c> glob and picks up a new rule file (docs/design.md, section 7.1).
 /// Requests within <see cref="Delay"/> of each other are merged, and each project is touched once per batch, so a
 /// repo-layer rule (every project) or several quick creates cause one re-evaluation per project.
 /// </summary>
