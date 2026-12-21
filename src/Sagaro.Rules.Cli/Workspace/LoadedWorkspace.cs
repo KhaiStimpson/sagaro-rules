@@ -8,44 +8,33 @@ namespace Sagaro.Rules.Cli.Workspace;
 /// A loaded solution or project: the solution snapshot, the repo root its <c>.sagaro/</c> lives in, and what didn't load.
 /// Projects referenced only as analyzers (<c>OutputItemType="Analyzer"</c>) are loaded by MSBuildWorkspace but never analyzed.
 /// </summary>
-internal sealed class LoadedWorkspace : IDisposable
+internal sealed class LoadedWorkspace(
+    MSBuildWorkspace workspace,
+    Solution solution,
+    string targetPath,
+    string root,
+    ImmutableHashSet<ProjectId> analyzerOnlyProjects,
+    IReadOnlyList<string> diagnostics,
+    IReadOnlyList<string> projectsNotLoaded) : IDisposable
 {
-    public LoadedWorkspace(
-        MSBuildWorkspace workspace,
-        Solution solution,
-        string targetPath,
-        string root,
-        ImmutableHashSet<ProjectId> analyzerOnlyProjects,
-        IReadOnlyList<string> diagnostics,
-        IReadOnlyList<string> projectsNotLoaded)
-    {
-        Workspace = workspace;
-        Solution = solution;
-        TargetPath = targetPath;
-        Root = root;
-        AnalyzerOnlyProjects = analyzerOnlyProjects;
-        Diagnostics = diagnostics;
-        ProjectsNotLoaded = projectsNotLoaded;
-    }
-
-    public MSBuildWorkspace Workspace { get; }
+    public MSBuildWorkspace Workspace { get; } = workspace;
 
     /// <summary>The solution as loaded (serve swaps its own snapshots on top of this).</summary>
-    public Solution Solution { get; }
+    public Solution Solution { get; } = solution;
 
     /// <summary>The .sln/.slnx/.slnf/.csproj that was opened.</summary>
-    public string TargetPath { get; }
+    public string TargetPath { get; } = targetPath;
 
     /// <summary>The folder whose <c>.sagaro/</c> holds repo rules, baselines and dismissals (or the target's folder when there is none yet).</summary>
-    public string Root { get; }
+    public string Root { get; } = root;
 
-    public ImmutableHashSet<ProjectId> AnalyzerOnlyProjects { get; }
+    public ImmutableHashSet<ProjectId> AnalyzerOnlyProjects { get; } = analyzerOnlyProjects;
 
     /// <summary>Load warnings and failures, as MSBuild reported them.</summary>
-    public IReadOnlyList<string> Diagnostics { get; }
+    public IReadOnlyList<string> Diagnostics { get; } = diagnostics;
 
     /// <summary>Projects that didn't load fully (usually: not restored or never built), by file path.</summary>
-    public IReadOnlyList<string> ProjectsNotLoaded { get; }
+    public IReadOnlyList<string> ProjectsNotLoaded { get; } = projectsNotLoaded;
 
     /// <summary>Where the projects' rules come from: the repo, and the user store unless it is off (set after the load).</summary>
     public RuleSources Rules { get; set; } = RuleSources.RepoOnly;

@@ -9,33 +9,23 @@ namespace Sagaro.Rules.Cli.Workspace;
 /// the solution (so it is fast enough for <c>list</c>, <c>export</c> and Claude's session hook). Project layers are found
 /// by their folders: a <c>.sagaro/rules/</c> below the root, or a user project folder in the store.
 /// </summary>
-internal sealed class RuleInventory
+internal sealed class RuleInventory(string root, RepoIdentity? repo, UserStore? store, IReadOnlyList<InventoryRule> rules, IReadOnlyList<RuleShadowing> shadowed, IReadOnlyList<RuleLoadError> errors)
 {
-    private RuleInventory(string root, RepoIdentity? repo, UserStore? store, IReadOnlyList<InventoryRule> rules, IReadOnlyList<RuleShadowing> shadowed, IReadOnlyList<RuleLoadError> errors)
-    {
-        Root = root;
-        Repo = repo;
-        Store = store;
-        Rules = rules;
-        Shadowed = shadowed;
-        Errors = errors;
-    }
-
     /// <summary>The Sagaro root (or git root, or the folder scanned).</summary>
-    public string Root { get; }
+    public string Root { get; } = root;
 
-    public RepoIdentity? Repo { get; }
+    public RepoIdentity? Repo { get; } = repo;
 
-    public UserStore? Store { get; }
+    public UserStore? Store { get; } = store;
 
     /// <summary>Every rule file that parsed, sorted by id then layer.</summary>
-    public IReadOnlyList<InventoryRule> Rules { get; }
+    public IReadOnlyList<InventoryRule> Rules { get; } = rules;
 
     /// <summary>Store rules an in-repo rule hides (same id, or the same rule), once each.</summary>
-    public IReadOnlyList<RuleShadowing> Shadowed { get; }
+    public IReadOnlyList<RuleShadowing> Shadowed { get; } = shadowed;
 
     /// <summary>Rule file problems (SR9999), once each.</summary>
-    public IReadOnlyList<RuleLoadError> Errors { get; }
+    public IReadOnlyList<RuleLoadError> Errors { get; } = errors;
 
     /// <summary>The rules that run somewhere in the repo.</summary>
     public IEnumerable<InventoryRule> Active => Rules.Where(r => r.Status == InventoryStatus.Active);

@@ -9,22 +9,14 @@ namespace Sagaro.Rules.Cli.Mcp;
 /// It is a thin layer over serve's features (<see cref="McpTools"/>): the workspace loads once in the background and stays
 /// warm, so tools answer in milliseconds after the first. Logs go to stderr; stdout carries only protocol messages.
 /// </summary>
-internal sealed class McpServer : IDisposable
+internal sealed class McpServer(McpTools tools, TextWriter log) : IDisposable
 {
     /// <summary>MCP revisions this server speaks; it answers with the client's when it knows it, else the newest.</summary>
     private static readonly string[] ProtocolVersions = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
     private static readonly JsonSerializerOptions WireOptions = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    private readonly McpTools _tools;
-    private readonly TextWriter _log;
     private readonly SemaphoreSlim _write = new(1, 1);
-
-    public McpServer(McpTools tools, TextWriter log)
-    {
-        _tools = tools;
-        _log = log;
-    }
 
     public void Dispose() => _write.Dispose();
 
@@ -70,8 +62,8 @@ internal sealed class McpServer : IDisposable
             {
                 "initialize" => Initialize(parameters),
                 "ping" => new JsonObject(),
-                "tools/list" => new JsonObject { ["tools"] = _tools.List() },
-                "tools/call" => await _tools.CallAsync(parameters["name"]?.GetValue<string>() ?? "", parameters["arguments"] as JsonObject ?? [], cancellationToken),
+                "tools/list" => new JsonObject { ["tools"] = tools.List() },
+                "tools/call" => await tools.CallAsync(parameters["name"]?.GetValue<string>() ?? "", parameters["arguments"] as JsonObject ?? [], cancellationToken),
                 "resources/list" => new JsonObject { ["resources"] = new JsonArray() },
                 "prompts/list" => new JsonObject { ["prompts"] = new JsonArray() },
                 _ => throw new McpException(-32601, $"Method not found: {method}"),
@@ -84,7 +76,7 @@ internal sealed class McpServer : IDisposable
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            await _log.WriteLineAsync($"mcp: {method} failed: {e}");
+            await log.WriteLineAsync($"mcp: {method} failed: {e}");
             return Error(id, -32603, e.Message);
         }
     }

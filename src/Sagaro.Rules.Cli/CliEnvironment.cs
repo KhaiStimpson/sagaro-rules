@@ -7,32 +7,21 @@ namespace Sagaro.Rules.Cli;
 /// Where a command reads and writes: the console in the real tool, string writers and a temp folder in tests.
 /// Colour is only used on a real terminal without <c>NO_COLOR</c>, and never carries meaning on its own.
 /// </summary>
-internal sealed class CliEnvironment
+internal sealed class CliEnvironment(TextWriter output, TextWriter error, string currentDirectory, bool useColor = false, Stream? protocolInput = null, Stream? protocolOutput = null, string? storeHome = null)
 {
-    public CliEnvironment(TextWriter output, TextWriter error, string currentDirectory, bool useColor = false, Stream? protocolInput = null, Stream? protocolOutput = null, string? storeHome = null)
-    {
-        StoreHome = storeHome;
-        Output = output;
-        Error = error;
-        CurrentDirectory = currentDirectory;
-        UseColor = useColor;
-        ProtocolInput = protocolInput;
-        ProtocolOutput = protocolOutput;
-    }
+    public TextWriter Output { get; } = output;
 
-    public TextWriter Output { get; }
+    public TextWriter Error { get; } = error;
 
-    public TextWriter Error { get; }
+    public string CurrentDirectory { get; } = currentDirectory;
 
-    public string CurrentDirectory { get; }
-
-    public bool UseColor { get; }
+    public bool UseColor { get; } = useColor;
 
     /// <summary>
     /// The user store's folder (<c>SAGARO_HOME</c> or <c>~/.sagaro</c>), or null when the store is off for this run
     /// (<c>--no-store</c>, <c>SAGARO_NO_STORE=1</c>; tests pass their own folder or none).
     /// </summary>
-    public string? StoreHome { get; }
+    public string? StoreHome { get; } = storeHome;
 
     /// <summary>The user store, or null when it is off (no home, or <c>store.enabled: false</c> in its config).</summary>
     public UserStore? Store
@@ -59,10 +48,10 @@ internal sealed class CliEnvironment
     public CliEnvironment With(TextWriter output, TextWriter error, string currentDirectory) => new(output, error, currentDirectory, storeHome: StoreHome) { PullRequests = PullRequests };
 
     /// <summary>serve: the JSON-RPC input (stdin unless a test passes a pipe).</summary>
-    public Stream? ProtocolInput { get; }
+    public Stream? ProtocolInput { get; } = protocolInput;
 
     /// <summary>serve: the JSON-RPC output (the real stdout, taken before <see cref="Console.SetOut(TextWriter)"/>).</summary>
-    public Stream? ProtocolOutput { get; }
+    public Stream? ProtocolOutput { get; } = protocolOutput;
 
     public static CliEnvironment FromConsole(Stream? protocolOutput)
     {

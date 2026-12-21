@@ -8,31 +8,22 @@ namespace Sagaro.Rules.Cli.Serve;
 /// A rule draft as the engine sees it: rendered to a rule file at an in-memory path (repo or project layer, so scope
 /// globs resolve the same as after saving), parsed and compiled. Problems carry the draft field they're in.
 /// </summary>
-internal sealed class DraftRule
+internal sealed class DraftRule(RuleFile file, Rule? rule, CompiledRuleSet rules, IReadOnlyList<ProtocolError> errors, IReadOnlyList<ProtocolError> warnings)
 {
     /// <summary>The id a draft without one is previewed and validated as (never written).</summary>
     public const string PreviewId = "SR4999";
 
-    private DraftRule(RuleFile file, Rule? rule, CompiledRuleSet rules, IReadOnlyList<ProtocolError> errors, IReadOnlyList<ProtocolError> warnings)
-    {
-        File = file;
-        Rule = rule;
-        Rules = rules;
-        Errors = errors;
-        Warnings = warnings;
-    }
-
-    public RuleFile File { get; }
+    public RuleFile File { get; } = file;
 
     /// <summary>The parsed rule (null when the draft has no id after all).</summary>
-    public Rule? Rule { get; }
+    public Rule? Rule { get; } = rule;
 
     /// <summary>Just this rule, compiled (empty when it can't run).</summary>
-    public CompiledRuleSet Rules { get; }
+    public CompiledRuleSet Rules { get; } = rules;
 
-    public IReadOnlyList<ProtocolError> Errors { get; }
+    public IReadOnlyList<ProtocolError> Errors { get; } = errors;
 
-    public IReadOnlyList<ProtocolError> Warnings { get; }
+    public IReadOnlyList<ProtocolError> Warnings { get; } = warnings;
 
     public static DraftRule Create(RuleDraftDto draft, string baseDirectory)
     {

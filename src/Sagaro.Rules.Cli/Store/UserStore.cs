@@ -11,7 +11,7 @@ namespace Sagaro.Rules.Cli.Store;
 /// and keeps <c>repos.yaml</c> and the MSBuild link files up to date. Every command gets one from
 /// <see cref="CliEnvironment.Store"/>, or null when the store is switched off.
 /// </summary>
-internal sealed class UserStore
+internal sealed class UserStore(string home)
 {
     /// <summary>"The store is ...": the ways to switch it off, for commands that need it.</summary>
     public const string SwitchedOff = "switched off (--no-store, SAGARO_NO_STORE or store.enabled: false)";
@@ -19,12 +19,7 @@ internal sealed class UserStore
     /// <summary>What <c>--store</c> says when the store is off.</summary>
     public const string OptionNeedsStore = "--store needs the user rule store, and it is " + SwitchedOff + ".";
 
-    public UserStore(string home)
-    {
-        Layout = new StoreLayout(home);
-    }
-
-    public StoreLayout Layout { get; }
+    public StoreLayout Layout { get; } = new(home);
 
     public string Home => Layout.Home;
 
