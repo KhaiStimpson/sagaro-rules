@@ -176,6 +176,12 @@ public sealed class TestHost
     /// <summary>Applies the "create rule" refactoring titled <paramref name="title"/> and returns the rule file it adds.</summary>
     public async Task<(string Path, string Text)> CreateRuleAsync(string documentName, string selection, string title)
     {
+        // The rule's folder comes from System.IO on the project's path, so it has to be one this OS can parse.
+        string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sagaro-no-such-repo");
+        Project = Project.Solution
+            .WithProjectFilePath(Project.Id, System.IO.Path.Combine(folder, "Test.csproj"))
+            .WithDocumentFilePath(Project.Documents.Single(d => d.Name == documentName).Id, System.IO.Path.Combine(folder, documentName))
+            .GetProject(Project.Id)!;
         CodeAction action = (await RefactoringsAsync(documentName, selection).ConfigureAwait(false)).Single(a => a.Title == title);
         ImmutableArray<CodeActionOperation> operations = await action.GetOperationsAsync(CancellationToken.None).ConfigureAwait(false);
         Project changed = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution.GetProject(Project.Id)!;
