@@ -13,3 +13,12 @@ public sealed record FakeGitHubActivity(
     PullRequestInfo? PullRequest = null,
     long? CommentId = null,
     ReactionContent? Reaction = null);
+
+public enum FakeGitHubActivityKind
+{
+    BranchCreated,
+    FileCommitted,
+    PullRequestOpened,
+    Replied,
+    Reacted,
+}
