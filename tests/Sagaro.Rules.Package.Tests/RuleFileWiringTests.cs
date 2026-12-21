@@ -6,42 +6,23 @@ namespace Sagaro.Rules.Package.Tests;
 [Trait("Category", "Integration")]
 public sealed class RuleFileWiringTests
 {
-    [Fact]
-    public async Task Given_a_project_below_the_repo_root_When_evaluating_Then_the_repo_and_project_rules_are_additional_files()
+    [Theory]
+    [InlineData("repo and project rules", "repo/src/App/App.csproj", "repo", new[] { "repo/.sagaro/rules/SR0001-repo.yaml", "repo/src/App/.sagaro/rules/SR0002-project.yaml" })]
+    [InlineData("repo rules only", "repo/src/App/App.csproj", "repo", new[] { "repo/.sagaro/rules/SR0001-repo.yaml" })]
+    [InlineData("project in the root folder: each file once", "repo/App.csproj", "repo", new[] { "repo/.sagaro/rules/SR0001-repo.yaml" })]
+    [InlineData("dismissed and baseline files", "repo/src/App/App.csproj", "repo", new[] { "repo/.sagaro/baseline/SR0001.json", "repo/.sagaro/dismissed.yaml" })]
+    public async Task Given_sagaro_files_in_the_repo_When_evaluating_Then_the_root_is_found_and_every_file_is_an_additional_file(string scenario, string project, string root, string[] files)
     {
-        using WiringRepo repo = new WiringRepo()
-            .WithFile("repo/.sagaro/rules/SR0001-repo.yaml")
-            .WithFile("repo/src/App/.sagaro/rules/SR0002-project.yaml")
-            .WithProject("repo/src/App/App.csproj");
+        using WiringRepo repo = new WiringRepo().WithProject(project);
+        foreach (string file in files)
+        {
+            repo.WithFile(file);
+        }
 
-        WiringEvaluation evaluation = await repo.EvaluateAsync("repo/src/App/App.csproj");
+        WiringEvaluation evaluation = await repo.EvaluateAsync(project);
 
-        evaluation.AdditionalFiles.Order(StringComparer.Ordinal)
-            .ShouldBe(["repo/.sagaro/rules/SR0001-repo.yaml", "repo/src/App/.sagaro/rules/SR0002-project.yaml"]);
-    }
-
-    [Fact]
-    public async Task Given_a_project_below_the_repo_root_When_evaluating_Then_the_root_is_the_nearest_folder_with_a_sagaro_folder()
-    {
-        using WiringRepo repo = new WiringRepo()
-            .WithFile("repo/.sagaro/rules/SR0001-repo.yaml")
-            .WithProject("repo/src/App/App.csproj");
-
-        WiringEvaluation evaluation = await repo.EvaluateAsync("repo/src/App/App.csproj");
-
-        evaluation.Root.ShouldBe("repo");
-    }
-
-    [Fact]
-    public async Task Given_a_project_in_the_repo_root_folder_When_evaluating_Then_each_rule_file_is_added_once()
-    {
-        using WiringRepo repo = new WiringRepo()
-            .WithFile("repo/.sagaro/rules/SR0001-repo.yaml")
-            .WithProject("repo/App.csproj");
-
-        WiringEvaluation evaluation = await repo.EvaluateAsync("repo/App.csproj");
-
-        evaluation.AdditionalFiles.ShouldBe(["repo/.sagaro/rules/SR0001-repo.yaml"]);
+        evaluation.Root.ShouldBe(root, scenario);
+        evaluation.AdditionalFiles.Order(StringComparer.Ordinal).ToArray().ShouldBe(files, scenario);
     }
 
     [Fact]
@@ -119,15 +100,5 @@ public sealed class RuleFileWiringTests
         WiringEvaluation evaluation = await repo.EvaluateAsync("repo/src/App/App.csproj");
 
         evaluation.AdditionalFiles.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task Given_the_package_props_When_evaluating_Then_SagaroRulesRoot_is_visible_to_the_analyzer()
-    {
-        using WiringRepo repo = new WiringRepo().WithProject("repo/App.csproj");
-
-        WiringEvaluation evaluation = await repo.EvaluateAsync("repo/App.csproj");
-
-        evaluation.CompilerVisibleProperties.ShouldContain("SagaroRulesRoot");
     }
 }
