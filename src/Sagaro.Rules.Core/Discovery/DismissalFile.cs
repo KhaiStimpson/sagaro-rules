@@ -89,18 +89,9 @@ public static class DismissalFile
     /// <summary>Dismissed ids from a project's AdditionalFiles, the store's <c>dismissed.yaml</c> (<c>SagaroKind=dismissed</c>) included.</summary>
     public static ImmutableHashSet<string> LoadIds(ImmutableArray<AdditionalText> files, AnalyzerConfigOptionsProvider? options, CancellationToken cancellationToken)
     {
-        ImmutableHashSet<string>.Builder ids = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
-        foreach (AdditionalText file in files)
-        {
-            SagaroFileMetadata metadata = SagaroFileMetadata.Of(file, options);
-            bool isDismissal = metadata.Kind == SagaroFileKind.Dismissed || (metadata.Kind is null && IsDismissalFile(file.Path));
-            if (isDismissal && file.GetText(cancellationToken)?.ToString() is { } text)
-            {
-                ids.UnionWith(Parse(text).Select(e => e.Id));
-            }
-        }
-
-        return ids.ToImmutable();
+        return SagaroFileMetadata.ReadFiles(files, options, SagaroFileKind.Dismissed, IsDismissalFile, cancellationToken)
+            .SelectMany(file => Parse(file.Text).Select(e => e.Id))
+            .ToImmutableHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>The entries in <c>&lt;repoRoot&gt;/.sagaro/dismissed.yaml</c>; empty when it doesn't exist (how the CLI reads it).</summary>

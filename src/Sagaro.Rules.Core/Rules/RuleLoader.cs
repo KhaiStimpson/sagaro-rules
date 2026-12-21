@@ -35,26 +35,10 @@ public static class RuleLoader
     /// and install-local add it; see <see cref="SagaroFileMetadata"/>) is a rule file at that layer wherever it is;
     /// any other <c>.sagaro/rules/*.yaml</c> gets its layer from its path.
     /// </summary>
-    public static ImmutableArray<RuleFile> ReadRuleFiles(ImmutableArray<AdditionalText> files, AnalyzerConfigOptionsProvider? options, CancellationToken cancellationToken)
-    {
-        ImmutableArray<RuleFile>.Builder ruleFiles = ImmutableArray.CreateBuilder<RuleFile>();
-        foreach (AdditionalText file in files)
-        {
-            SagaroFileMetadata metadata = SagaroFileMetadata.Of(file, options);
-            if (metadata.Kind != SagaroFileKind.Rule && !(metadata.Kind is null && IsRuleFile(file.Path)))
-            {
-                continue;
-            }
-
-            string? text = file.GetText(cancellationToken)?.ToString();
-            if (text is not null)
-            {
-                ruleFiles.Add(new RuleFile(file.Path, text, metadata.Layer, metadata.BaseDirectory));
-            }
-        }
-
-        return ruleFiles.ToImmutable();
-    }
+    public static ImmutableArray<RuleFile> ReadRuleFiles(ImmutableArray<AdditionalText> files, AnalyzerConfigOptionsProvider? options, CancellationToken cancellationToken) =>
+        SagaroFileMetadata.ReadFiles(files, options, SagaroFileKind.Rule, IsRuleFile, cancellationToken)
+            .Select(f => new RuleFile(f.Path, f.Text, f.Metadata.Layer, f.Metadata.BaseDirectory))
+            .ToImmutableArray();
 
     /// <summary>Loads rules from a project's AdditionalFiles with their metadata; anything that isn't a rule file is skipped.</summary>
     public static RuleLoadResult Load(ImmutableArray<AdditionalText> files, AnalyzerConfigOptionsProvider? options, CancellationToken cancellationToken) =>
@@ -63,111 +47,12 @@ public static class RuleLoader
     /// <summary>Loads rules from rule files; a file without a layer that isn't under <c>.sagaro/rules/</c> is skipped.</summary>
     public static RuleLoadResult Load(IEnumerable<RuleFile> files)
     {
-        List<RuleFile> ruleFiles = [.. files.Where(f => f.Layer is not null || IsRuleFile(f.Path))];
-        Dictionary<RuleFile, RuleLayer> layers = AssignLayers(ruleFiles);
-
-        List<Rule> all = [];
-        HashSet<Rule> broken = [];
-        ImmutableArray<RuleLoadError>.Builder errors = ImmutableArray.CreateBuilder<RuleLoadError>();
-        foreach (RuleFile file in ruleFiles)
-        {
-            RuleParseResult parsed = RuleParser.Parse(file.Path, file.Text);
-            errors.AddRange(parsed.Errors);
-            if (parsed.Rule is not { } rule)
-            {
-                continue;
-            }
-
-            rule.Id = RuleIds.Normalize(rule.Id);
-            rule.Layer = layers[file];
-            rule.BaseDirectoryOverride = file.BaseDirectory;
-            all.Add(rule);
-            if (parsed.HasFatalErrors)
-            {
-                broken.Add(rule);
-            }
-        }
-
-        HashSet<string> usedIds = new(all.Select(r => r.Id), StringComparer.OrdinalIgnoreCase);
-        foreach (Rule rule in all.Where(r => !RuleIds.IsInPool(r.Id)))
-        {
-            errors.Add(rule.ErrorAt("id",
-                $"Id '{rule.Id}' can't be used: rule ids must be {RuleIds.PoolFirstId}-{RuleIds.PoolLastId} ({RuleIds.SuggestionId} and {RuleIds.InvalidRuleId} are reserved for Sagaro Rules itself). "
-                + $"Change it to an unused id in that range, e.g. {NextFree(usedIds, rule.IsFromStore)}."));
-            broken.Add(rule);
-        }
-
-        foreach (Rule rule in all.Where(r => r.IsFromStore && RuleIds.IsInPool(r.Id) && !RuleIds.IsInStorePool(r.Id)))
-        {
-            errors.Add(rule.ErrorAt("id",
-                $"{rule.Id} is a store rule with an id from the repo range. Store rules use {RuleIds.StorePoolFirstId}-{RuleIds.PoolLastId} so they never collide with the repo's own rules; "
-                + "give it an unused id from that range (sagaro-rules list shows the ids in use).",
-                isWarning: true));
-        }
-
-        foreach (IGrouping<(string Id, int Rank), Rule> sameLayer in all.Where(r => RuleIds.IsInPool(r.Id)).GroupBy(r => (r.Id, Rank(r))))
-        {
-            List<Rule> claimants = [.. sameLayer.OrderBy(r => r.Path, StringComparer.OrdinalIgnoreCase)];
-            if (claimants.Count < 2)
-            {
-                continue;
-            }
-
-            bool sameNames = claimants.Select(r => r.FileName).Distinct(StringComparer.OrdinalIgnoreCase).Count() < claimants.Count;
-            string names = WordList.And([.. claimants.Select(r => sameNames ? r.Path : r.FileName)]);
-            foreach (Rule rule in claimants)
-            {
-                errors.Add(rule.ErrorAt("id",
-                    $"{rule.Id} is claimed by {claimants.Count} rule files at the same level ({names}), so none of them runs. "
-                    + $"Give all but one of them another id; {NextFree(usedIds, rule.IsFromStore)} is free."));
-                broken.Add(rule);
-            }
-        }
-
-        ImmutableArray<RuleShadowing>.Builder shadowed = ImmutableArray.CreateBuilder<RuleShadowing>();
-        List<Rule> winners = [];
-        foreach (IGrouping<string, Rule> byId in all.Where(r => RuleIds.IsInPool(r.Id)).GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase))
-        {
-            int top = byId.Max(Rank);
-            List<Rule> atTop = [.. byId.Where(r => Rank(r) == top)];
-            if (!RuleLayers.IsStore(atTop[0].Layer))
-            {
-                foreach (Rule hidden in byId.Where(r => r.IsFromStore))
-                {
-                    shadowed.Add(new RuleShadowing(hidden, atTop[0], RuleShadowKind.SameId));
-                }
-            }
-
-            if (atTop.Count == 1 && !broken.Contains(atTop[0]) && atTop[0].Enabled)
-            {
-                winners.Add(atTop[0]);
-            }
-        }
-
-        // A store rule that is the same rule as one in the repo (promoted with --pr, or adopted from here) would report twice.
-        Dictionary<string, Rule> inRepo = [];
-        foreach (Rule rule in winners.Where(r => !r.IsFromStore))
-        {
-            string key = DefinitionKey(rule);
-            if (!inRepo.ContainsKey(key))
-            {
-                inRepo[key] = rule;
-            }
-        }
-
-        ImmutableArray<Rule>.Builder rules = ImmutableArray.CreateBuilder<Rule>();
-        foreach (Rule rule in winners)
-        {
-            if (rule.IsFromStore && inRepo.TryGetValue(DefinitionKey(rule), out Rule? same))
-            {
-                shadowed.Add(new RuleShadowing(rule, same, RuleShadowKind.Duplicate));
-                continue;
-            }
-
-            rules.Add(rule);
-        }
-
-        return new RuleLoadResult(rules.ToImmutable(), errors.ToImmutable(), shadowed.ToImmutable(), all.ToImmutableArray());
+        Loading loading = new();
+        loading.Parse([.. files.Where(f => f.Layer is not null || IsRuleFile(f.Path))]);
+        loading.RejectIdsOutsideThePool();
+        loading.WarnAboutRepoIdsInTheStore();
+        loading.RejectIdsClaimedTwice();
+        return loading.Resolve();
     }
 
     /// <summary>What makes two rules the same rule: kind, patterns (whitespace ignored), replacement, require/forbid, scope.</summary>
@@ -212,18 +97,146 @@ public static class RuleLoader
 
     private static int DepthOf(string path) => RulePaths.BaseDirectoryOf(path).Count(c => c == '/');
 
-    private static string NextFree(HashSet<string> used, bool store)
+    /// <summary>One <see cref="Load(IEnumerable{RuleFile})"/>: the rules read so far, which of them can't run, and what to report.</summary>
+    private sealed class Loading
     {
-        (int first, int last) = RuleIds.RangeFor(store);
-        for (int i = first; i <= last; i++)
+        private readonly List<Rule> _all = [];
+        private readonly HashSet<Rule> _broken = [];
+        private readonly HashSet<int> _usedIds = [];
+        private readonly ImmutableArray<RuleLoadError>.Builder _errors = ImmutableArray.CreateBuilder<RuleLoadError>();
+        private readonly ImmutableArray<RuleShadowing>.Builder _shadowed = ImmutableArray.CreateBuilder<RuleShadowing>();
+
+        private IEnumerable<Rule> InPool => _all.Where(r => RuleIds.IsInPool(r.Id));
+
+        public void Parse(List<RuleFile> files)
         {
-            string id = RuleIds.Format(i);
-            if (!used.Contains(id))
+            Dictionary<RuleFile, RuleLayer> layers = AssignLayers(files);
+            foreach (RuleFile file in files)
             {
-                return id;
+                RuleParseResult parsed = RuleParser.Parse(file.Path, file.Text);
+                _errors.AddRange(parsed.Errors);
+                if (parsed.Rule is not { } rule)
+                {
+                    continue;
+                }
+
+                rule.Id = RuleIds.Normalize(rule.Id);
+                rule.Layer = layers[file];
+                rule.BaseDirectoryOverride = file.BaseDirectory;
+                _all.Add(rule);
+                if (RuleIds.TryParse(rule.Id, out int number))
+                {
+                    _usedIds.Add(number);
+                }
+
+                if (parsed.HasFatalErrors)
+                {
+                    _broken.Add(rule);
+                }
             }
         }
 
-        return RuleIds.Format(last);
+        public void RejectIdsOutsideThePool()
+        {
+            foreach (Rule rule in _all.Where(r => !RuleIds.IsInPool(r.Id)))
+            {
+                _errors.Add(rule.ErrorAt("id",
+                    $"Id '{rule.Id}' can't be used: rule ids must be {RuleIds.PoolFirstId}-{RuleIds.PoolLastId} ({RuleIds.SuggestionId} and {RuleIds.InvalidRuleId} are reserved for Sagaro Rules itself). "
+                    + $"Change it to an unused id in that range, e.g. {RuleIds.NextFree(_usedIds, rule.IsFromStore)}."));
+                _broken.Add(rule);
+            }
+        }
+
+        public void WarnAboutRepoIdsInTheStore()
+        {
+            foreach (Rule rule in InPool.Where(r => r.IsFromStore && !RuleIds.IsInStorePool(r.Id)))
+            {
+                _errors.Add(rule.ErrorAt("id",
+                    $"{rule.Id} is a store rule with an id from the repo range. Store rules use {RuleIds.StorePoolFirstId}-{RuleIds.PoolLastId} so they never collide with the repo's own rules; "
+                    + "give it an unused id from that range (sagaro-rules list shows the ids in use).",
+                    isWarning: true));
+            }
+        }
+
+        public void RejectIdsClaimedTwice()
+        {
+            foreach (IGrouping<(string Id, int Rank), Rule> sameLayer in InPool.GroupBy(r => (r.Id, Rank(r))))
+            {
+                List<Rule> claimants = [.. sameLayer.OrderBy(r => r.Path, StringComparer.OrdinalIgnoreCase)];
+                if (claimants.Count < 2)
+                {
+                    continue;
+                }
+
+                bool sameNames = claimants.Select(r => r.FileName).Distinct(StringComparer.OrdinalIgnoreCase).Count() < claimants.Count;
+                string names = WordList.And([.. claimants.Select(r => sameNames ? r.Path : r.FileName)]);
+                foreach (Rule rule in claimants)
+                {
+                    _errors.Add(rule.ErrorAt("id",
+                        $"{rule.Id} is claimed by {claimants.Count} rule files at the same level ({names}), so none of them runs. "
+                        + $"Give all but one of them another id; {RuleIds.NextFree(_usedIds, rule.IsFromStore)} is free."));
+                    _broken.Add(rule);
+                }
+            }
+        }
+
+        public RuleLoadResult Resolve()
+        {
+            ImmutableArray<Rule> rules = WithoutDuplicatesOfRepoRules(PickWinners());
+            return new RuleLoadResult(rules, _errors.ToImmutable(), _shadowed.ToImmutable(), _all.ToImmutableArray());
+        }
+
+        /// <summary>For each id, the rule of the highest layer, unless that one is broken or disabled.</summary>
+        private List<Rule> PickWinners()
+        {
+            List<Rule> winners = [];
+            foreach (IGrouping<string, Rule> byId in InPool.GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase))
+            {
+                int top = byId.Max(Rank);
+                List<Rule> atTop = [.. byId.Where(r => Rank(r) == top)];
+                if (!atTop[0].IsFromStore)
+                {
+                    foreach (Rule hidden in byId.Where(r => r.IsFromStore))
+                    {
+                        _shadowed.Add(new RuleShadowing(hidden, atTop[0], RuleShadowKind.SameId));
+                    }
+                }
+
+                if (atTop.Count == 1 && !_broken.Contains(atTop[0]) && atTop[0].Enabled)
+                {
+                    winners.Add(atTop[0]);
+                }
+            }
+
+            return winners;
+        }
+
+        /// <summary>A store rule that is the same rule as one in the repo (promoted with --pr, or adopted from here) would report twice.</summary>
+        private ImmutableArray<Rule> WithoutDuplicatesOfRepoRules(List<Rule> winners)
+        {
+            Dictionary<string, Rule> inRepo = [];
+            foreach (Rule rule in winners.Where(r => !r.IsFromStore))
+            {
+                string key = DefinitionKey(rule);
+                if (!inRepo.ContainsKey(key))
+                {
+                    inRepo[key] = rule;
+                }
+            }
+
+            ImmutableArray<Rule>.Builder rules = ImmutableArray.CreateBuilder<Rule>();
+            foreach (Rule rule in winners)
+            {
+                if (rule.IsFromStore && inRepo.TryGetValue(DefinitionKey(rule), out Rule? same))
+                {
+                    _shadowed.Add(new RuleShadowing(rule, same, RuleShadowKind.Duplicate));
+                    continue;
+                }
+
+                rules.Add(rule);
+            }
+
+            return rules.ToImmutable();
+        }
     }
 }

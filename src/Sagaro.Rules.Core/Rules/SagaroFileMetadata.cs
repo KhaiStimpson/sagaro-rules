@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Sagaro.Rules.Core.Authoring;
@@ -57,6 +58,27 @@ public readonly struct SagaroFileMetadata
 
         string? baseDirectory = values.TryGetValue(Prefix + BaseDirectoryName, out string? b) && !string.IsNullOrWhiteSpace(b) ? b.Trim() : null;
         return new SagaroFileMetadata(kind, layer, baseDirectory);
+    }
+
+    /// <summary>
+    /// The AdditionalFiles of one <paramref name="kind"/>, in order: a file with metadata is what the metadata says, any
+    /// other is judged by <paramref name="isKindByPath"/>.
+    /// </summary>
+    internal static IEnumerable<(string Path, string Text, SagaroFileMetadata Metadata)> ReadFiles(
+        ImmutableArray<AdditionalText> files,
+        AnalyzerConfigOptionsProvider? options,
+        SagaroFileKind kind,
+        Func<string, bool> isKindByPath,
+        CancellationToken cancellationToken)
+    {
+        foreach (AdditionalText file in files)
+        {
+            SagaroFileMetadata metadata = Of(file, options);
+            if ((metadata.Kind is { } stated ? stated == kind : isKindByPath(file.Path)) && file.GetText(cancellationToken)?.ToString() is { } text)
+            {
+                yield return (file.Path, text, metadata);
+            }
+        }
     }
 
     private static SagaroFileKind? ParseKind(string? value) => (value ?? "").Trim().ToLowerInvariant() switch

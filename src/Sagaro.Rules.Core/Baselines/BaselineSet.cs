@@ -59,17 +59,8 @@ public sealed class BaselineSet
     /// </summary>
     public static BaselineSet FromAdditionalFiles(ImmutableArray<AdditionalText> additionalFiles, AnalyzerConfigOptionsProvider? options, CancellationToken cancellationToken)
     {
-        List<RuleFile> files = [];
-        foreach (AdditionalText file in additionalFiles)
-        {
-            SagaroFileMetadata metadata = SagaroFileMetadata.Of(file, options);
-            bool isBaseline = metadata.Kind == SagaroFileKind.Baseline || (metadata.Kind is null && BaselineFile.IsBaselineFile(file.Path));
-            if (isBaseline && file.GetText(cancellationToken)?.ToString() is { } text)
-            {
-                files.Add(new RuleFile(file.Path, text, layer: null, metadata.BaseDirectory ?? (metadata.Kind is null ? null : "")));
-            }
-        }
-
+        List<RuleFile> files = [.. SagaroFileMetadata.ReadFiles(additionalFiles, options, SagaroFileKind.Baseline, BaselineFile.IsBaselineFile, cancellationToken)
+            .Select(f => new RuleFile(f.Path, f.Text, layer: null, f.Metadata.BaseDirectory))];
         if (files.Count == 0)
         {
             return Empty;

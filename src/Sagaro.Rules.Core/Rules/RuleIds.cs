@@ -79,6 +79,22 @@ public static class RuleIds
     /// <summary>The (first, last) pool numbers a new rule at <paramref name="store"/> layers takes its id from.</summary>
     public static (int First, int Last) RangeFor(bool store) => store ? (StorePoolFirst, PoolLast) : (PoolFirst, RepoPoolLast);
 
+    /// <summary>
+    /// The lowest id not in <paramref name="used"/> that a new rule at <paramref name="store"/> layers can take. When the
+    /// range is full, its last id (which then fails as a duplicate, with a message saying so).
+    /// </summary>
+    public static string NextFree(ICollection<int> used, bool store)
+    {
+        (int first, int last) = RangeFor(store);
+        int next = first;
+        while (used.Contains(next) && next < last)
+        {
+            next++;
+        }
+
+        return Format(next);
+    }
+
     /// <summary>Trimmed and upper-cased, the form diagnostics use.</summary>
     public static string Normalize(string? id) => (id ?? "").Trim().ToUpperInvariant();
 }
