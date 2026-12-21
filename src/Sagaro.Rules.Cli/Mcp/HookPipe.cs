@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Sagaro.Rules.Cli.Commands;
+using Sagaro.Rules.Cli.Checking;
 
 namespace Sagaro.Rules.Cli.Mcp;
 

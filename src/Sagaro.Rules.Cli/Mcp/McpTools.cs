@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.CodeAnalysis;
+using Sagaro.Rules.Cli.Checking;
 using Sagaro.Rules.Cli.Commands;
 using Sagaro.Rules.Cli.Fixing;
 using Sagaro.Rules.Cli.Git;
@@ -153,7 +154,7 @@ internal sealed class McpTools : IDisposable
             solution = WithDiskText(solution, files.Select(f => Path.GetFullPath(f, _directory)));
         }
 
-        return await CheckCommand.CheckAsync(workspace, solution, changes, wholeFiles || files is { Length: > 0 }, cancellationToken);
+        return await SolutionCheck.RunAsync(workspace, solution, changes, wholeFiles || files is { Length: > 0 }, cancellationToken);
     }
 
     /// <summary>
