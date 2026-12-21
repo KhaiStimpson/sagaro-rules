@@ -1,3 +1,5 @@
+import { RpcError } from "../bridge/client";
+import { isRecord } from "../protocol/isRecord";
 import type { RuleDraft, RuleLayer, Severity } from "../protocol/types";
 import { isProjectLayer, SEVERITIES } from "../protocol/types";
 
@@ -126,9 +128,12 @@ export function isStructuralRule(kept: KeptFields): boolean {
   return kept.require !== undefined || kept.forbid !== undefined;
 }
 
+/** What's wrong with each field, in words. */
+export type Problems = Partial<Record<keyof RuleForm, string>>;
+
 /** Field problems the UI can see without asking the server. */
-export function validateForm(form: RuleForm, kept: KeptFields = {}): Partial<Record<keyof RuleForm, string>> {
-  const problems: Partial<Record<keyof RuleForm, string>> = {};
+export function validateForm(form: RuleForm, kept: KeptFields = {}): Problems {
+  const problems: Problems = {};
   if (!isStructuralRule(kept) && !form.match.trim())
     problems.match = "Enter a pattern to match, for example System.DateTime.Now.";
   const id = form.id.trim();
@@ -137,5 +142,32 @@ export function validateForm(form: RuleForm, kept: KeptFields = {}): Partial<Rec
     problems.projectPath = "Choose the project the rule is for.";
   const url = form.helpUrl.trim();
   if (url && !/^https?:\/\//i.test(url)) problems.helpUrl = "Use a full http:// or https:// address.";
+  return problems;
+}
+
+/** Draft fields the server may report problems against that map 1:1 to form fields. */
+const SERVER_FIELDS: readonly (keyof RuleForm & keyof RuleDraft)[] = [
+  "id",
+  "title",
+  "message",
+  "match",
+  "replace",
+  "usings",
+  "helpUrl",
+];
+
+/** Field problems a server error carries in `data.errors`, keyed by draft field. */
+export function serverProblems(error: unknown): Problems {
+  if (!(error instanceof RpcError) || !isRecord(error.data)) return {};
+  const items = error.data["errors"];
+  if (!Array.isArray(items)) return {};
+  const problems: Problems = {};
+  for (const item of items as unknown[]) {
+    if (!isRecord(item)) continue;
+    const { message, field } = item;
+    if (typeof message !== "string") continue;
+    const key = SERVER_FIELDS.find((k) => k === field);
+    if (key) problems[key] = message;
+  }
   return problems;
 }
