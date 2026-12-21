@@ -48,21 +48,21 @@ internal static class CommandSupport
         TargetResolution target = TargetResolver.Resolve(path, env.CurrentDirectory);
         if (target.Path is null)
         {
-            await env.Error.WriteLineAsync(target.Error).ConfigureAwait(false);
+            await env.Error.WriteLineAsync(target.Error);
             return (null, ExitCodes.UsageError);
         }
 
-        await env.Error.WriteLineAsync($"Loading {Path.GetFileName(target.Path)}...").ConfigureAwait(false);
-        WorkspaceLoadResult result = await WorkspaceLoader.LoadPathAsync(target.Path, progress: null, cancellationToken).ConfigureAwait(false);
+        await env.Error.WriteLineAsync($"Loading {Path.GetFileName(target.Path)}...");
+        WorkspaceLoadResult result = await WorkspaceLoader.LoadPathAsync(target.Path, progress: null, cancellationToken);
         if (result.Workspace is not { } workspace)
         {
-            await env.Error.WriteLineAsync(result.Error).ConfigureAwait(false);
+            await env.Error.WriteLineAsync(result.Error);
             return (null, result.ExitCode);
         }
 
         if (WorkspaceLoader.DescribeNotLoaded(workspace) is { } notLoaded)
         {
-            await env.Error.WriteLineAsync("Warning: " + notLoaded).ConfigureAwait(false);
+            await env.Error.WriteLineAsync("Warning: " + notLoaded);
         }
 
         workspace.Rules = RuleSources.For(env.Store, workspace.Root);

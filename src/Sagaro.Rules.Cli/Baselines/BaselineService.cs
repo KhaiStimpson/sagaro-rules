@@ -29,7 +29,7 @@ internal static class BaselineService
             }
         }
 
-        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(projects, workspace.Rules.For, cancellationToken).ConfigureAwait(false))
+        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(projects, workspace.Rules.For, cancellationToken))
         {
             if (scanned.Findings.IsEmpty)
             {

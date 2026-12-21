@@ -38,7 +38,7 @@ internal sealed class McpServer : IDisposable
         using StreamReader reader = new(input, new UTF8Encoding(false));
         StreamWriter writer = new(output, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
         List<Task> running = [];
-        while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+        while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
             if (line.Trim().Length == 0)
             {
@@ -49,7 +49,7 @@ internal sealed class McpServer : IDisposable
             running.RemoveAll(t => t.IsCompleted);
         }
 
-        await Task.WhenAll(running).ConfigureAwait(false);
+        await Task.WhenAll(running);
     }
 
     /// <summary>One message in, at most one response out (notifications get none).</summary>
@@ -75,7 +75,7 @@ internal sealed class McpServer : IDisposable
                 "initialize" => Initialize(parameters),
                 "ping" => new JsonObject(),
                 "tools/list" => new JsonObject { ["tools"] = _tools.List() },
-                "tools/call" => await _tools.CallAsync(parameters["name"]?.GetValue<string>() ?? "", parameters["arguments"] as JsonObject ?? [], cancellationToken).ConfigureAwait(false),
+                "tools/call" => await _tools.CallAsync(parameters["name"]?.GetValue<string>() ?? "", parameters["arguments"] as JsonObject ?? [], cancellationToken),
                 "resources/list" => new JsonObject { ["resources"] = new JsonArray() },
                 "prompts/list" => new JsonObject { ["prompts"] = new JsonArray() },
                 _ => throw new McpException(-32601, $"Method not found: {method}"),
@@ -88,7 +88,7 @@ internal sealed class McpServer : IDisposable
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            await _log.WriteLineAsync($"mcp: {method} failed: {e}").ConfigureAwait(false);
+            await _log.WriteLineAsync($"mcp: {method} failed: {e}");
             return Error(id, -32603, e.Message);
         }
     }
@@ -114,7 +114,7 @@ internal sealed class McpServer : IDisposable
         try
         {
             response = JsonNode.Parse(line) is JsonObject message
-                ? await HandleAsync(message, cancellationToken).ConfigureAwait(false)
+                ? await HandleAsync(message, cancellationToken)
                 : Error(null, -32600, "Invalid request");
         }
         catch (JsonException)
@@ -127,10 +127,10 @@ internal sealed class McpServer : IDisposable
             return;
         }
 
-        await _write.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _write.WaitAsync(cancellationToken);
         try
         {
-            await writer.WriteLineAsync(response.ToJsonString(WireOptions)).ConfigureAwait(false);
+            await writer.WriteLineAsync(response.ToJsonString(WireOptions));
         }
         finally
         {

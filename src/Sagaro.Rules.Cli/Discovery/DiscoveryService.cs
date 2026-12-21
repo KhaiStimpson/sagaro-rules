@@ -31,7 +31,7 @@ internal static class DiscoveryService
             options.DismissedIds.UnionWith(Dismissed(workspace));
         }
 
-        return await DiscoveryRunner.RunAsync(workspace.WithoutAnalyzerProjects(solution), options, cancellationToken).ConfigureAwait(false);
+        return await DiscoveryRunner.RunAsync(workspace.WithoutAnalyzerProjects(solution), options, cancellationToken);
     }
 
     public static IReadOnlySet<string> Dismissed(string root) =>

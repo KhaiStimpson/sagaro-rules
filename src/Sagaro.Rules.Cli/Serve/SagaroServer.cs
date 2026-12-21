@@ -97,7 +97,7 @@ internal sealed class SagaroServer : IDisposable
 
     /// <summary>Serves until <c>exit</c> or until <paramref name="input"/> ends.</summary>
     public static async Task<int> RunAsync(Stream input, Stream output, TextWriter log, CancellationToken cancellationToken) =>
-        await RunAsync(input, output, log, store: null, cancellationToken).ConfigureAwait(false);
+        await RunAsync(input, output, log, store: null, cancellationToken);
 
     /// <summary>Serves until <c>exit</c> or until <paramref name="input"/> ends, with <paramref name="store"/>'s rules (null: repo rules only).</summary>
     public static async Task<int> RunAsync(Stream input, Stream output, TextWriter log, UserStore? store, CancellationToken cancellationToken)
@@ -106,7 +106,7 @@ internal sealed class SagaroServer : IDisposable
         server._log.Info($"sagaro-rules serve {ServerVersion} (protocol {ProtocolVersion})");
         server._rpc!.StartListening();
         using CancellationTokenRegistration registration = cancellationToken.Register(() => server._exit.TrySetResult());
-        await Task.WhenAny(server._rpc.Completion, server._exit.Task).ConfigureAwait(false);
+        await Task.WhenAny(server._rpc.Completion, server._exit.Task);
         server._log.Info("exiting");
         return ExitCodes.Ok;
     }
@@ -183,7 +183,7 @@ internal sealed class SagaroServer : IDisposable
     [JsonRpcMethod("previewMatches", UseSingleObjectParameterDeserialization = true)]
     public async Task<PreviewMatchesResult> PreviewMatchesAsync(PreviewMatchesParams parameters, CancellationToken cancellationToken)
     {
-        LoadedWorkspace workspace = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        LoadedWorkspace workspace = await ReadyAsync(cancellationToken);
         (Solution solution, int version) = _host.Current;
         RuleDraftDto draft = parameters.Rule ?? DraftRule.FromPattern(parameters.Pattern ?? "", parameters.Replace);
         if (parameters.Rule is not null && parameters.Replace is not null)
@@ -199,7 +199,7 @@ internal sealed class SagaroServer : IDisposable
         string baseDirectory = parameters.ProjectPath is { Length: > 0 } project ? Path.GetDirectoryName(Path.GetFullPath(project))! : workspace.Root;
         DraftRule rule = DraftRule.Create(draft, baseDirectory);
         IReadOnlyList<Project> projects = Filter(workspace.ProjectsIn(solution), parameters.Projects);
-        return await PreviewEngine.RunAsync(rule, projects, version, parameters.MaxResults is > 0 ? parameters.MaxResults.Value : PreviewEngine.DefaultMaxResults, cancellationToken).ConfigureAwait(false);
+        return await PreviewEngine.RunAsync(rule, projects, version, parameters.MaxResults is > 0 ? parameters.MaxResults.Value : PreviewEngine.DefaultMaxResults, cancellationToken);
     }
 
     [JsonRpcMethod("inferRule", UseSingleObjectParameterDeserialization = true)]
@@ -208,9 +208,9 @@ internal sealed class SagaroServer : IDisposable
         InferenceContext? context = null;
         if (parameters.Context is { } where)
         {
-            await ReadyAsync(cancellationToken).ConfigureAwait(false);
-            (Document Document, SourceText Text)? located = await LocateAsync(where.Path, cancellationToken).ConfigureAwait(false);
-            if (located is { } found && await found.Document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is { } model)
+            await ReadyAsync(cancellationToken);
+            (Document Document, SourceText Text)? located = await LocateAsync(where.Path, cancellationToken);
+            if (located is { } found && await found.Document.GetSemanticModelAsync(cancellationToken) is { } model)
             {
                 context = new InferenceContext(model, Offset(found.Text, where.Position));
             }
@@ -251,14 +251,14 @@ internal sealed class SagaroServer : IDisposable
     [JsonRpcMethod("generalizeSelection", UseSingleObjectParameterDeserialization = true)]
     public async Task<GeneralizeSelectionResult> GeneralizeSelectionAsync(GeneralizeSelectionParams parameters, CancellationToken cancellationToken)
     {
-        await ReadyAsync(cancellationToken).ConfigureAwait(false);
-        if (await LocateAsync(parameters.Path, cancellationToken).ConfigureAwait(false) is not { } located)
+        await ReadyAsync(cancellationToken);
+        if (await LocateAsync(parameters.Path, cancellationToken) is not { } located)
         {
             return new GeneralizeSelectionResult { Errors = [new ProtocolError { Message = $"{Path.GetFileName(parameters.Path)} isn't in the loaded solution." }] };
         }
 
-        SyntaxNode root = (await located.Document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false))!;
-        SemanticModel model = (await located.Document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false))!;
+        SyntaxNode root = (await located.Document.GetSyntaxRootAsync(cancellationToken))!;
+        SemanticModel model = (await located.Document.GetSemanticModelAsync(cancellationToken))!;
         int start = Offset(located.Text, parameters.Range.Start);
         int end = Math.Max(start, Offset(located.Text, parameters.Range.End));
         SyntaxNode covering = root.FindNode(TextSpan.FromBounds(start, end), getInnermostNodeForTie: true);
@@ -303,10 +303,10 @@ internal sealed class SagaroServer : IDisposable
     [JsonRpcMethod("discover", UseSingleObjectParameterDeserialization = true)]
     public async Task<DiscoverResult> DiscoverAsync(DiscoverParams? parameters, CancellationToken cancellationToken)
     {
-        LoadedWorkspace workspace = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        LoadedWorkspace workspace = await ReadyAsync(cancellationToken);
         bool includeDismissed = parameters?.IncludeDismissed == true;
         Notify("sagaro/progress", new ProgressParams { Stage = "discover", Message = "Looking for rules your code already follows" });
-        IReadOnlyList<Suggestion> suggestions = await DiscoveryService.RunAsync(workspace, _host.Current.Solution, includeDismissed: true, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<Suggestion> suggestions = await DiscoveryService.RunAsync(workspace, _host.Current.Solution, includeDismissed: true, cancellationToken);
         lock (_gate)
         {
             _lastSuggestions = suggestions;
@@ -327,14 +327,14 @@ internal sealed class SagaroServer : IDisposable
     [JsonRpcMethod("dismissSuggestion", UseSingleObjectParameterDeserialization = true)]
     public async Task<DismissSuggestionResult> DismissSuggestionAsync(DismissSuggestionParams parameters, CancellationToken cancellationToken)
     {
-        LoadedWorkspace workspace = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        LoadedWorkspace workspace = await ReadyAsync(cancellationToken);
         Suggestion? suggestion;
         lock (_gate)
         {
             suggestion = _lastSuggestions.FirstOrDefault(s => s.Id == parameters.Id);
         }
 
-        suggestion ??= (await DiscoveryService.RunAsync(workspace, _host.Current.Solution, includeDismissed: true, cancellationToken).ConfigureAwait(false)).FirstOrDefault(s => s.Id == parameters.Id);
+        suggestion ??= (await DiscoveryService.RunAsync(workspace, _host.Current.Solution, includeDismissed: true, cancellationToken)).FirstOrDefault(s => s.Id == parameters.Id);
         if (suggestion is null)
         {
             throw new LocalRpcException("That suggestion no longer applies. Run discovery again to refresh the list.") { ErrorCode = -32602 };
@@ -353,7 +353,7 @@ internal sealed class SagaroServer : IDisposable
     [JsonRpcMethod("createRule", UseSingleObjectParameterDeserialization = true)]
     public async Task<CreateRuleResult> CreateRuleAsync(CreateRuleParams parameters, CancellationToken cancellationToken)
     {
-        LoadedWorkspace workspace = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        LoadedWorkspace workspace = await ReadyAsync(cancellationToken);
         if (!RuleLayers.TryParse(parameters.Layer, out RuleLayer layer) || (RuleLayers.IsStore(layer) && !SeesStore))
         {
             throw InvalidDraft([new ProtocolError { Field = "layer", Message = SeesStore ? $"'{parameters.Layer}' isn't a layer." : "The user store is off, so the rule can go in the repo or a project only." }]);
@@ -389,7 +389,7 @@ internal sealed class SagaroServer : IDisposable
     public async Task<ListRulesResult> ListRulesAsync(object? parameters = null, CancellationToken cancellationToken = default)
     {
         _ = parameters;
-        LoadedWorkspace workspace = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        LoadedWorkspace workspace = await ReadyAsync(cancellationToken);
         Dictionary<string, RuleSummary> byPath = new(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, RuleFileError> errors = new(StringComparer.Ordinal);
         HashSet<string> projectDirectories = new(workspace.ProjectsIn(_host.Current.Solution).Select(p => Path.GetDirectoryName(p.FilePath) ?? "").Select(d => d.Replace('\\', '/').TrimEnd('/')), StringComparer.OrdinalIgnoreCase);
@@ -451,7 +451,7 @@ internal sealed class SagaroServer : IDisposable
     public async Task<ListProjectsResult> ListProjectsAsync(object? parameters = null, CancellationToken cancellationToken = default)
     {
         _ = parameters;
-        LoadedWorkspace workspace = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        LoadedWorkspace workspace = await ReadyAsync(cancellationToken);
         return new ListProjectsResult
         {
             Projects = [.. workspace.ProjectsIn(_host.Current.Solution)
@@ -464,14 +464,14 @@ internal sealed class SagaroServer : IDisposable
     [JsonRpcMethod("readRule", UseSingleObjectParameterDeserialization = true)]
     public async Task<ReadRuleResult> ReadRuleAsync(ReadRuleParams parameters, CancellationToken cancellationToken)
     {
-        LoadedWorkspace workspace = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        LoadedWorkspace workspace = await ReadyAsync(cancellationToken);
         string path = Path.GetFullPath(parameters.Path);
         if (!File.Exists(path))
         {
             throw new LocalRpcException($"{Path.GetFileName(path)} doesn't exist any more.") { ErrorCode = -32602 };
         }
 
-        string text = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+        string text = await File.ReadAllTextAsync(path, cancellationToken);
         RuleParseResult parsed = RuleParser.Parse(path, text);
         if (parsed.Rule is not { } rule)
         {
@@ -503,7 +503,7 @@ internal sealed class SagaroServer : IDisposable
     [JsonRpcMethod("runExamples", UseSingleObjectParameterDeserialization = true)]
     public async Task<RunExamplesResult> RunExamplesAsync(RunExamplesParams parameters, CancellationToken cancellationToken)
     {
-        LoadedWorkspace workspace = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        LoadedWorkspace workspace = await ReadyAsync(cancellationToken);
         IReadOnlyList<Project> projects = workspace.ProjectsIn(_host.Current.Solution);
         string baseDirectory = parameters.ProjectPath is { Length: > 0 } p ? Path.GetDirectoryName(Path.GetFullPath(p))! : workspace.Root;
         DraftRule draft = DraftRule.Create(parameters.Rule, baseDirectory);
@@ -520,7 +520,7 @@ internal sealed class SagaroServer : IDisposable
             return new RunExamplesResult { Status = "skipped", Reasons = ["There's no C# project to compile the examples against."] };
         }
 
-        RuleTestOutcome outcome = await RuleTestRunner.RunRuleAsync(draft.Rule, project, cancellationToken).ConfigureAwait(false);
+        RuleTestOutcome outcome = await RuleTestRunner.RunRuleAsync(draft.Rule, project, cancellationToken);
         return new RunExamplesResult { Status = ProtocolMapper.Camel(outcome.Status.ToString()), Reasons = [.. outcome.Reasons], Project = outcome.Project };
     }
 
@@ -595,7 +595,7 @@ internal sealed class SagaroServer : IDisposable
             return null;
         }
 
-        return (document, await document.GetTextAsync(cancellationToken).ConfigureAwait(false));
+        return (document, await document.GetTextAsync(cancellationToken));
     }
 
     private async Task<LoadedWorkspace> ReadyAsync(CancellationToken cancellationToken)
@@ -607,7 +607,7 @@ internal sealed class SagaroServer : IDisposable
 
         try
         {
-            await _host.Loaded.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await _host.Loaded.WaitAsync(cancellationToken);
             return _host.Workspace;
         }
         catch (WorkspaceLoadException e)
@@ -623,7 +623,7 @@ internal sealed class SagaroServer : IDisposable
         WorkspaceLoadResult result;
         try
         {
-            result = await WorkspaceLoader.LoadAsync(parameters.Workspace, Directory.GetCurrentDirectory(), new Progress(this), cancellationToken).ConfigureAwait(false);
+            result = await WorkspaceLoader.LoadAsync(parameters.Workspace, Directory.GetCurrentDirectory(), new Progress(this), cancellationToken);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -677,7 +677,7 @@ internal sealed class SagaroServer : IDisposable
 
         if (parameters.WarmUp != false)
         {
-            await WarmUpAsync(projects, cancellationToken).ConfigureAwait(false);
+            await WarmUpAsync(projects, cancellationToken);
         }
     }
 
@@ -692,7 +692,7 @@ internal sealed class SagaroServer : IDisposable
                 return;
             }
 
-            await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false);
+            await project.GetCompilationAsync(cancellationToken);
             Notify("sagaro/progress", new ProgressParams { Stage = "warmUp", Message = $"Compiled {project.Name}", Done = ++done, Total = projects.Count });
         }
 
@@ -732,7 +732,7 @@ internal sealed class SagaroServer : IDisposable
         do
         {
             handled = Volatile.Read(ref _reloadsWanted);
-            await ReloadOnceAsync(reason).ConfigureAwait(false);
+            await ReloadOnceAsync(reason);
         }
         while (!_lifetime.IsCancellationRequested && Interlocked.Add(ref _reloadsWanted, -handled) > 0);
     }
@@ -742,7 +742,7 @@ internal sealed class SagaroServer : IDisposable
         try
         {
             LoadedWorkspace current = _host.Workspace;
-            WorkspaceLoadResult reloaded = await WorkspaceLoader.LoadPathAsync(current.TargetPath, progress: null, _lifetime.Token).ConfigureAwait(false);
+            WorkspaceLoadResult reloaded = await WorkspaceLoader.LoadPathAsync(current.TargetPath, progress: null, _lifetime.Token);
             if (reloaded.Workspace is { } workspace)
             {
                 workspace.Rules = RuleSources.For(_store, workspace.Root);
@@ -778,7 +778,7 @@ internal sealed class SagaroServer : IDisposable
 
         try
         {
-            await _rpc.NotifyWithParameterObjectAsync(method, parameters).ConfigureAwait(false);
+            await _rpc.NotifyWithParameterObjectAsync(method, parameters);
         }
         catch (Exception e) when (e is ConnectionLostException or ObjectDisposedException)
         {

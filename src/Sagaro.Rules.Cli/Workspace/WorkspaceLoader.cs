@@ -21,7 +21,7 @@ internal static class WorkspaceLoader
             return WorkspaceLoadResult.Failure(target.Error!, ExitCodes.UsageError);
         }
 
-        return await LoadPathAsync(path, progress, cancellationToken).ConfigureAwait(false);
+        return await LoadPathAsync(path, progress, cancellationToken);
     }
 
     public static async Task<WorkspaceLoadResult> LoadPathAsync(string path, IProgress<string>? progress, CancellationToken cancellationToken)
@@ -46,12 +46,12 @@ internal static class WorkspaceLoader
         {
             if (path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
             {
-                Project project = await workspace.OpenProjectAsync(path, progress: loadProgress, cancellationToken: cancellationToken).ConfigureAwait(false);
+                Project project = await workspace.OpenProjectAsync(path, progress: loadProgress, cancellationToken: cancellationToken);
                 solution = project.Solution;
             }
             else
             {
-                solution = await workspace.OpenSolutionAsync(path, progress: loadProgress, cancellationToken: cancellationToken).ConfigureAwait(false);
+                solution = await workspace.OpenSolutionAsync(path, progress: loadProgress, cancellationToken: cancellationToken);
             }
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or ArgumentException or InvalidDataException or UnauthorizedAccessException)

@@ -94,18 +94,18 @@ internal sealed class McpTools : IDisposable
         {
             object result = name switch
             {
-                "check" => await CheckAsync(args, cancellationToken).ConfigureAwait(false),
+                "check" => await CheckAsync(args, cancellationToken),
                 "list_rules" => ListCommand.ToJson(RuleInventory.Scan(_directory, _env.Store)),
                 "explain_rule" => Explain(Required(args, "id")),
-                "preview_matches" => await PreviewAsync(args, cancellationToken).ConfigureAwait(false),
-                "infer_rule" => await InferAsync(args, cancellationToken).ConfigureAwait(false),
+                "preview_matches" => await PreviewAsync(args, cancellationToken),
+                "infer_rule" => await InferAsync(args, cancellationToken),
                 "validate_rule" => _server.ValidateRule(new ValidateRuleParams { Rule = DraftOf(args) }, cancellationToken),
-                "run_examples" => await _server.RunExamplesAsync(new RunExamplesParams { Rule = DraftOf(args), ProjectPath = args["projectPath"]?.GetValue<string>() }, cancellationToken).ConfigureAwait(false),
-                "create_rule" => await CreateAsync(args, cancellationToken).ConfigureAwait(false),
-                "discover" => await _server.DiscoverAsync(new DiscoverParams { Kinds = args["kinds"] is JsonArray k ? [.. k.Select(x => x!.GetValue<string>())] : null }, cancellationToken).ConfigureAwait(false),
-                "fix_all" => await FixAllAsync(args, cancellationToken).ConfigureAwait(false),
-                "promote" => await PromoteAsync(args, cancellationToken).ConfigureAwait(false),
-                "mine_reviews" => await MineAsync(args, cancellationToken).ConfigureAwait(false),
+                "run_examples" => await _server.RunExamplesAsync(new RunExamplesParams { Rule = DraftOf(args), ProjectPath = args["projectPath"]?.GetValue<string>() }, cancellationToken),
+                "create_rule" => await CreateAsync(args, cancellationToken),
+                "discover" => await _server.DiscoverAsync(new DiscoverParams { Kinds = args["kinds"] is JsonArray k ? [.. k.Select(x => x!.GetValue<string>())] : null }, cancellationToken),
+                "fix_all" => await FixAllAsync(args, cancellationToken),
+                "promote" => await PromoteAsync(args, cancellationToken),
+                "mine_reviews" => await MineAsync(args, cancellationToken),
                 "settings" => SettingsJson(),
                 _ => throw new McpException(-32602, $"There's no tool '{name}'."),
             };
@@ -135,7 +135,7 @@ internal sealed class McpTools : IDisposable
         ChangedLines? changes = null;
         if (changedSince is not null)
         {
-            (changes, string? error) = await ChangedLines.SinceAsync(_directory, changedSince, cancellationToken).ConfigureAwait(false);
+            (changes, string? error) = await ChangedLines.SinceAsync(_directory, changedSince, cancellationToken);
             if (changes is null)
             {
                 throw new ArgumentException(error);
@@ -146,14 +146,14 @@ internal sealed class McpTools : IDisposable
             changes = ChangedLines.WholeFiles(files.Select(f => Path.GetFullPath(f, _directory)));
         }
 
-        LoadedWorkspace workspace = await _server.WorkspaceAsync(cancellationToken).ConfigureAwait(false);
+        LoadedWorkspace workspace = await _server.WorkspaceAsync(cancellationToken);
         Solution solution = _server.CurrentSolution;
         if (files is { Length: > 0 })
         {
             solution = WithDiskText(solution, files.Select(f => Path.GetFullPath(f, _directory)));
         }
 
-        return await CheckCommand.CheckAsync(workspace, solution, changes, wholeFiles || files is { Length: > 0 }, cancellationToken).ConfigureAwait(false);
+        return await CheckCommand.CheckAsync(workspace, solution, changes, wholeFiles || files is { Length: > 0 }, cancellationToken);
     }
 
     /// <summary>
@@ -188,7 +188,7 @@ internal sealed class McpTools : IDisposable
     private async Task<object> CheckAsync(JsonObject args, CancellationToken cancellationToken)
     {
         string[]? files = args["files"] is JsonArray f ? [.. f.Select(x => x!.GetValue<string>())] : null;
-        CheckReport report = await RunCheckAsync(files, args["changedSince"]?.GetValue<string>(), args["wholeFiles"]?.GetValue<bool>() == true, cancellationToken).ConfigureAwait(false);
+        CheckReport report = await RunCheckAsync(files, args["changedSince"]?.GetValue<string>(), args["wholeFiles"]?.GetValue<bool>() == true, cancellationToken);
         return new
         {
             summary = report.Findings.Count == 0 ? "No rule violations." : $"{report.Findings.Count} rule violation(s), {report.Findings.Count(x => x.Severity == "error")} error(s).",
@@ -240,7 +240,7 @@ internal sealed class McpTools : IDisposable
             ProjectPath = args["projectPath"]?.GetValue<string>(),
             MaxResults = args["maxResults"]?.GetValue<int>() ?? 50,
         };
-        PreviewMatchesResult result = await _server.PreviewMatchesAsync(parameters, cancellationToken).ConfigureAwait(false);
+        PreviewMatchesResult result = await _server.PreviewMatchesAsync(parameters, cancellationToken);
         if (result.Errors.Count == 0)
         {
             _previewed[PreviewKey(draft ?? new RuleDraftDto { Match = parameters.Pattern, Replace = parameters.Replace })] = 0;
@@ -261,7 +261,7 @@ internal sealed class McpTools : IDisposable
             };
         }
 
-        return await _server.InferRuleAsync(parameters, cancellationToken).ConfigureAwait(false);
+        return await _server.InferRuleAsync(parameters, cancellationToken);
     }
 
     private async Task<object> CreateAsync(JsonObject args, CancellationToken cancellationToken)
@@ -285,7 +285,7 @@ internal sealed class McpTools : IDisposable
         }
 
         string? projectPath = args["projectPath"]?.GetValue<string>() is { } p ? Path.GetFullPath(p, _directory) : null;
-        RunExamplesResult examples = await _server.RunExamplesAsync(new RunExamplesParams { Rule = draft, ProjectPath = projectPath }, cancellationToken).ConfigureAwait(false);
+        RunExamplesResult examples = await _server.RunExamplesAsync(new RunExamplesParams { Rule = draft, ProjectPath = projectPath }, cancellationToken);
         if (examples.Status != "passed")
         {
             return new ToolFailure("The rule's examples don't pass, so it wasn't written: " + string.Join(" ", examples.Reasons), examples);
@@ -293,7 +293,7 @@ internal sealed class McpTools : IDisposable
 
         CreateRuleResult created = await _server.CreateRuleAsync(
             new CreateRuleParams { Draft = draft, Layer = RuleLayers.ToName(layer), ProjectPath = projectPath, DryRun = args["dryRun"]?.GetValue<bool>() == true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
         bool store = RuleLayers.IsStore(layer);
         return new
         {
@@ -311,8 +311,8 @@ internal sealed class McpTools : IDisposable
     private async Task<object> FixAllAsync(JsonObject args, CancellationToken cancellationToken)
     {
         bool dryRun = args["dryRun"]?.GetValue<bool>() ?? true;
-        LoadedWorkspace workspace = await _server.WorkspaceAsync(cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<FileFix> fixes = await SolutionFixer.FixAsync(workspace, _server.CurrentSolution, args["rule"]?.GetValue<string>(), cancellationToken).ConfigureAwait(false);
+        LoadedWorkspace workspace = await _server.WorkspaceAsync(cancellationToken);
+        IReadOnlyList<FileFix> fixes = await SolutionFixer.FixAsync(workspace, _server.CurrentSolution, args["rule"]?.GetValue<string>(), cancellationToken);
         if (!dryRun)
         {
             SolutionFixer.Write(fixes);
@@ -347,7 +347,7 @@ internal sealed class McpTools : IDisposable
         StringWriter output = new();
         StringWriter error = new();
         CliEnvironment env = new(output, error, _directory, storeHome: _env.StoreHome) { PullRequests = _env.PullRequests };
-        int exit = await CliApp.RunAsync([.. argv], env, cancellationToken).ConfigureAwait(false);
+        int exit = await CliApp.RunAsync([.. argv], env, cancellationToken);
         string text = (output.ToString() + error.ToString()).Replace("Loading ", "", StringComparison.Ordinal).Trim();
         return exit == ExitCodes.Ok ? new { promoted = true, output = text } : new ToolFailure(text);
     }
@@ -381,7 +381,7 @@ internal sealed class McpTools : IDisposable
             };
         }
 
-        string json = args["json"]?.GetValue<string>() ?? await File.ReadAllTextAsync(Path.GetFullPath(Required(args, "file"), _directory), cancellationToken).ConfigureAwait(false);
+        string json = args["json"]?.GetValue<string>() ?? await File.ReadAllTextAsync(Path.GetFullPath(Required(args, "file"), _directory), cancellationToken);
         (IReadOnlyList<ReviewComment>? comments, string? error) = PrScanner.Parse(json);
         if (comments is null)
         {

@@ -41,12 +41,12 @@ internal static partial class HookCommand
             Command sub = new(name, description);
             sub.SetAction(async (_, cancellationToken) =>
             {
-                string text = await (input?.Invoke() ?? Console.In).ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+                string text = await (input?.Invoke() ?? Console.In).ReadToEndAsync(cancellationToken);
                 JsonObject hook = (string.IsNullOrWhiteSpace(text) ? null : TryParse(text)) ?? [];
-                JsonObject? answer = await RunAsync(env, name, hook, cancellationToken).ConfigureAwait(false);
+                JsonObject? answer = await RunAsync(env, name, hook, cancellationToken);
                 if (answer is not null)
                 {
-                    await env.Output.WriteLineAsync(answer.ToJsonString()).ConfigureAwait(false);
+                    await env.Output.WriteLineAsync(answer.ToJsonString());
                 }
 
                 return ExitCodes.Ok;
@@ -77,15 +77,15 @@ internal static partial class HookCommand
             return name switch
             {
                 "session-start" => SessionStart(env, settings, directory),
-                "pre-pr" => await PrePrAsync(env, settings, repo, directory, hook, prePrDeadline, cancellationToken).ConfigureAwait(false),
+                "pre-pr" => await PrePrAsync(env, settings, repo, directory, hook, prePrDeadline, cancellationToken),
                 "silencing" => settings.SilencingAsk ? Silencing(directory, hook) : null,
-                "post-edit" => settings.PostEdit ? await PostEditAsync(repo, directory, hook, cancellationToken).ConfigureAwait(false) : null,
+                "post-edit" => settings.PostEdit ? await PostEditAsync(repo, directory, hook, cancellationToken) : null,
                 _ => null,
             };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
         {
-            await env.Error.WriteLineAsync($"sagaro-rules hook {name}: {e.Message}").ConfigureAwait(false);
+            await env.Error.WriteLineAsync($"sagaro-rules hook {name}: {e.Message}");
             return null;
         }
     }
@@ -138,8 +138,8 @@ internal static partial class HookCommand
         string? error;
         try
         {
-            baseRef = await BaseRefAsync(directory, hook, timer.Token).WaitAsync(timer.Token).ConfigureAwait(false);
-            (report, error) = await CheckChangesAsync(env, repo, directory, baseRef, deadline, timer.Token).ConfigureAwait(false);
+            baseRef = await BaseRefAsync(directory, hook, timer.Token).WaitAsync(timer.Token);
+            (report, error) = await CheckChangesAsync(env, repo, directory, baseRef, deadline, timer.Token);
         }
         catch (OperationCanceledException) when (timer.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
@@ -220,7 +220,7 @@ internal static partial class HookCommand
     /// </summary>
     private static async Task<(HookReport? Report, string? Error)> CheckChangesAsync(CliEnvironment env, RepoIdentity repo, string directory, string baseRef, TimeSpan deadline, CancellationToken cancellationToken)
     {
-        PipeReply warm = await HookPipe.AskAsync(repo.Root, new JsonObject { ["changedSince"] = baseRef }, deadline, cancellationToken).ConfigureAwait(false);
+        PipeReply warm = await HookPipe.AskAsync(repo.Root, new JsonObject { ["changedSince"] = baseRef }, deadline, cancellationToken);
         switch (warm.Status)
         {
             case PipeStatus.TimedOut:
@@ -236,7 +236,7 @@ internal static partial class HookCommand
         CliEnvironment child = new(output, error, directory, storeHome: env.StoreHome);
 
         // WaitAsync: answer at the deadline even if the solution load doesn't stop at once (the process exits after the answer).
-        int exit = await CliApp.RunAsync(["check", "--changed-since", baseRef, "--fail-on", "none", "--format", "json"], child, cancellationToken).WaitAsync(cancellationToken).ConfigureAwait(false);
+        int exit = await CliApp.RunAsync(["check", "--changed-since", baseRef, "--fail-on", "none", "--format", "json"], child, cancellationToken).WaitAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested(); // a check stopped by the deadline isn't a check failure
         if (exit != ExitCodes.Ok)
         {
@@ -261,11 +261,11 @@ internal static partial class HookCommand
 
         if (named is not null)
         {
-            ProcessResult remote = await ProcessRunner.GitAsync(directory, cancellationToken, "rev-parse", "--verify", "--quiet", "origin/" + named).ConfigureAwait(false);
+            ProcessResult remote = await ProcessRunner.GitAsync(directory, cancellationToken, "rev-parse", "--verify", "--quiet", "origin/" + named);
             return remote.Succeeded ? "origin/" + named : named;
         }
 
-        ProcessResult head = await ProcessRunner.GitAsync(directory, cancellationToken, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").ConfigureAwait(false);
+        ProcessResult head = await ProcessRunner.GitAsync(directory, cancellationToken, "symbolic-ref", "--short", "refs/remotes/origin/HEAD");
         return head.Succeeded ? head.Output.Trim() : "origin/main";
     }
 
@@ -383,7 +383,7 @@ internal static partial class HookCommand
         }
 
         string path = Path.GetFullPath(file, directory);
-        JsonObject? warm = await HookPipe.CheckAsync(repo.Root, new JsonObject { ["files"] = new JsonArray(path), ["ifReady"] = true }, TimeSpan.FromSeconds(15), cancellationToken).ConfigureAwait(false);
+        JsonObject? warm = await HookPipe.CheckAsync(repo.Root, new JsonObject { ["files"] = new JsonArray(path), ["ifReady"] = true }, TimeSpan.FromSeconds(15), cancellationToken);
         if (warm?["ok"]?.GetValue<bool>() != true || warm["report"].Deserialize<HookReport>(CliJson.Options) is not { } report || report.Findings.Count == 0)
         {
             return null; // no warm server (or nothing found): stay quiet and cheap

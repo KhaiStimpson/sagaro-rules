@@ -21,4 +21,4 @@ if (args.Length == 0 || args[0] != "hook")
     MSBuildSetup.EnsureRegistered();
 }
 
-return await CliApp.RunAsync(args, CliEnvironment.FromConsole(protocolOutput), CancellationToken.None).ConfigureAwait(false);
+return await CliApp.RunAsync(args, CliEnvironment.FromConsole(protocolOutput), CancellationToken.None);

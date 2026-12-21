@@ -30,7 +30,7 @@ internal static class HookPipe
             try
             {
                 pipe = new(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await pipe.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+                await pipe.WaitForConnectionAsync(cancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -40,7 +40,7 @@ internal static class HookPipe
             catch (IOException e)
             {
                 pipe?.Dispose();
-                await log.WriteLineAsync($"mcp: hook pipe {name} unavailable: {e.Message}").ConfigureAwait(false);
+                await log.WriteLineAsync($"mcp: hook pipe {name} unavailable: {e.Message}");
                 return;
             }
 
@@ -51,7 +51,7 @@ internal static class HookPipe
 
     /// <summary>Asks the warm server for a check; null when no server is listening (or it doesn't answer in time).</summary>
     public static async Task<JsonObject?> CheckAsync(string repoRoot, JsonObject request, TimeSpan timeout, CancellationToken cancellationToken) =>
-        (await AskAsync(repoRoot, request, timeout, cancellationToken).ConfigureAwait(false)).Answer;
+        (await AskAsync(repoRoot, request, timeout, cancellationToken)).Answer;
 
     /// <summary>
     /// Asks the warm server for a check, and says what happened: no server to connect to, an answer, no answer within
@@ -64,7 +64,7 @@ internal static class HookPipe
         {
             using CancellationTokenSource connect = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             connect.CancelAfter(TimeSpan.FromMilliseconds(500));
-            await pipe.ConnectAsync(connect.Token).ConfigureAwait(false);
+            await pipe.ConnectAsync(connect.Token);
         }
         catch (Exception e) when (e is OperationCanceledException or IOException or TimeoutException or UnauthorizedAccessException)
         {
@@ -76,11 +76,11 @@ internal static class HookPipe
             using CancellationTokenSource answer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             answer.CancelAfter(timeout);
             StreamWriter writer = new(pipe, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
-            await writer.WriteLineAsync(request.ToJsonString().AsMemory(), answer.Token).ConfigureAwait(false);
+            await writer.WriteLineAsync(request.ToJsonString().AsMemory(), answer.Token);
             using StreamReader reader = new(pipe, new UTF8Encoding(false));
 
             // WaitAsync: give up at the deadline even if a pipe read doesn't notice the cancellation.
-            string? line = await reader.ReadLineAsync(answer.Token).AsTask().WaitAsync(answer.Token).ConfigureAwait(false);
+            string? line = await reader.ReadLineAsync(answer.Token).AsTask().WaitAsync(answer.Token);
             return line is not null && JsonNode.Parse(line) is JsonObject json ? new PipeReply(PipeStatus.Answered, json) : new PipeReply(PipeStatus.Dropped, null);
         }
         catch (OperationCanceledException)
@@ -95,15 +95,15 @@ internal static class HookPipe
 
     private static async Task AnswerAsync(NamedPipeServerStream pipe, McpTools tools, TextWriter log, CancellationToken cancellationToken)
     {
-        await using (pipe.ConfigureAwait(false))
+        await using (pipe)
         {
             try
             {
                 using StreamReader reader = new(pipe, new UTF8Encoding(false), leaveOpen: true);
                 StreamWriter writer = new(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
-                string? line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+                string? line = await reader.ReadLineAsync(cancellationToken);
                 System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
-                await log.WriteLineAsync($"mcp: hook pipe request {line}").ConfigureAwait(false);
+                await log.WriteLineAsync($"mcp: hook pipe request {line}");
                 JsonObject response;
                 try
                 {
@@ -115,7 +115,7 @@ internal static class HookPipe
                     }
 
                     string[]? files = request["files"] is JsonArray f ? [.. f.Select(x => x!.GetValue<string>())] : null;
-                    CheckReport report = await tools.RunCheckAsync(files, request["changedSince"]?.GetValue<string>(), wholeFiles: false, cancellationToken).ConfigureAwait(false);
+                    CheckReport report = await tools.RunCheckAsync(files, request["changedSince"]?.GetValue<string>(), wholeFiles: false, cancellationToken);
                     response = new JsonObject { ["ok"] = true, ["report"] = JsonSerializer.SerializeToNode(HookReport.From(report), CliJson.Options) };
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
@@ -123,13 +123,13 @@ internal static class HookPipe
                     response = new JsonObject { ["ok"] = false, ["error"] = e.Message };
                 }
 
-                await writer.WriteLineAsync(response.ToJsonString().AsMemory(), cancellationToken).ConfigureAwait(false);
-                await writer.DisposeAsync().ConfigureAwait(false);
-                await log.WriteLineAsync($"mcp: hook pipe answered in {watch.ElapsedMilliseconds} ms").ConfigureAwait(false);
+                await writer.WriteLineAsync(response.ToJsonString().AsMemory(), cancellationToken);
+                await writer.DisposeAsync();
+                await log.WriteLineAsync($"mcp: hook pipe answered in {watch.ElapsedMilliseconds} ms");
             }
             catch (Exception e) when (e is IOException or OperationCanceledException)
             {
-                await log.WriteLineAsync($"mcp: hook pipe request dropped: {e.Message}").ConfigureAwait(false);
+                await log.WriteLineAsync($"mcp: hook pipe request dropped: {e.Message}");
             }
         }
     }

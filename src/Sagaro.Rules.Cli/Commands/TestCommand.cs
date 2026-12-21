@@ -21,7 +21,7 @@ internal static class TestCommand
 
     public static async Task<int> RunAsync(CliEnvironment env, string? path, string format, CancellationToken cancellationToken)
     {
-        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, path, cancellationToken).ConfigureAwait(false);
+        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, path, cancellationToken);
         if (workspace is null)
         {
             return exitCode;
@@ -29,7 +29,7 @@ internal static class TestCommand
 
         using (workspace)
         {
-            RuleTestReport report = await RuleTestRunner.RunAsync(workspace.Projects, workspace.Rules, cancellationToken).ConfigureAwait(false);
+            RuleTestReport report = await RuleTestRunner.RunAsync(workspace.Projects, workspace.Rules, cancellationToken);
             if (format == "json")
             {
                 WriteJson(env, report, workspace.Root);

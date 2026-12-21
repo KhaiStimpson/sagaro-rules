@@ -18,15 +18,15 @@ internal sealed class GitHubRulePullRequests : IRulePullRequests
     public async Task<(string? Url, string? Error)> OpenAsync(RulePullRequest request, CancellationToken cancellationToken)
     {
         string root = request.RepoRoot;
-        string baseBranch = request.BaseBranch ?? await DefaultBranchAsync(root, cancellationToken).ConfigureAwait(false);
-        ProcessResult fetch = await ProcessRunner.GitAsync(root, cancellationToken, "fetch", "origin", baseBranch).ConfigureAwait(false);
+        string baseBranch = request.BaseBranch ?? await DefaultBranchAsync(root, cancellationToken);
+        ProcessResult fetch = await ProcessRunner.GitAsync(root, cancellationToken, "fetch", "origin", baseBranch);
         if (!fetch.Succeeded)
         {
             return (null, $"git fetch origin {baseBranch} failed: {fetch.Message}");
         }
 
         string worktree = Path.Combine(Path.GetTempPath(), "sagaro-promote-" + Guid.NewGuid().ToString("N")[..8]);
-        ProcessResult add = await ProcessRunner.GitAsync(root, cancellationToken, "worktree", "add", "-b", request.Branch, worktree, "origin/" + baseBranch).ConfigureAwait(false);
+        ProcessResult add = await ProcessRunner.GitAsync(root, cancellationToken, "worktree", "add", "-b", request.Branch, worktree, "origin/" + baseBranch);
         if (!add.Succeeded)
         {
             return (null, $"Couldn't make the branch {request.Branch}: {add.Message}");
@@ -36,7 +36,7 @@ internal sealed class GitHubRulePullRequests : IRulePullRequests
         {
             string file = Path.Combine(worktree, request.RelativePath.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            await File.WriteAllTextAsync(file, request.Content, cancellationToken).ConfigureAwait(false);
+            await File.WriteAllTextAsync(file, request.Content, cancellationToken);
             foreach (string[] step in new[]
             {
                 new[] { "add", "--", request.RelativePath },
@@ -44,7 +44,7 @@ internal sealed class GitHubRulePullRequests : IRulePullRequests
                 ["push", "-u", "origin", request.Branch],
             })
             {
-                ProcessResult result = await ProcessRunner.GitAsync(worktree, cancellationToken, step).ConfigureAwait(false);
+                ProcessResult result = await ProcessRunner.GitAsync(worktree, cancellationToken, step);
                 if (!result.Succeeded)
                 {
                     return (null, $"git {step[0]} failed: {result.Message}");
@@ -52,20 +52,20 @@ internal sealed class GitHubRulePullRequests : IRulePullRequests
             }
 
             string gh = Environment.GetEnvironmentVariable("SAGARO_GH") is { Length: > 0 } custom ? custom : "gh";
-            ProcessResult pr = await ProcessRunner.RunAsync(gh, ["pr", "create", "--base", baseBranch, "--head", request.Branch, "--title", request.Title, "--body", request.Body], worktree, cancellationToken).ConfigureAwait(false);
+            ProcessResult pr = await ProcessRunner.RunAsync(gh, ["pr", "create", "--base", baseBranch, "--head", request.Branch, "--title", request.Title, "--body", request.Body], worktree, cancellationToken);
             return pr.Succeeded
                 ? (pr.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault(l => l.StartsWith("http", StringComparison.Ordinal)) ?? pr.Output.Trim(), null)
                 : (null, $"The branch {request.Branch} is pushed, but gh pr create failed: {pr.Message}");
         }
         finally
         {
-            await ProcessRunner.GitAsync(root, CancellationToken.None, "worktree", "remove", "--force", worktree).ConfigureAwait(false);
+            await ProcessRunner.GitAsync(root, CancellationToken.None, "worktree", "remove", "--force", worktree);
         }
     }
 
     private static async Task<string> DefaultBranchAsync(string root, CancellationToken cancellationToken)
     {
-        ProcessResult head = await ProcessRunner.GitAsync(root, cancellationToken, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").ConfigureAwait(false);
+        ProcessResult head = await ProcessRunner.GitAsync(root, cancellationToken, "symbolic-ref", "--short", "refs/remotes/origin/HEAD");
         string name = head.Succeeded ? head.Output.Trim() : "origin/main";
         return name.StartsWith("origin/", StringComparison.Ordinal) ? name["origin/".Length..] : name;
     }

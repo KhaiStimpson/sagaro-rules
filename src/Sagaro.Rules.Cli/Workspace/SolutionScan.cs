@@ -33,7 +33,7 @@ internal static class SolutionScan
                     continue;
                 }
 
-                SemanticModel? model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+                SemanticModel? model = await document.GetSemanticModelAsync(cancellationToken);
                 if (model is null)
                 {
                     continue;

@@ -39,7 +39,7 @@ internal static class RuleTestRunner
         foreach ((Rule rule, Project project, _) in rules.Values.OrderBy(r => r.Rule.Id, StringComparer.Ordinal).ThenBy(r => r.Rule.Path, StringComparer.OrdinalIgnoreCase))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            outcomes.Add(await RunRuleAsync(rule, project, cancellationToken).ConfigureAwait(false));
+            outcomes.Add(await RunRuleAsync(rule, project, cancellationToken));
         }
 
         return new RuleTestReport(outcomes, [.. problems.Values.OrderBy(p => p.Path, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Line)]);
@@ -48,7 +48,7 @@ internal static class RuleTestRunner
     /// <summary>Runs one rule's examples against <paramref name="project"/> (references first, then with its source too).</summary>
     public static async Task<RuleTestOutcome> RunRuleAsync(Rule rule, Project project, CancellationToken cancellationToken)
     {
-        Compilation? compilation = await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false);
+        Compilation? compilation = await project.GetCompilationAsync(cancellationToken);
         if (compilation is null)
         {
             return RuleTestOutcome.From(RuleExampleRunner.Run(rule, [], null, cancellationToken), project.Name);
@@ -67,7 +67,7 @@ internal static class RuleTestRunner
             bool isGlobalUsings = path.EndsWith(".GlobalUsings.g.cs", StringComparison.OrdinalIgnoreCase);
             if (isGlobalUsings || !SolutionScan.IsGenerated(path))
             {
-                string text = (await document.GetTextAsync(cancellationToken).ConfigureAwait(false)).ToString();
+                string text = (await document.GetTextAsync(cancellationToken)).ToString();
                 (isGlobalUsings ? globalUsings : sources).Add(text);
             }
         }

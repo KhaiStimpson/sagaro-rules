@@ -45,17 +45,17 @@ internal static class CheckCommand
     {
         if (request.Files.Length > 0 && request.ChangedSince is not null)
         {
-            await env.Error.WriteLineAsync("Use --files or --changed-since, not both.").ConfigureAwait(false);
+            await env.Error.WriteLineAsync("Use --files or --changed-since, not both.");
             return ExitCodes.UsageError;
         }
 
         ChangedLines? changes = null;
         if (request.ChangedSince is { } reference)
         {
-            (changes, string? error) = await ChangedLines.SinceAsync(env.CurrentDirectory, reference, cancellationToken).ConfigureAwait(false);
+            (changes, string? error) = await ChangedLines.SinceAsync(env.CurrentDirectory, reference, cancellationToken);
             if (changes is null)
             {
-                await env.Error.WriteLineAsync(error).ConfigureAwait(false);
+                await env.Error.WriteLineAsync(error);
                 return ExitCodes.UsageError;
             }
         }
@@ -64,7 +64,7 @@ internal static class CheckCommand
             changes = ChangedLines.WholeFiles(request.Files.Select(f => Path.GetFullPath(f, env.CurrentDirectory)));
         }
 
-        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, request.Path, cancellationToken).ConfigureAwait(false);
+        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, request.Path, cancellationToken);
         if (workspace is null)
         {
             return exitCode;
@@ -72,7 +72,7 @@ internal static class CheckCommand
 
         using (workspace)
         {
-            CheckReport report = await CheckAsync(workspace, workspace.Solution, changes, request.WholeFiles || request.Files.Length > 0, cancellationToken).ConfigureAwait(false);
+            CheckReport report = await CheckAsync(workspace, workspace.Solution, changes, request.WholeFiles || request.Files.Length > 0, cancellationToken);
             int failing = report.Findings.Count(f => Fails(f.Severity, request.FailOn));
             if (request.Format == "json")
             {
@@ -104,20 +104,20 @@ internal static class CheckCommand
 
             foreach (string warning in report.Warnings)
             {
-                await env.Error.WriteLineAsync("Warning: " + warning).ConfigureAwait(false);
+                await env.Error.WriteLineAsync("Warning: " + warning);
             }
 
-            await env.Output.WriteLineAsync(Headline(report, changes is not null, request.ChangedSince)).ConfigureAwait(false);
+            await env.Output.WriteLineAsync(Headline(report, changes is not null, request.ChangedSince));
             if (report.Findings.Count > 0)
             {
-                await env.Output.WriteLineAsync().ConfigureAwait(false);
+                await env.Output.WriteLineAsync();
             }
 
             foreach (CheckFinding f in report.Findings)
             {
                 ConsoleColor color = f.Severity switch { "error" => ConsoleColor.Red, "warning" => ConsoleColor.Yellow, _ => ConsoleColor.Gray };
                 string from = RuleLayers.IsStore(f.Layer) ? " [user store]" : "";
-                await env.Output.WriteLineAsync($"{RepoPath.Relative(workspace.Root, f.Path)}({f.Line},{f.Column}): {env.Paint(f.Severity, color)} {f.RuleId}: {f.Message}{from}").ConfigureAwait(false);
+                await env.Output.WriteLineAsync($"{RepoPath.Relative(workspace.Root, f.Path)}({f.Line},{f.Column}): {env.Paint(f.Severity, color)} {f.RuleId}: {f.Message}{from}");
             }
 
             return failing > 0 ? ExitCodes.Failed : ExitCodes.Ok;
@@ -141,7 +141,7 @@ internal static class CheckCommand
             }
         }
 
-        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(projects, workspace.Rules.For, cancellationToken, include: changes is null ? null : changes.Contains).ConfigureAwait(false))
+        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(projects, workspace.Rules.For, cancellationToken, include: changes is null ? null : changes.Contains))
         {
             files++;
             ImmutableHashSet<RuleFinding> hidden = baselines.Baselined(scanned.Findings, scanned.Document.FilePath);

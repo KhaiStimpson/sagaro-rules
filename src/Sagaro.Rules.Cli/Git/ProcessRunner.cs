@@ -21,8 +21,8 @@ internal static class ProcessRunner
             process.StandardInput.Close();
             Task<string> output = process.StandardOutput.ReadToEndAsync(cancellationToken);
             Task<string> error = process.StandardError.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-            return new ProcessResult(process.ExitCode, await output.ConfigureAwait(false), await error.ConfigureAwait(false));
+            await process.WaitForExitAsync(cancellationToken);
+            return new ProcessResult(process.ExitCode, await output, await error);
         }
         catch (System.ComponentModel.Win32Exception e)
         {

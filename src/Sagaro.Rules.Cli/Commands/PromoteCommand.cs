@@ -43,7 +43,7 @@ internal static class PromoteCommand
     {
         if (env.Store is null)
         {
-            await env.Error.WriteLineAsync("promote moves rules out of the user store, and the store is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false).").ConfigureAwait(false);
+            await env.Error.WriteLineAsync("promote moves rules out of the user store, and the store is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false).");
             return ExitCodes.UsageError;
         }
 
@@ -55,7 +55,7 @@ internal static class PromoteCommand
         if (entry is null)
         {
             string ids = string.Join(", ", inventory.Rules.Where(r => r.Rule.IsFromStore).Select(r => r.Rule.Id).Distinct());
-            await env.Error.WriteLineAsync($"Your store has no rule {wanted} for this repo{(ids.Length > 0 ? $" (it has {ids})" : "")}. Run sagaro-rules list to see them.").ConfigureAwait(false);
+            await env.Error.WriteLineAsync($"Your store has no rule {wanted} for this repo{(ids.Length > 0 ? $" (it has {ids})" : "")}. Run sagaro-rules list to see them.");
             return ExitCodes.UsageError;
         }
 
@@ -65,7 +65,7 @@ internal static class PromoteCommand
             : target == RuleLayer.Project ? ProjectFileIn(entry.ProjectDirectory ?? rule.BaseDirectory) : null;
         if (target == RuleLayer.Project && projectFile is null)
         {
-            await env.Error.WriteLineAsync($"There's no .csproj in {entry.ProjectDirectory ?? rule.BaseDirectory} for a project rule. Pass --project, or promote it to the repo layer.").ConfigureAwait(false);
+            await env.Error.WriteLineAsync($"There's no .csproj in {entry.ProjectDirectory ?? rule.BaseDirectory} for a project rule. Pass --project, or promote it to the repo layer.");
             return ExitCodes.UsageError;
         }
 
@@ -78,7 +78,7 @@ internal static class PromoteCommand
         string newPath = Path.Combine(folder, RuleFilePlacement.FileName(newId, promoted.Title.Length > 0 ? promoted.Title : newId));
 
         // The examples run as the repo rule they're about to become, against the project they'll apply to.
-        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, request.Path, cancellationToken).ConfigureAwait(false);
+        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, request.Path, cancellationToken);
         if (workspace is null)
         {
             return exitCode;
@@ -93,17 +93,17 @@ internal static class PromoteCommand
                 ?? (projects.Count > 0 ? projects[0] : null);
             if (runOn is null)
             {
-                await env.Error.WriteLineAsync("There's no C# project to run the rule's examples against.").ConfigureAwait(false);
+                await env.Error.WriteLineAsync("There's no C# project to run the rule's examples against.");
                 return ExitCodes.UsageError;
             }
 
-            RuleTestOutcome outcome = await RuleTestRunner.RunRuleAsync(candidate, runOn, cancellationToken).ConfigureAwait(false);
+            RuleTestOutcome outcome = await RuleTestRunner.RunRuleAsync(candidate, runOn, cancellationToken);
             if (outcome.Status == RuleTestStatus.Failed)
             {
-                await env.Output.WriteLineAsync($"{wanted} wasn't promoted: its examples fail against {runOn.Name}. Nothing changed.").ConfigureAwait(false);
+                await env.Output.WriteLineAsync($"{wanted} wasn't promoted: its examples fail against {runOn.Name}. Nothing changed.");
                 foreach (string reason in outcome.Reasons)
                 {
-                    await env.Output.WriteLineAsync("  " + reason).ConfigureAwait(false);
+                    await env.Output.WriteLineAsync("  " + reason);
                 }
 
                 return ExitCodes.Failed;
@@ -116,20 +116,20 @@ internal static class PromoteCommand
                 string title = $"feat(rules): add {newId} {promoted.Title}".TrimEnd();
                 string body = PullRequestBody(promoted, newId, wanted, rule.Layer, outcome, runOn.Name);
                 string branch = "sagaro-rules/" + Path.GetFileNameWithoutExtension(newPath);
-                (string? url, string? error) = await env.PullRequests.OpenAsync(new RulePullRequest(inventory.Repo.Root, relative, content, branch, title, body, request.BaseBranch), cancellationToken).ConfigureAwait(false);
+                (string? url, string? error) = await env.PullRequests.OpenAsync(new RulePullRequest(inventory.Repo.Root, relative, content, branch, title, body, request.BaseBranch), cancellationToken);
                 if (url is null)
                 {
-                    await env.Error.WriteLineAsync(error).ConfigureAwait(false);
+                    await env.Error.WriteLineAsync(error);
                     return ExitCodes.Failed;
                 }
 
-                await env.Output.WriteLineAsync($"Opened {url}: {newId} ({relative}) on {branch}. {examples}").ConfigureAwait(false);
-                await env.Output.WriteLineAsync($"Your store keeps {wanted} until the PR merges; after that it's the same rule as {newId} and is skipped.").ConfigureAwait(false);
+                await env.Output.WriteLineAsync($"Opened {url}: {newId} ({relative}) on {branch}. {examples}");
+                await env.Output.WriteLineAsync($"Your store keeps {wanted} until the PR merges; after that it's the same rule as {newId} and is skipped.");
                 return ExitCodes.Ok;
             }
 
             Directory.CreateDirectory(folder);
-            await File.WriteAllTextAsync(newPath, content, cancellationToken).ConfigureAwait(false);
+            await File.WriteAllTextAsync(newPath, content, cancellationToken);
 
             // A global rule belongs to every repo the store knows: it stays, and here it's now the same rule as the
             // promoted one, so it's skipped. Only this repo's own store copy (user repo or user project) moves.
@@ -150,13 +150,13 @@ internal static class PromoteCommand
             string fromStore = keptGlobal
                 ? $"{wanted} stays in your store's global layer for your other repos; here it's the same rule as {newId} and is skipped."
                 : "removed it from your store.";
-            await env.Output.WriteLineAsync($"Promoted {wanted} to {newId} in {RepoPath.Relative(inventory.Repo.Root, newPath)} ({RuleLayers.ToLabel(target)} layer){(keptGlobal ? "." : " and")} {fromStore} {examples}").ConfigureAwait(false);
+            await env.Output.WriteLineAsync($"Promoted {wanted} to {newId} in {RepoPath.Relative(inventory.Repo.Root, newPath)} ({RuleLayers.ToLabel(target)} layer){(keptGlobal ? "." : " and")} {fromStore} {examples}");
             if (hadBaseline)
             {
-                await env.Output.WriteLineAsync($"Its store baseline was removed (fingerprints include the rule id). Record one for the repo with: sagaro-rules baseline {newId}").ConfigureAwait(false);
+                await env.Output.WriteLineAsync($"Its store baseline was removed (fingerprints include the rule id). Record one for the repo with: sagaro-rules baseline {newId}");
             }
 
-            await env.Output.WriteLineAsync("Commit it and open a PR: rules are reviewed like code.").ConfigureAwait(false);
+            await env.Output.WriteLineAsync("Commit it and open a PR: rules are reviewed like code.");
             return ExitCodes.Ok;
         }
     }

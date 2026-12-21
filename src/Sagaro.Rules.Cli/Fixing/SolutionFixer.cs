@@ -20,7 +20,7 @@ internal static class SolutionFixer
     public static async Task<IReadOnlyList<FileFix>> FixAsync(LoadedWorkspace workspace, Solution solution, string? ruleId, CancellationToken cancellationToken)
     {
         List<FileFix> fixes = [];
-        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(workspace.ProjectsIn(solution), workspace.Rules.For, cancellationToken).ConfigureAwait(false))
+        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(workspace.ProjectsIn(solution), workspace.Rules.For, cancellationToken))
         {
             List<RuleFinding> fixable = [.. scanned.Findings.Where(f => IsWanted(f, ruleId))];
             if (fixable.Count == 0)
@@ -33,13 +33,13 @@ internal static class SolutionFixer
             Dictionary<string, int> before = Count(fixable);
             for (int pass = 0; pass < MaxPasses && fixable.Count > 0; pass++)
             {
-                document = await RuleFixer.ApplyAsync(document, fixable, cancellationToken).ConfigureAwait(false);
-                SemanticModel model = (await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false))!;
+                document = await RuleFixer.ApplyAsync(document, fixable, cancellationToken);
+                SemanticModel model = (await document.GetSemanticModelAsync(cancellationToken))!;
                 fixable = [.. RuleEvaluator.Analyze(rules, model.SyntaxTree, model, scanned.Project.AssemblyName, document.FilePath, cancellationToken).Where(f => IsWanted(f, ruleId))];
             }
 
-            SourceText oldText = await scanned.Document.GetTextAsync(cancellationToken).ConfigureAwait(false);
-            SourceText newText = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
+            SourceText oldText = await scanned.Document.GetTextAsync(cancellationToken);
+            SourceText newText = await document.GetTextAsync(cancellationToken);
             if (oldText.ContentEquals(newText))
             {
                 continue;

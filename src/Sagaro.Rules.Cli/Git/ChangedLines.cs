@@ -28,21 +28,21 @@ internal sealed partial class ChangedLines
     /// <summary>The changes since <paramref name="reference"/>, or an error sentence (not a git repo, unknown ref).</summary>
     public static async Task<(ChangedLines? Changes, string? Error)> SinceAsync(string directory, string reference, CancellationToken cancellationToken)
     {
-        ProcessResult top = await ProcessRunner.GitAsync(directory, cancellationToken, "rev-parse", "--show-toplevel").ConfigureAwait(false);
+        ProcessResult top = await ProcessRunner.GitAsync(directory, cancellationToken, "rev-parse", "--show-toplevel");
         if (!top.Succeeded)
         {
             return (null, $"--changed-since needs a git repo, and {directory} isn't in one ({top.Message}).");
         }
 
         string root = top.Output.Trim();
-        ProcessResult mergeBase = await ProcessRunner.GitAsync(root, cancellationToken, "merge-base", reference, "HEAD").ConfigureAwait(false);
+        ProcessResult mergeBase = await ProcessRunner.GitAsync(root, cancellationToken, "merge-base", reference, "HEAD");
         if (!mergeBase.Succeeded)
         {
             return (null, $"'{reference}' isn't a commit or branch git knows here ({mergeBase.Message}). Try origin/main, or fetch it first.");
         }
 
-        ProcessResult diff = await ProcessRunner.GitAsync(root, cancellationToken, "-c", "core.quotepath=off", "diff", "--unified=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMR", mergeBase.Output.Trim()).ConfigureAwait(false);
-        ProcessResult untracked = await ProcessRunner.GitAsync(root, cancellationToken, "-c", "core.quotepath=off", "ls-files", "--others", "--exclude-standard").ConfigureAwait(false);
+        ProcessResult diff = await ProcessRunner.GitAsync(root, cancellationToken, "-c", "core.quotepath=off", "diff", "--unified=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMR", mergeBase.Output.Trim());
+        ProcessResult untracked = await ProcessRunner.GitAsync(root, cancellationToken, "-c", "core.quotepath=off", "ls-files", "--others", "--exclude-standard");
         Dictionary<string, HashSet<int>?> byFile = Parse(root, diff.Output);
         foreach (string file in untracked.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
