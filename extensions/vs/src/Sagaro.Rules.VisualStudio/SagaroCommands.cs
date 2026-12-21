@@ -112,7 +112,7 @@ internal static class SagaroCommands
         }
 
         await TaskScheduler.Default;
-        string root = Directory.Exists(workspace) ? workspace : Path.GetDirectoryName(workspace)!;
+        string root = WorkspaceFolder.Of(workspace)!;
         string? repoRules = AutoStartPolicy.FindRulesFolderAbove(root, new DiskDirectoryProbe());
         string start = repoRules is null ? root : Path.GetDirectoryName(repoRules) ?? root;
         int changed = 0;

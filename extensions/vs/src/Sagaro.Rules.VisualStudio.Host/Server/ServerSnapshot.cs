@@ -1,4 +1,5 @@
 using Newtonsoft.Json.Linq;
+using Sagaro.Rules.VisualStudio.Host.Protocol;
 
 namespace Sagaro.Rules.VisualStudio.Host.Server;
 
@@ -51,15 +52,15 @@ public sealed class ServerSnapshot
     /// <summary>Folds a server notification into the snapshot (the same derivation the UI does).</summary>
     public ServerSnapshot Apply(string method, JToken? parameters)
     {
-        if (method == Protocol.ProtocolNames.Progress)
+        if (method == ProtocolNames.Progress)
         {
             ServerStatus status = Status is ServerStatus.Starting or ServerStatus.Loading ? ServerStatus.Loading : Status;
             return new ServerSnapshot(status, Message, parameters, WorkspaceLoaded);
         }
 
-        if (method == Protocol.ProtocolNames.WorkspaceLoaded)
+        if (method == ProtocolNames.WorkspaceLoaded)
         {
-            string? error = parameters?["error"]?.Type == JTokenType.String ? (string?)parameters["error"] : null;
+            string? error = parameters.StringOrNull("error");
             return string.IsNullOrEmpty(error)
                 ? new ServerSnapshot(ServerStatus.Ready, null, Progress, parameters)
                 : new ServerSnapshot(ServerStatus.Failed, error, Progress, parameters);
@@ -107,7 +108,7 @@ public sealed class ServerSnapshot
             case ServerStatus.Starting:
                 return "Sagaro Rules: starting the server…";
             case ServerStatus.Loading:
-                string? progressMessage = Progress?["message"]?.Type == JTokenType.String ? (string?)Progress["message"] : null;
+                string? progressMessage = Progress.StringOrNull("message");
                 int? done = Progress?["done"]?.Type == JTokenType.Integer ? (int?)Progress["done"] : null;
                 int? total = Progress?["total"]?.Type == JTokenType.Integer ? (int?)Progress["total"] : null;
                 string counts = done is not null && total is not null ? $" ({done}/{total})" : "";

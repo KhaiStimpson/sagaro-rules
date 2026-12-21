@@ -1,5 +1,6 @@
 using Newtonsoft.Json.Linq;
 using Sagaro.Rules.VisualStudio.Host.Bridge;
+using Sagaro.Rules.VisualStudio.Host.Projects;
 using Sagaro.Rules.VisualStudio.Host.Protocol;
 
 namespace Sagaro.Rules.VisualStudio.Host.Server;
@@ -197,7 +198,7 @@ public sealed class ServerSession : IServerRequests, IDisposable
     private async Task StartCoreAsync(string workspace, CancellationToken cancellationToken)
     {
         Workspace = workspace;
-        string workingDirectory = WorkingDirectoryFor(workspace);
+        string workingDirectory = WorkspaceFolder.Of(workspace) ?? workspace;
         ServerLaunchResult launch = _resolveLaunch(workingDirectory);
         if (launch.Spec is null)
         {
@@ -401,10 +402,6 @@ public sealed class ServerSession : IServerRequests, IDisposable
 
         _listener.OnSnapshotChanged(next, processLevel);
     }
-
-    /// <summary>The folder the server runs in: the solution's folder, or the workspace itself when it is a folder.</summary>
-    public static string WorkingDirectoryFor(string workspace) =>
-        Directory.Exists(workspace) ? workspace : Path.GetDirectoryName(workspace) ?? workspace;
 
     private sealed class Running(IServerProcess process, ServerConnection connection)
     {

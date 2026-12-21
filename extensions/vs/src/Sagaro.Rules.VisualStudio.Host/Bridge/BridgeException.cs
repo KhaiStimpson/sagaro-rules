@@ -8,9 +8,6 @@ public sealed class BridgeException : Exception
     /// <summary>JSON-RPC "method not found".</summary>
     public const int MethodNotFound = -32601;
 
-    /// <summary>JSON-RPC "invalid params".</summary>
-    public const int InvalidParams = -32602;
-
     /// <summary>JSON-RPC "internal error".</summary>
     public const int InternalError = -32603;
 

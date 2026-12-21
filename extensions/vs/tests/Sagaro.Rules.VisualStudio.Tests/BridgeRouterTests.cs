@@ -42,7 +42,7 @@ public sealed class BridgeRouterTests
         ((int)error["code"]!).ShouldBe(code);
         ((string?)error["message"]).ShouldBe(message);
         error["data"].ShouldBe(errorData, JTokenComparer);
-        harness.RulesCreated.ShouldBeEmpty();
+        harness.ProjectsReloaded.ShouldBeEmpty();
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public sealed class BridgeRouterTests
 
         ((string?)response["result"]!["id"]).ShouldBe("SR0004");
         ((string?)harness.Server.Received.Single(r => r.Method == "createRule").Params!["layer"]).ShouldBe(layer);
-        harness.RulesCreated.Single().ShouldBe([@"C:\repo\A\A.csproj", @"C:\repo\B\B.csproj"]);
+        harness.ProjectsReloaded.Single().ShouldBe([@"C:\repo\A\A.csproj", @"C:\repo\B\B.csproj"]);
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public sealed class BridgeRouterTests
 
         await harness.RequestAsync(9, "dismissSuggestion", JObject.Parse("""{ "id": "S1" }"""));
 
-        harness.DismissalsCreated.Single().ShouldBe([@"C:\repo\A\A.csproj", @"C:\repo\B\B.csproj"]);
+        harness.ProjectsReloaded.Single().ShouldBe([@"C:\repo\A\A.csproj", @"C:\repo\B\B.csproj"]);
     }
 
     [Theory]
@@ -153,7 +153,7 @@ public sealed class BridgeRouterTests
 
         await harness.RequestAsync(9, "dismissSuggestion", JObject.Parse("""{ "id": "S1" }"""));
 
-        harness.DismissalsCreated.ShouldBeEmpty();
+        harness.ProjectsReloaded.ShouldBeEmpty();
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public sealed class BridgeRouterTests
 
         await harness.RequestAsync(9, "createRule", JObject.Parse("""{ "draft": {}, "layer": "repo", "projectPath": null, "dryRun": true }"""));
 
-        harness.RulesCreated.ShouldBeEmpty();
+        harness.ProjectsReloaded.ShouldBeEmpty();
     }
 
     [Fact]
