@@ -2,6 +2,7 @@ import { existsSync, promises as fsp } from "node:fs";
 import { homedir } from "node:os";
 import * as vscode from "vscode";
 import { LAYER_TEXT } from "../../webview/src/ui/layers";
+import { errorMessage } from "./errorMessage";
 import { pathApi } from "./paths";
 import type {
   CreateRuleResult,
@@ -18,6 +19,7 @@ import type {
   ViewState,
   WorkspaceLoadedParams,
 } from "./protocol";
+import { isRecord } from "./protocol";
 import { ProjectTouchQueue } from "./reload/projectTouch";
 import type { RuleCreatedEvent } from "./reload/ruleCreated";
 import { afterDismissalFileCreated, afterRuleCreated, RecentPaths } from "./reload/ruleCreated";
@@ -37,6 +39,7 @@ import { ServerManager } from "./server/serverManager";
 import { readDefaultSolution, readSettings } from "./settings";
 import { DocumentSync } from "./sync/documentSync";
 import { FileChangeBatcher, WATCH_GLOB } from "./sync/fileChanges";
+import { plural } from "./ui/plural";
 import type { RuleCounts } from "./ui/statusText";
 import { statusText } from "./ui/statusText";
 import { PanelManager, themeFor } from "./webview/panels";
@@ -48,10 +51,6 @@ const YAML_PROMPT_KEY = "sagaroRules.yamlPromptShown";
 const YAML_EXTENSION = "redhat.vscode-yaml";
 const RESTART_CSHARP = "Restart C# language server";
 const NEW_RULE_FILE_SETTLE_MS = 750;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 function isCSharp(document: vscode.TextDocument): boolean {
   return (
@@ -316,7 +315,7 @@ export class SagaroController implements vscode.Disposable {
       this.ruleCounts = { rules: result.rules.length, problems: result.errors.length };
       this.rules = result.rules;
     } catch (error) {
-      this.log(`listRules failed: ${error instanceof Error ? error.message : String(error)}`);
+      this.log(`listRules failed: ${errorMessage(error)}`);
       this.ruleCounts = undefined;
       this.rules = undefined;
     }
@@ -364,7 +363,7 @@ export class SagaroController implements vscode.Disposable {
     if (!this.projectsCache) {
       this.projectsCache = this.loadProjects().catch((error: unknown) => {
         this.projectsCache = undefined;
-        this.log(`Couldn't list projects: ${error instanceof Error ? error.message : String(error)}`);
+        this.log(`Couldn't list projects: ${errorMessage(error)}`);
         return [];
       });
     }
@@ -518,9 +517,7 @@ export class SagaroController implements vscode.Disposable {
         })) as PreviewMatchesResult;
         matchPaths = [...new Set(preview.matches.map((m) => m.path))];
       } catch (error) {
-        this.log(
-          `Preview for the new rule failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        this.log(`Preview for the new rule failed: ${errorMessage(error)}`);
       }
     }
     await this.runAfterCreated({ id, path, projectsToReload, matchPaths, origin: "file" });
@@ -624,7 +621,7 @@ export class SagaroController implements vscode.Disposable {
         if (draft) view.draft = draft;
         else if (result.errors[0]) this.log(`generalizeSelection: ${result.errors[0].message}`);
       } catch (error) {
-        this.log(`generalizeSelection failed: ${error instanceof Error ? error.message : String(error)}`);
+        this.log(`generalizeSelection failed: ${errorMessage(error)}`);
       }
     }
     this.panels.open(view);
@@ -676,7 +673,7 @@ export class SagaroController implements vscode.Disposable {
         return (await this.manager.request("readRule", { path })) as ReadRuleResult;
       } catch (error) {
         void vscode.window.showErrorMessage(
-          `${vscode.workspace.asRelativePath(path)}: ${error instanceof Error ? error.message : String(error)}`,
+          `${vscode.workspace.asRelativePath(path)}: ${errorMessage(error)}`,
         );
         return undefined;
       }
@@ -728,9 +725,7 @@ export class SagaroController implements vscode.Disposable {
       )) as PreviewMatchesResult;
     } catch (error) {
       if (isRecord(error) && error["code"] === -32800) return;
-      void vscode.window.showErrorMessage(
-        `Preview failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      void vscode.window.showErrorMessage(`Preview failed: ${errorMessage(error)}`);
       return;
     }
     const [firstError] = result.errors;
@@ -765,9 +760,7 @@ export class SagaroController implements vscode.Disposable {
       void vscode.window.showInformationMessage("No projects to reload.");
       return;
     }
-    void vscode.window.showInformationMessage(
-      `Reloading ${projects.length} project${projects.length === 1 ? "" : "s"}…`,
-    );
+    void vscode.window.showInformationMessage(`Reloading ${plural(projects.length, "project")}…`);
     const report = await this.touchQueue.touch(projects.map((p) => p.path));
     if (report.failed.length > 0) {
       void vscode.window.showWarningMessage(
@@ -805,9 +798,7 @@ export class SagaroController implements vscode.Disposable {
         ...(selection ? { selection } : {}),
       });
     } catch (error) {
-      void vscode.window.showErrorMessage(
-        `Couldn't open ${path}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      void vscode.window.showErrorMessage(`Couldn't open ${path}: ${errorMessage(error)}`);
     }
   }
 }

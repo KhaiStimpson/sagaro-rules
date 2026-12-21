@@ -1,3 +1,4 @@
+import { errorMessage } from "../errorMessage";
 import type {
   HostCapabilities,
   InitializeParams,
@@ -219,7 +220,7 @@ export class ServerManager {
     try {
       server = await this.options.launch(workspace);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       this.options.log(message);
       this.setStatus("failed", message, true);
       return false;
@@ -262,7 +263,7 @@ export class ServerManager {
       return true;
     } catch (error) {
       if (this.running?.server !== server) return false;
-      const message = `The Sagaro Rules server didn't start: ${error instanceof Error ? error.message : String(error)}`;
+      const message = `The Sagaro Rules server didn't start: ${errorMessage(error)}`;
       this.options.log(message);
       // Detach first, so the exit that follows isn't reported as a crash.
       this.running = undefined;

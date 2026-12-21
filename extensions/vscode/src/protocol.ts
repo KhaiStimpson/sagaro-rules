@@ -8,13 +8,13 @@ export type {
   HostCapabilities,
   HostToUiMessage,
   InitialState,
-  ProjectInfo,
   RuleEditorView,
   ServerSnapshot,
   ServerStatus,
   Theme,
   ViewState,
 } from "../../webview/src/bridge/messages";
+export { isRecord } from "../../webview/src/protocol/isRecord";
 export { SERVER_METHODS } from "../../webview/src/protocol/methods";
 export type {
   CreateRuleResult,
@@ -28,6 +28,7 @@ export type {
   ListRulesResult,
   PreviewMatchesResult,
   ProgressParams,
+  ProjectInfo,
   Range,
   ReadRuleResult,
   RuleDraft,
@@ -39,4 +40,5 @@ export {
   isStoreLayer,
   layersFromInitialize,
   PROTOCOL_VERSION,
+  SEVERITIES,
 } from "../../webview/src/protocol/types";

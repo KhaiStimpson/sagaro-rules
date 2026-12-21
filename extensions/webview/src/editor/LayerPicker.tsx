@@ -1,5 +1,4 @@
-import type { ProjectInfo } from "../bridge/messages";
-import type { RuleLayer } from "../protocol/types";
+import type { ProjectInfo, RuleLayer } from "../protocol/types";
 import { isProjectLayer } from "../protocol/types";
 import { LAYER_TEXT, PICKER_ORDER } from "../ui/layers";
 

@@ -3,10 +3,10 @@
  * IsBlank() wrapper, DateTime.Now and new HttpClient()) plus two made-up neighbour projects so
  * counts span several files and projects.
  */
-import type { ProjectInfo } from "../bridge/messages";
 import type {
   Evidence,
   PreviewMatch,
+  ProjectInfo,
   RuleSummary,
   StoreInfo,
   Suggestion,

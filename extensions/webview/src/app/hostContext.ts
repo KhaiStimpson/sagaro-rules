@@ -1,7 +1,7 @@
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
 import type { HostClient } from "../bridge/client";
-import type { ProjectInfo } from "../bridge/messages";
+import type { ProjectInfo } from "../protocol/types";
 
 export type HostContextValue = {
   client: HostClient;

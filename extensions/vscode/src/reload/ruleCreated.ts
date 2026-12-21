@@ -1,5 +1,6 @@
 import type { Platform } from "../paths";
 import { pathKey } from "../paths";
+import { plural } from "../ui/plural";
 import type { TouchReport } from "./projectTouch";
 
 /** How long to wait for the new rule's diagnostics before offering a C# server restart. */
@@ -38,10 +39,6 @@ export type RuleCreatedOutcome =
   | "confirmed" // the diagnostic showed up
   | "restartDeclined"
   | "restarted";
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
 
 /**
  * Makes VS Code pick a new rule up (design.md section 14): touch the projects it applies to,

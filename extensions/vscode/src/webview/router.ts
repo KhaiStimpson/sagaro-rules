@@ -5,7 +5,7 @@ import type {
   PreviewMatchesResult,
   Range,
 } from "../protocol";
-import { SERVER_METHODS } from "../protocol";
+import { isRecord, SERVER_METHODS } from "../protocol";
 import { ErrorCodes, toRpcError } from "../server/channel";
 
 export type RouterServer = {
@@ -29,10 +29,6 @@ export type RouterHost = {
 };
 
 const SERVER_METHOD_SET: ReadonlySet<string> = new Set(SERVER_METHODS);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function isRange(value: unknown): value is Range {
   if (!isRecord(value)) return false;

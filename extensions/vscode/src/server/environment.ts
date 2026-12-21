@@ -1,6 +1,8 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as vscode from "vscode";
+import { errorMessage } from "../errorMessage";
+import { isRecord } from "../protocol";
 import type { DotnetResult } from "./findDotnet";
 import { findDotnet } from "./findDotnet";
 import type { ResolveEnvironment } from "./resolveServer";
@@ -24,10 +26,6 @@ function listRuntimes(dotnetPath: string): Promise<string | undefined> {
       resolve(error ? undefined : stdout),
     );
   });
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }
 
 /** `dotnet` on PATH with a .NET 10 runtime, else one from the .NET Install Tool (`dotnet.acquire`). */
@@ -57,7 +55,7 @@ export function locateDotnet(
           ? result["dotnetPath"]
           : undefined;
       } catch (error) {
-        log(`dotnet.acquire failed: ${error instanceof Error ? error.message : String(error)}`);
+        log(`dotnet.acquire failed: ${errorMessage(error)}`);
         return undefined;
       }
     },

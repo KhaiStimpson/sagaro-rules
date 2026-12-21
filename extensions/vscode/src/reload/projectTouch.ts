@@ -1,3 +1,4 @@
+import { errorMessage } from "../errorMessage";
 import type { Platform } from "../paths";
 import { pathKey } from "../paths";
 
@@ -81,7 +82,7 @@ export class ProjectTouchQueue {
             await this.fs.utimes(path, time, time);
             touched.set(key, path);
           } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorMessage(error);
             failed.set(key, { path, message });
             this.options.log?.(`Couldn't touch ${path}: ${message}`);
           }

@@ -11,6 +11,7 @@ import { ErrorCallout } from "../ui/ErrorCallout";
 import { describedBy, FormField } from "../ui/FormField";
 import { layerFolder } from "../ui/layers";
 import { splitPath } from "../ui/paths";
+import { SEVERITY_TEXT } from "../ui/severities";
 import { InferencePanel } from "./InferencePanel";
 import { LayerPicker } from "./LayerPicker";
 import { LivePreview } from "./LivePreview";
@@ -55,13 +56,6 @@ const FIELD_ORDER: readonly (keyof RuleForm)[] = [
   "usings",
   "helpUrl",
 ];
-
-const SEVERITY_LABELS: Record<string, string> = {
-  error: "Error",
-  warning: "Warning",
-  info: "Info",
-  hidden: "Hidden",
-};
 
 /** Field problems a server error carries in `data.errors`, keyed by draft field. */
 function serverProblems(error: unknown): Problems {
@@ -334,7 +328,7 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack, backLabel }:
               >
                 {SEVERITIES.map((s) => (
                   <option key={s} value={s}>
-                    {SEVERITY_LABELS[s]}
+                    {SEVERITY_TEXT[s].label}
                   </option>
                 ))}
               </select>
