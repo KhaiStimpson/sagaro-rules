@@ -70,7 +70,7 @@ internal static class PromoteCommand
         }
 
         string repoRoot = SagaroRoot.Find(start) ?? inventory.Repo!.Root;
-        string folder = target == RuleLayer.Project ? Path.Combine(Path.GetDirectoryName(projectFile!)!, ".sagaro", "rules") : Path.Combine(repoRoot, ".sagaro", "rules");
+        string folder = target == RuleLayer.Project ? SagaroRoot.RulesFolder(Path.GetDirectoryName(projectFile!)!) : SagaroRoot.RulesFolder(repoRoot);
         string newId = RuleFilePlacement.NextFreeId(inventory.Rules.Select(r => r.Rule.Id).Concat(RuleFilePlacement.FilesOnDisk(folder)), RuleLayer.Repo);
         Rule promoted = RuleParser.Parse(rule.Path, File.ReadAllText(rule.Path)).Rule!;
         promoted.Id = newId;

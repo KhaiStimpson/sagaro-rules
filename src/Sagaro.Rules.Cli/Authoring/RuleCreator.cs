@@ -58,7 +58,7 @@ internal static class RuleCreator
         }
         else
         {
-            folder = layer == RuleLayer.Project ? Path.Combine(projectDirectory!, ".sagaro", "rules") : Path.Combine(root, ".sagaro", "rules");
+            folder = layer == RuleLayer.Project ? SagaroRoot.RulesFolder(projectDirectory!) : SagaroRoot.RulesFolder(root);
         }
 
         HashSet<string> baseDirectories = new(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) };
@@ -78,7 +78,7 @@ internal static class RuleCreator
         }
 
         // Every rule file whose id a new rule must not take, with the layer it is at.
-        List<RuleFile> known = [.. ProjectRules.Read(baseDirectories).Select(f => new RuleFile(f.Path, f.Text, IsIn(f.Path, Path.Combine(root, ".sagaro", "rules")) ? RuleLayer.Repo : RuleLayer.Project))];
+        List<RuleFile> known = [.. ProjectRules.Read(baseDirectories).Select(f => new RuleFile(f.Path, f.Text, IsIn(f.Path, SagaroRoot.RulesFolder(root)) ? RuleLayer.Repo : RuleLayer.Project))];
         List<string> taken = [.. RuleFilePlacement.FilesOnDisk(folder).Select(f => Path.GetFileName(f))];
         if (sources?.Store is { } userStore && sources.Repo is { } repo)
         {
@@ -131,7 +131,7 @@ internal static class RuleCreator
 
         RuleLayer actualLayer = existingLayer ?? layer;
         string? actualProject = actualLayer == RuleLayer.Project && existingPath is not null
-            ? projects.FirstOrDefault(p => p.FilePath is not null && IsIn(existingPath, Path.Combine(Path.GetDirectoryName(p.FilePath)!, ".sagaro", "rules")))?.FilePath ?? projectPath
+            ? projects.FirstOrDefault(p => p.FilePath is not null && IsIn(existingPath, SagaroRoot.RulesFolder(Path.GetDirectoryName(p.FilePath)!)))?.FilePath ?? projectPath
             : projectPath;
         return RuleCreation.Success(ruleId, path, content, ProjectsToReload(draft, actualLayer, actualProject, root, projects), actualLayer);
     }
@@ -178,7 +178,7 @@ internal static class RuleCreator
     /// <summary>Folders under <paramref name="root"/> holding <c>.sagaro/rules</c> (when no workspace is loaded), skipping build output.</summary>
     internal static IEnumerable<string> FoldersWithRules(string root, int depth)
     {
-        if (Directory.Exists(Path.Combine(root, ".sagaro", "rules")))
+        if (Directory.Exists(SagaroRoot.RulesFolder(root)))
         {
             yield return Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
         }

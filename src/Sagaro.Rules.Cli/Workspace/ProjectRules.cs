@@ -47,7 +47,7 @@ internal static class ProjectRules
         List<RuleFile> files = [];
         foreach (string baseDirectory in baseDirectories)
         {
-            string folder = Path.Combine(baseDirectory, ".sagaro", "rules");
+            string folder = SagaroRoot.RulesFolder(baseDirectory);
             if (!Directory.Exists(folder))
             {
                 continue;

@@ -11,6 +11,9 @@ public static class SagaroRoot
 
     public const string FolderName = ".sagaro";
 
+    /// <summary><c>&lt;root&gt;/.sagaro/rules</c>: the rule files of a repo root, or of a project folder.</summary>
+    public static string RulesFolder(string root) => Path.Combine(root, FolderName, "rules");
+
     /// <summary>The root for a solution or working folder: <paramref name="startDirectory"/> itself, then its ancestors.</summary>
     public static string? Find(string startDirectory)
     {

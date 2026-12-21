@@ -37,7 +37,7 @@ internal sealed class DraftRule
     public static DraftRule Create(RuleDraftDto draft, string baseDirectory)
     {
         string id = RuleIds.IsInPool(draft.Id) ? RuleIds.Normalize(draft.Id) : PreviewId;
-        string path = Path.Combine(baseDirectory, ".sagaro", "rules", id + "-draft.yaml");
+        string path = Path.Combine(SagaroRoot.RulesFolder(baseDirectory), id + "-draft.yaml");
         string yaml = ProtocolMapper.ToYaml(draft, id);
         RuleFile file = new(path, yaml);
         CompiledRuleSet rules = CompiledRuleSet.Create([file]);

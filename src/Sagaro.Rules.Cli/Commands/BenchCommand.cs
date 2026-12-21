@@ -45,7 +45,7 @@ internal static class BenchCommand
             IReadOnlyList<RuleFile> files = rulesFolder is null
                 ? [.. projects.SelectMany(ProjectRules.FilesFor).DistinctBy(f => f.Path, StringComparer.OrdinalIgnoreCase)]
                 : [.. Directory.GetFiles(Path.Combine(env.CurrentDirectory, rulesFolder), "*.yaml").Order(StringComparer.Ordinal)
-                    .Select(f => new RuleFile(Path.Combine(workspace.Root, ".sagaro", "rules", Path.GetFileName(f)), File.ReadAllText(f)))];
+                    .Select(f => new RuleFile(Path.Combine(SagaroRoot.RulesFolder(workspace.Root), Path.GetFileName(f)), File.ReadAllText(f)))];
 
             Stopwatch cold = Stopwatch.StartNew();
             CompiledRuleSet ruleSet = CompiledRuleSet.Create(files);
