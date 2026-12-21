@@ -20,4 +20,11 @@ public sealed record ReviewComment(
     Uri HtmlUrl,
     GitHubUser User,
     long? InReplyToId,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt)
+{
+    /// <summary>The first line commented on, falling back to the original lines once the comment is outdated.</summary>
+    public int FirstLine => StartLine ?? Line ?? OriginalStartLine ?? OriginalLine ?? 1;
+
+    /// <summary>The last line commented on; the same as <see cref="FirstLine"/> for a single-line comment.</summary>
+    public int LastLine => Line ?? OriginalLine ?? FirstLine;
+}
