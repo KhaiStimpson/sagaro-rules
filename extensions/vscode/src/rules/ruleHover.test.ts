@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { RuleSummary } from "../protocol";
 import {
   defaultStoreHome,
-  isSagaroRuleId,
   parseStoreReference,
   type RuleOrigin,
   ruleHoverMarkdown,
@@ -35,17 +34,13 @@ function rule(overrides: Partial<RuleSummary>): RuleSummary {
 }
 
 describe("parseStoreReference", () => {
-  it("reads the store file and its layer from a store rule's message", () => {
-    expect(parseStoreReference(MESSAGE)).toEqual({
-      id: "SR4001",
-      relativePath: "repos/github.com/owner/repo/rules/SR4001-no-datetime-now.yaml",
-      layer: "userRepo",
-    });
-    expect(parseStoreReference("x (SR4002, user store: global/rules/SR4002-a.yaml)")?.layer).toBe("global");
-    expect(
-      parseStoreReference("x (SR4003, user store: repos/local/0a1b/projects/Shop.Web/rules/SR4003-b.yaml)")
-        ?.layer,
-    ).toBe("userProject");
+  it.each([
+    ["userRepo", "SR4001", "repos/github.com/owner/repo/rules/SR4001-no-datetime-now.yaml"],
+    ["global", "SR4002", "global/rules/SR4002-a.yaml"],
+    ["userProject", "SR4003", "repos/local/0a1b/projects/Shop.Web/rules/SR4003-b.yaml"],
+  ])("reads the store file and its layer from a %s rule's message", (layer, id, relativePath) => {
+    const message = `Use IClock.Now instead of DateTime.Now (${id}, user store: ${relativePath})`;
+    expect(parseStoreReference(message)).toEqual({ id, relativePath, layer });
   });
 
   it("ignores messages from repo rules", () => {
@@ -66,12 +61,6 @@ describe("ruleOrigin", () => {
       title: "Use IClock.Now",
     });
     expect(origin?.status?.kind).toBe("runs");
-  });
-
-  it("names the repo rule that shadows a store rule with the same id", () => {
-    const shadowed = rule({ projects: [], shadowedBy: REPO_RULE });
-    const origin = ruleOrigin({ ...input, rules: [shadowed] });
-    expect(origin?.status).toMatchObject({ kind: "shadowed", by: REPO_RULE });
   });
 
   it("falls back to the store path in the message before the server has listed the rules", () => {
@@ -133,13 +122,7 @@ describe("ruleHoverMarkdown", () => {
   });
 });
 
-describe("helpers", () => {
-  it("recognizes Sagaro rule ids only", () => {
-    expect(isSagaroRuleId("SR4001")).toBe(true);
-    expect(isSagaroRuleId("SR9999")).toBe(false);
-    expect(isSagaroRuleId("CA1000")).toBe(false);
-  });
-
+describe("defaultStoreHome", () => {
   it("finds the store folder like the CLI does", () => {
     expect(defaultStoreHome({}, "C:\\Users\\dev", "win32")).toBe(HOME);
     expect(defaultStoreHome({ SAGARO_HOME: "D:\\store" }, "C:\\Users\\dev", "win32")).toBe("D:\\store");

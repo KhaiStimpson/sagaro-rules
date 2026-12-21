@@ -25,6 +25,11 @@ const EVENT: RuleCreatedEvent = {
   origin: "editor",
 };
 
+const NOTHING_TO_DO: [string, Partial<RuleCreatedDeps>, readonly string[], string][] = [
+  ["the setting is off", { enabled: () => false }, EVENT.projectsToReload, "disabled"],
+  ["there's nothing to reload", {}, [], "nothingToReload"],
+];
+
 describe("afterRuleCreated", () => {
   it("touches the projects to reload and says so", async () => {
     const d = deps();
@@ -71,13 +76,11 @@ describe("afterRuleCreated", () => {
     expect(d.info).toHaveBeenCalledWith("New rule SR0004. Reloading 1 project so it runs…");
   });
 
-  it("does nothing when the setting is off or there's nothing to reload", async () => {
-    const off = deps({ enabled: () => false });
-    expect(await afterRuleCreated(off, EVENT)).toBe("disabled");
-    expect(off.touch).not.toHaveBeenCalled();
-    const none = deps();
-    expect(await afterRuleCreated(none, { ...EVENT, projectsToReload: [] })).toBe("nothingToReload");
-    expect(none.info).not.toHaveBeenCalled();
+  it.each(NOTHING_TO_DO)("does nothing when %s", async (_case, overrides, projectsToReload, outcome) => {
+    const d = deps(overrides);
+    expect(await afterRuleCreated(d, { ...EVENT, projectsToReload })).toBe(outcome);
+    expect(d.touch).not.toHaveBeenCalled();
+    expect(d.info).not.toHaveBeenCalled();
   });
 });
 
@@ -113,12 +116,9 @@ describe("afterDismissalFileCreated", () => {
     expect(d.log).toHaveBeenCalledWith(expect.stringContaining("C:\\repo\\A\\A.csproj"));
   });
 
-  it("does nothing when reloading is off or there's nothing to reload", async () => {
-    const off = deps({ enabled: () => false });
-    expect(await afterDismissalFileCreated(off, PROJECTS)).toBe("disabled");
-    expect(off.touch).not.toHaveBeenCalled();
-    const none = deps();
-    expect(await afterDismissalFileCreated(none, [])).toBe("nothingToReload");
-    expect(none.touch).not.toHaveBeenCalled();
+  it.each(NOTHING_TO_DO)("does nothing when %s", async (_case, overrides, projects, outcome) => {
+    const d = deps(overrides);
+    expect(await afterDismissalFileCreated(d, projects)).toBe(outcome);
+    expect(d.touch).not.toHaveBeenCalled();
   });
 });

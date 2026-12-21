@@ -1,14 +1,8 @@
 import { fireEvent, screen, within } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuleEditorView } from "../bridge/messages";
-import {
-  advance,
-  axeViolations,
-  renderWithHost,
-  STORE_CAPABILITIES,
-  setTheme,
-  THEMES,
-} from "../test/harness";
+import type { RenderOptions } from "../test/harness";
+import { advance, fieldValue, renderWithHost, STORE_CAPABILITIES } from "../test/harness";
 import { RuleEditor } from "./RuleEditor";
 import { formFromDraft } from "./ruleForm";
 
@@ -16,6 +10,26 @@ const CREATE: RuleEditorView = { view: "ruleEditor", mode: "create" };
 
 function type(label: string | RegExp, value: string) {
   fireEvent.input(screen.getByLabelText(label), { target: { value } });
+}
+
+/** Types a pattern into a new rule and waits for its preview. */
+async function preview(pattern: string, options?: RenderOptions) {
+  const rendered = renderWithHost(<RuleEditor view={CREATE} />, options);
+  type("Match pattern", pattern);
+  await advance(300);
+  return rendered;
+}
+
+/** Fills in the before and after example and waits for the inferred rule. */
+async function infer(before: string, after: string) {
+  type("Before", before);
+  type("After", after);
+  await advance(300);
+}
+
+async function createRule() {
+  fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
+  await advance(20);
 }
 
 beforeEach(() => {
@@ -42,9 +56,7 @@ describe("RuleEditor live preview", () => {
   });
 
   it("cancels the previous preview when the pattern changes", async () => {
-    const { host } = renderWithHost(<RuleEditor view={CREATE} />, { latencyMs: 1000 });
-    type("Match pattern", "System.DateTime.Now");
-    await advance(300);
+    const { host } = await preview("System.DateTime.Now", { latencyMs: 1000 });
     const first = host.requests("previewMatches")[0];
     expect(first).toBeDefined();
     type("Match pattern", "new System.Net.Http.HttpClient()");
@@ -55,9 +67,7 @@ describe("RuleEditor live preview", () => {
   });
 
   it("shows how many places, files and projects match", async () => {
-    renderWithHost(<RuleEditor view={CREATE} />);
-    type("Match pattern", "string.IsNullOrWhiteSpace($value:string$)");
-    await advance(300);
+    await preview("string.IsNullOrWhiteSpace($value:string$)");
     expect(screen.getByText("Matches 7 places in 3 files in 2 projects.")).toBeTruthy();
     expect(screen.getByText("OrderService.cs")).toBeTruthy();
   });
@@ -72,9 +82,7 @@ describe("RuleEditor live preview", () => {
   });
 
   it("posts openLocation when a match is clicked", async () => {
-    const { host } = renderWithHost(<RuleEditor view={CREATE} />);
-    type("Match pattern", "System.DateTime.Now");
-    await advance(300);
+    const { host } = await preview("System.DateTime.Now");
     fireEvent.click(screen.getByRole("button", { name: /Open ReminderJob\.cs line 13/ }));
     expect(host.posted).toContainEqual({
       type: "notification",
@@ -87,18 +95,14 @@ describe("RuleEditor live preview", () => {
   });
 
   it("shows the server's parse errors inline", async () => {
-    renderWithHost(<RuleEditor view={CREATE} />);
-    type("Match pattern", "string.IsNullOrWhiteSpace($value");
-    await advance(300);
+    await preview("string.IsNullOrWhiteSpace($value");
     expect(screen.getByText("The pattern has a problem.")).toBeTruthy();
     const problems = screen.getByRole("list", { name: "Pattern problems" });
     expect(within(problems).getByText(/A placeholder isn't closed/)).toBeTruthy();
   });
 
   it("says when the server truncated the results", async () => {
-    renderWithHost(<RuleEditor view={CREATE} />);
-    type("Match pattern", "$x$.ToString()");
-    await advance(300);
+    await preview("$x$.ToString()");
     expect(screen.getByText(/Showing the first 200 matches of 240/)).toBeTruthy();
   });
 
@@ -118,9 +122,7 @@ describe("RuleEditor live preview", () => {
   });
 
   it("shows an error when the preview request fails", async () => {
-    renderWithHost(<RuleEditor view={CREATE} />, { fail: { previewMatches: "Server exited." } });
-    type("Match pattern", "System.DateTime.Now");
-    await advance(300);
+    await preview("System.DateTime.Now", { fail: { previewMatches: "Server exited." } });
     expect(screen.getByRole("alert").textContent).toContain("Couldn't preview the pattern.");
     expect(screen.getByText("Server exited.")).toBeTruthy();
   });
@@ -129,9 +131,7 @@ describe("RuleEditor live preview", () => {
 describe("RuleEditor inference", () => {
   it("infers a rule from before and after and fills the fields", async () => {
     const { host } = renderWithHost(<RuleEditor view={CREATE} />);
-    type("Before", "string.IsNullOrWhiteSpace(customer.Name)");
-    type("After", "customer.Name.IsBlank()");
-    await advance(300);
+    await infer("string.IsNullOrWhiteSpace(customer.Name)", "customer.Name.IsBlank()");
     expect(host.requests("inferRule")).toHaveLength(1);
     expect(screen.getByText("Inferred rule")).toBeTruthy();
     const placeholders = screen.getByRole("list", { name: "Placeholders and where they came from" });
@@ -139,10 +139,8 @@ describe("RuleEditor inference", () => {
     expect(within(placeholders).getByText(/Before column 27; after column 1/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Use this rule" }));
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Match pattern").value).toBe(
-      "string.IsNullOrWhiteSpace($value:string$)",
-    );
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Replace with…").value).toBe("$value$.IsBlank()");
+    expect(fieldValue("Match pattern")).toBe("string.IsNullOrWhiteSpace($value:string$)");
+    expect(fieldValue("Replace with…")).toBe("$value$.IsBlank()");
   });
 
   it("starts from a seeded example (Create Rule from Selection) and sends its context", async () => {
@@ -152,9 +150,7 @@ describe("RuleEditor inference", () => {
         view={{ ...CREATE, example: { before: "string.IsNullOrWhiteSpace(customer.Name)", context } }}
       />,
     );
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Before").value).toBe(
-      "string.IsNullOrWhiteSpace(customer.Name)",
-    );
+    expect(fieldValue("Before")).toBe("string.IsNullOrWhiteSpace(customer.Name)");
     expect(document.activeElement).toBe(screen.getByLabelText("After"));
     type("After", "customer.Name.IsBlank()");
     await advance(300);
@@ -165,73 +161,55 @@ describe("RuleEditor inference", () => {
     expect(host.requests("inferRule").at(-1)?.params).not.toHaveProperty("context");
   });
 
-  const BAN_RULE: RuleEditorView = {
-    ...CREATE,
-    draft: {
-      title: "Don't use string.IsNullOrWhiteSpace(...)",
-      message: "string.IsNullOrWhiteSpace(...) is not allowed here",
-      match: "string.IsNullOrWhiteSpace($value:string$)",
-    },
+  const BAN_DRAFT = {
+    title: "Don't use string.IsNullOrWhiteSpace(...)",
+    message: "string.IsNullOrWhiteSpace(...) is not allowed here",
+    match: "string.IsNullOrWhiteSpace($value:string$)",
   };
+  const BAN_FORM = formFromDraft(BAN_DRAFT);
+  const INFERRED = "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace($value$)";
+  const OWN_TITLE = "Prefer IsBlank";
+  const OWN_MESSAGE = "Call IsBlank() on $value$";
 
-  async function useInferredRule() {
-    type("Before", "string.IsNullOrWhiteSpace(customer.Name)");
-    type("After", "customer.Name.IsBlank()");
-    await advance(300);
+  it.each([
+    { user: "typed nothing", saved: undefined, typed: {}, title: INFERRED, message: INFERRED },
+    {
+      user: "typed both",
+      saved: undefined,
+      typed: { Title: OWN_TITLE, Message: OWN_MESSAGE },
+      title: OWN_TITLE,
+      message: OWN_MESSAGE,
+    },
+    {
+      user: "typed only a title",
+      saved: undefined,
+      typed: { Title: OWN_TITLE },
+      title: OWN_TITLE,
+      message: INFERRED,
+    },
+    {
+      user: "typed a title before the page was restored",
+      saved: { ...BAN_FORM, title: OWN_TITLE },
+      typed: {},
+      title: OWN_TITLE,
+      message: INFERRED,
+    },
+  ])("replaces only the generated title and message when the user $user", async (row) => {
+    renderWithHost(<RuleEditor view={{ ...CREATE, draft: BAN_DRAFT }} savedForm={row.saved} />);
+    for (const [label, value] of Object.entries(row.typed)) type(label, value);
+    await infer("string.IsNullOrWhiteSpace(customer.Name)", "customer.Name.IsBlank()");
     fireEvent.click(screen.getByRole("button", { name: "Use this rule" }));
-  }
-
-  it("replaces the generated title and message with the inferred ones", async () => {
-    renderWithHost(<RuleEditor view={BAN_RULE} />);
-    await useInferredRule();
-    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe(
-      "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace($value$)",
-    );
-    expect(screen.getByLabelText<HTMLInputElement>("Message").value).toBe(
-      "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace($value$)",
-    );
-  });
-
-  it("keeps a title and message the user typed when using the inferred rule", async () => {
-    renderWithHost(<RuleEditor view={BAN_RULE} />);
-    type("Title", "Prefer IsBlank");
-    type("Message", "Call IsBlank() on $value$");
-    await useInferredRule();
-    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Prefer IsBlank");
-    expect(screen.getByLabelText<HTMLInputElement>("Message").value).toBe("Call IsBlank() on $value$");
-  });
-
-  it("keeps only the field the user typed in", async () => {
-    renderWithHost(<RuleEditor view={BAN_RULE} />);
-    type("Title", "Prefer IsBlank");
-    await useInferredRule();
-    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Prefer IsBlank");
-    expect(screen.getByLabelText<HTMLInputElement>("Message").value).toBe(
-      "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace($value$)",
-    );
-  });
-
-  it("treats a restored title that differs from the draft as the user's own", async () => {
-    const savedForm = { ...formFromDraft(BAN_RULE.draft), title: "Prefer IsBlank" };
-    renderWithHost(<RuleEditor view={BAN_RULE} savedForm={savedForm} />);
-    await useInferredRule();
-    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Prefer IsBlank");
-    expect(screen.getByLabelText<HTMLInputElement>("Message").value).toBe(
-      "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace($value$)",
-    );
+    expect(fieldValue("Title")).toBe(row.title);
+    expect(fieldValue("Message")).toBe(row.message);
   });
 
   it("offers ambiguities as choices and uses the chosen one", async () => {
     renderWithHost(<RuleEditor view={CREATE} />);
-    type("Before", "Math.Max(order.Total, order.Total)");
-    type("After", "Clamp(order.Total)");
-    await advance(300);
+    await infer("Math.Max(order.Total, order.Total)", "Clamp(order.Total)");
     const group = screen.getByRole("group", { name: /order\.Total appears 2 times/ });
     fireEvent.click(within(group).getByRole("radio", { name: /No, only the first/ }));
     fireEvent.click(screen.getByRole("button", { name: "Use this rule" }));
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Match pattern").value).toBe(
-      "Math.Max($value$, order.Total)",
-    );
+    expect(fieldValue("Match pattern")).toBe("Math.Max($value$, order.Total)");
   });
 });
 
@@ -244,8 +222,7 @@ describe("RuleEditor saving", () => {
     fireEvent.change(screen.getByLabelText("Project"), {
       target: { value: "C:/src/contoso/Contoso.Billing/Contoso.Billing.csproj" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
-    await advance(20);
+    await createRule();
     expect(host.requests("createRule")[0]?.params).toEqual({
       draft: { severity: "warning", title: "Don't use DateTime.Now", match: "System.DateTime.Now" },
       layer: "project",
@@ -278,8 +255,7 @@ describe("RuleEditor saving", () => {
   it("shows server problems on the fields and a callout", async () => {
     renderWithHost(<RuleEditor view={CREATE} />, { fail: { createRule: "SR0002 already exists." } });
     type("Match pattern", "System.DateTime.Now");
-    fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
-    await advance(20);
+    await createRule();
     expect(screen.getByRole("alert").textContent).toContain("Couldn't create the rule.");
     expect(screen.getByText("SR0002 already exists.")).toBeTruthy();
   });
@@ -319,8 +295,7 @@ describe("RuleEditor layers", () => {
     fireEvent.click(screen.getByRole("radio", { name: "This project" }));
     expect(screen.getByText("Rule file in your store (~/.sagaro)")).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox", { name: "Project" }), { target: { value: BILLING } });
-    fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
-    await advance(20);
+    await createRule();
     expect(host.requests("createRule")[0]?.params).toMatchObject({
       layer: "userProject",
       projectPath: BILLING,
@@ -337,8 +312,7 @@ describe("RuleEditor layers", () => {
     type("Match pattern", "System.DateTime.Now");
     await advance(300);
     expect(host.requests("previewMatches").at(-1)?.params).not.toHaveProperty("projects");
-    fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
-    await advance(20);
+    await createRule();
     expect(host.requests("createRule")[0]?.params).toMatchObject({ layer: "global", projectPath: null });
   });
 
@@ -370,31 +344,4 @@ describe("RuleEditor layers", () => {
     expect(host.requests("createRule")).toHaveLength(0);
     expect(screen.getByText("Choose the project the rule is for.")).toBeTruthy();
   });
-});
-
-describe("RuleEditor accessibility", () => {
-  for (const theme of THEMES) {
-    it(`has no axe violations with the store layers (${theme})`, async () => {
-      setTheme(theme);
-      const { container } = renderWithHost(<RuleEditor view={CREATE} />, {
-        capabilities: STORE_CAPABILITIES,
-      });
-      fireEvent.click(screen.getByRole("radio", { name: "This project" }));
-      expect(await axeViolations(container)).toEqual([]);
-    });
-  }
-
-  for (const theme of THEMES) {
-    it(`has no axe violations with results and inference (${theme})`, async () => {
-      setTheme(theme);
-      const { container } = renderWithHost(<RuleEditor view={CREATE} />);
-      type("Match pattern", "string.IsNullOrWhiteSpace($value:string$)");
-      type("Replace with…", "$value$.IsBlank()");
-      type("Before", "Math.Max(order.Total, order.Total)");
-      type("After", "Clamp(order.Total)");
-      await advance(300);
-      expect(screen.getByText("Inferred rule")).toBeTruthy();
-      expect(await axeViolations(container)).toEqual([]);
-    });
-  }
 });

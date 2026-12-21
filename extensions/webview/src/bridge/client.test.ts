@@ -3,7 +3,7 @@ import type { HostTransport } from "./client";
 import { HostClient, isAbortError, RpcError } from "./client";
 import type { UiToHostMessage } from "./messages";
 
-function fakeTransport() {
+function setup() {
   const posted: UiToHostMessage[] = [];
   let listener: ((m: unknown) => void) | undefined;
   const transport: HostTransport = {
@@ -19,13 +19,12 @@ function fakeTransport() {
     saveState: () => undefined,
   };
   const send = (m: unknown) => listener?.(m);
-  return { transport, posted, send };
+  return { client: new HostClient(transport), posted, send };
 }
 
 describe("HostClient", () => {
   it("sends a request and resolves with the matching response", async () => {
-    const { transport, posted, send } = fakeTransport();
-    const client = new HostClient(transport);
+    const { client, posted, send } = setup();
     const promise = client.request("discover", { includeDismissed: false });
     expect(posted).toEqual([
       { type: "request", id: 1, method: "discover", params: { includeDismissed: false } },
@@ -35,8 +34,7 @@ describe("HostClient", () => {
   });
 
   it("rejects with an RpcError carrying the server's code and data", async () => {
-    const { transport, send } = fakeTransport();
-    const client = new HostClient(transport);
+    const { client, send } = setup();
     const promise = client.request("createRule", { draft: {}, layer: "repo", projectPath: null });
     send({ type: "response", id: 1, error: { code: -32602, message: "Bad draft", data: { errors: [] } } });
     const error = await promise.catch((e: unknown) => e);
@@ -45,8 +43,7 @@ describe("HostClient", () => {
   });
 
   it("posts cancel and rejects with an AbortError when the signal aborts", async () => {
-    const { transport, posted, send } = fakeTransport();
-    const client = new HostClient(transport);
+    const { client, posted, send } = setup();
     const controller = new AbortController();
     const promise = client.request("previewMatches", { pattern: "x" }, { signal: controller.signal });
     controller.abort();
@@ -58,8 +55,7 @@ describe("HostClient", () => {
   });
 
   it("dispatches notifications by method and stops after unsubscribe", () => {
-    const { transport, send } = fakeTransport();
-    const client = new HostClient(transport);
+    const { client, send } = setup();
     const handler = vi.fn();
     const off = client.onNotification("sagaro/progress", handler);
     send({ type: "notification", method: "sagaro/progress", params: { stage: "load", message: "Loading" } });
@@ -70,8 +66,7 @@ describe("HostClient", () => {
   });
 
   it("ignores messages that aren't part of the bridge", () => {
-    const { transport, send } = fakeTransport();
-    const client = new HostClient(transport);
+    const { client, send } = setup();
     const handler = vi.fn();
     client.onNotification("host/themeChanged", handler);
     send("hello");
@@ -81,8 +76,7 @@ describe("HostClient", () => {
   });
 
   it("sends UI notifications", () => {
-    const { transport, posted } = fakeTransport();
-    const client = new HostClient(transport);
+    const { client, posted } = setup();
     client.notify("openLocation", { path: "C:/a.cs" });
     expect(posted).toEqual([{ type: "notification", method: "openLocation", params: { path: "C:/a.cs" } }]);
   });

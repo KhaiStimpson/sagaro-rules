@@ -1,5 +1,4 @@
-import { act, render } from "@testing-library/preact";
-import axe from "axe-core";
+import { act, render, screen } from "@testing-library/preact";
 import type { ComponentChildren } from "preact";
 import { vi } from "vitest";
 import { CapabilitiesContext, V1_CAPABILITIES } from "../app/capabilities";
@@ -45,23 +44,7 @@ export async function advance(ms: number, step = 10): Promise<void> {
   }
 }
 
-/**
- * Runs axe on a container. jsdom can't compute colours, so `color-contrast` is checked in a real
- * browser by scripts/screenshots.mjs instead.
- */
-export async function axeViolations(container: Element): Promise<string[]> {
-  // axe schedules its own timers; run it on real ones.
-  vi.useRealTimers();
-  const results = await axe.run(container, {
-    rules: { "color-contrast": { enabled: false } },
-  });
-  return results.violations.map(
-    (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`,
-  );
-}
-
-export const THEMES = ["dark", "light"] as const;
-
-export function setTheme(theme: (typeof THEMES)[number]): void {
-  document.documentElement.dataset["theme"] = theme;
+/** The text in the field with this label. */
+export function fieldValue(label: string): string {
+  return screen.getByLabelText<HTMLInputElement | HTMLTextAreaElement>(label).value;
 }

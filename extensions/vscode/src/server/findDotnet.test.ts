@@ -36,21 +36,14 @@ describe("findDotnet", () => {
     expect(await findDotnet(d)).toMatchObject({ ok: true });
   });
 
-  it("asks the .NET Install Tool when PATH only has older runtimes", async () => {
+  it.each<[string, Partial<DotnetDeps>]>([
+    ["PATH only has older runtimes", { listRuntimes: async () => "Microsoft.NETCore.App 8.0.11 [x]" }],
+    ["dotnet isn't on PATH", { findOnPath: () => undefined }],
+  ])("asks the .NET Install Tool when %s", async (_case, overrides) => {
     const acquire = vi.fn(async () => "C:\\acquired\\dotnet.exe");
-    const result = await findDotnet(
-      deps({ listRuntimes: async () => "Microsoft.NETCore.App 8.0.11 [x]", acquire }),
-    );
+    const result = await findDotnet(deps({ ...overrides, acquire }));
     expect(acquire).toHaveBeenCalledWith(10);
     expect(result).toEqual({ ok: true, path: "C:\\acquired\\dotnet.exe" });
-  });
-
-  it("asks the .NET Install Tool when dotnet isn't on PATH", async () => {
-    const acquire = vi.fn(async () => "/home/me/.dotnet/dotnet");
-    expect(await findDotnet(deps({ findOnPath: () => undefined, acquire }))).toEqual({
-      ok: true,
-      path: "/home/me/.dotnet/dotnet",
-    });
   });
 
   it("explains what to install when nothing works", async () => {

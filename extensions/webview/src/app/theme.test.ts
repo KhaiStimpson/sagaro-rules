@@ -2,19 +2,16 @@ import { describe, expect, it } from "vitest";
 import { applyReducedMotion, dropVsCodeDefaultStyles, followVsCodeTheme, themeFromVsCodeBody } from "./theme";
 
 describe("VS Code theme mapping", () => {
-  it("maps VS Code's body classes to Gauge's two themes", () => {
+  it.each([
+    ["vscode-dark", "dark"],
+    ["vscode-high-contrast", "dark"],
+    ["vscode-light", "light"],
+    ["vscode-high-contrast-light vscode-high-contrast", "light"],
+    ["", undefined],
+  ])("maps the body classes '%s' to Gauge's theme %s", (classes, theme) => {
     const body = document.createElement("body");
-    const cases: [string, string | undefined][] = [
-      ["vscode-dark", "dark"],
-      ["vscode-high-contrast", "dark"],
-      ["vscode-light", "light"],
-      ["vscode-high-contrast-light vscode-high-contrast", "light"],
-      ["", undefined],
-    ];
-    for (const [classes, theme] of cases) {
-      body.className = classes;
-      expect(themeFromVsCodeBody(body)).toBe(theme);
-    }
+    body.className = classes;
+    expect(themeFromVsCodeBody(body)).toBe(theme);
   });
 
   it("follows theme changes", async () => {

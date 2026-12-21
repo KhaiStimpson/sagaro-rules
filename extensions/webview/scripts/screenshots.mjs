@@ -40,6 +40,7 @@ const scenarios = [
     query: "view=create",
     sizes: ["wide"],
     act: async (p) => {
+      await p.getByLabel("Match pattern").fill("string.IsNullOrWhiteSpace($value:string$)");
       await p.getByLabel("Before", { exact: true }).fill("Math.Max(order.Total, order.Total)");
       await p.getByLabel("After", { exact: true }).fill("Clamp(order.Total)");
       await p.getByText("Should every copy").waitFor();

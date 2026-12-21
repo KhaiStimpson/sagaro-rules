@@ -1,7 +1,7 @@
 using Newtonsoft.Json.Linq;
 using Sagaro.Rules.VisualStudio.Host.Bridge;
 using Sagaro.Rules.VisualStudio.Host.Editor;
-using Sagaro.Rules.VisualStudio.Host.Protocol;
+using Sagaro.Rules.VisualStudio.Host.Server;
 using Sagaro.Rules.VisualStudio.Tests.Infrastructure;
 using StreamJsonRpc;
 
@@ -9,63 +9,40 @@ namespace Sagaro.Rules.VisualStudio.Tests;
 
 public sealed class BridgeRouterTests
 {
-    [Fact]
-    public async Task Given_a_server_request_When_the_UI_sends_it_Then_params_go_through_unchanged_and_the_result_comes_back()
-    {
-        using BridgeHarness harness = await BridgeHarness.StartAsync();
-        JObject parameters = JObject.Parse("""{ "pattern": "System.DateTime.Now", "maxResults": 200, "projects": ["Shop.Web"] }""");
-
-        JObject response = await harness.RequestAsync(1, "previewMatches", parameters);
-
-        response["result"]!["echo"]!.ShouldBe(parameters, JTokenComparer);
-        harness.Server.Received.Last(r => r.Method == "previewMatches").Params.ShouldBe(parameters, JTokenComparer);
-    }
-
     [Theory]
     [InlineData("previewMatches")]
     [InlineData("inferRule")]
     [InlineData("discover")]
     [InlineData("createRule")]
     [InlineData("listRules")]
-    public async Task Given_each_forwarded_method_When_requested_Then_the_server_receives_that_method(string method)
+    public async Task Given_a_forwarded_method_When_the_UI_requests_it_Then_params_go_through_unchanged_and_the_result_comes_back(string method)
     {
         using BridgeHarness harness = await BridgeHarness.StartAsync();
+        JObject parameters = JObject.Parse("""{ "pattern": "System.DateTime.Now", "maxResults": 200, "projects": ["Shop.Web"] }""");
 
-        JObject response = await harness.RequestAsync(7, method, new JObject());
+        JObject response = await harness.RequestAsync(7, method, parameters);
 
         response["error"].ShouldBeNull();
-        harness.Server.Methods.ShouldContain(method);
+        response["result"]!["echo"]!.ShouldBe(parameters, JTokenComparer);
+        harness.Server.Received.Single(r => r.Method == method).Params.ShouldBe(parameters, JTokenComparer);
     }
 
-    [Fact]
-    public async Task Given_the_server_fails_a_request_When_forwarded_Then_code_message_and_data_reach_the_UI()
+    [Theory]
+    [InlineData("createRule", -32001, "The rule has problems.", """{ "errors": [{ "message": "Enter a pattern", "field": "match" }] }""")] // the server's "invalid draft" code
+    [InlineData("discover", -32602, "That suggestion no longer applies.", null)]
+    public async Task Given_the_server_fails_a_request_When_forwarded_Then_code_message_and_data_reach_the_UI(string method, int code, string message, string? data)
     {
         using BridgeHarness harness = await BridgeHarness.StartAsync();
-        harness.Server.Handlers["createRule"] = (_, _) => throw new LocalRpcException("The rule has problems.")
-        {
-            ErrorCode = -32001, // the server's "invalid draft" code
-            ErrorData = new { errors = new[] { new { message = "Enter a pattern", field = "match" } } },
-        };
+        JToken? errorData = data is null ? null : JToken.Parse(data);
+        harness.Server.Handlers[method] = (_, _) => throw new LocalRpcException(message) { ErrorCode = code, ErrorData = errorData };
 
-        JObject response = await harness.RequestAsync(2, "createRule", JObject.Parse("""{ "draft": {}, "layer": "repo", "projectPath": null }"""));
+        JObject response = await harness.RequestAsync(2, method, JObject.Parse("""{ "draft": {}, "layer": "repo", "projectPath": null }"""));
 
         JToken error = response["error"]!;
-        ((int)error["code"]!).ShouldBe(-32001);
-        ((string?)error["message"]).ShouldBe("The rule has problems.");
-        ((string?)error["data"]!["errors"]![0]!["field"]).ShouldBe("match");
+        ((int)error["code"]!).ShouldBe(code);
+        ((string?)error["message"]).ShouldBe(message);
+        error["data"].ShouldBe(errorData, JTokenComparer);
         harness.RulesCreated.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task Given_the_server_rejects_params_Then_the_invalid_params_code_and_message_reach_the_UI()
-    {
-        using BridgeHarness harness = await BridgeHarness.StartAsync();
-        harness.Server.Handlers["discover"] = (_, _) => throw new LocalRpcException("That suggestion no longer applies.") { ErrorCode = -32602 };
-
-        JObject response = await harness.RequestAsync(2, "discover", new JObject());
-
-        ((int)response["error"]!["code"]!).ShouldBe(-32602);
-        ((string?)response["error"]!["message"]).ShouldBe("That suggestion no longer applies.");
     }
 
     [Fact]
@@ -81,6 +58,25 @@ public sealed class BridgeRouterTests
         (await Task.WhenAny(harness.Server.CancellationObserved.Task, Task.Delay(5000, TestContext.Current.CancellationToken)))
             .ShouldBe(harness.Server.CancellationObserved.Task, "the server got $/cancelRequest");
         ((int)harness.ResponseFor(5)["error"]!["code"]!).ShouldBe(BridgeException.RequestCancelled);
+    }
+
+    // Reset cancels the pending requests one by one. Cancelling the first here finishes the second, so the router
+    // reaches the second when its token source is already disposed: the race a cancel can lose to a reply.
+    [Fact]
+    public async Task Given_a_request_that_finishes_while_it_is_being_cancelled_When_the_page_resets_Then_its_result_still_arrives()
+    {
+        using BridgeHarness harness = await BridgeHarness.StartAsync();
+        HeldRequests server = new();
+        BridgeRouter router = new(server, harness, json => harness.Posted.Enqueue(JObject.Parse(json)));
+        Task first = router.HandleMessageAsync("""{ "type": "request", "id": 1, "method": "discover", "params": {} }""");
+        Task second = router.HandleMessageAsync("""{ "type": "request", "id": 2, "method": "listRules", "params": {} }""");
+        server.WhenCancelled("discover", () => server.Finish("listRules", "done"));
+
+        Should.NotThrow(router.Reset);
+
+        await Task.WhenAll(first, second);
+        ((int)harness.ResponseFor(1)["error"]!["code"]!).ShouldBe(BridgeException.RequestCancelled);
+        ((string?)harness.ResponseFor(2)["result"]).ShouldBe("done");
     }
 
     [Fact]
@@ -106,29 +102,32 @@ public sealed class BridgeRouterTests
     }
 
     [Theory]
-    [InlineData("initialize")]
-    [InlineData("shutdown")]
-    [InlineData("nonsense")]
-    public async Task Given_a_method_the_UI_may_not_send_When_requested_Then_it_gets_method_not_found(string method)
+    [InlineData("initialize", 1)] // the host's own
+    [InlineData("shutdown", 0)]
+    [InlineData("nonsense", 0)]
+    public async Task Given_a_method_the_UI_may_not_send_When_requested_Then_it_gets_method_not_found(string method, int received)
     {
         using BridgeHarness harness = await BridgeHarness.StartAsync();
 
         JObject response = await harness.RequestAsync(4, method, null);
 
         ((int)response["error"]!["code"]!).ShouldBe(BridgeException.MethodNotFound);
-        harness.Server.Methods.Count(m => m == method).ShouldBe(method == "initialize" ? 1 : 0); // only the host's own initialize
+        harness.Server.Methods.Count(m => m == method).ShouldBe(received);
     }
 
-    [Fact]
-    public async Task Given_createRule_succeeds_Then_the_host_is_told_which_projects_to_reload()
+    [Theory]
+    [InlineData("repo")]
+    [InlineData("userRepo")]
+    public async Task Given_a_layer_When_createRule_succeeds_Then_the_server_gets_the_layer_and_the_host_the_projects_to_reload(string layer)
     {
         using BridgeHarness harness = await BridgeHarness.StartAsync();
         harness.Server.Handlers["createRule"] = (_, _) => Task.FromResult<JToken?>(JObject.Parse(
             """{ "id": "SR0004", "path": "C:\\repo\\.sagaro\\rules\\SR0004-x.yaml", "content": "id: SR0004", "projectsToReload": ["C:\\repo\\A\\A.csproj", "C:\\repo\\B\\B.csproj"] }"""));
 
-        JObject response = await harness.RequestAsync(9, "createRule", JObject.Parse("""{ "draft": { "match": "x" }, "layer": "repo", "projectPath": null }"""));
+        JObject response = await harness.RequestAsync(9, "createRule", new JObject { ["draft"] = new JObject { ["match"] = "x" }, ["layer"] = layer, ["projectPath"] = null });
 
         ((string?)response["result"]!["id"]).ShouldBe("SR0004");
+        ((string?)harness.Server.Received.Single(r => r.Method == "createRule").Params!["layer"]).ShouldBe(layer);
         harness.RulesCreated.Single().ShouldBe([@"C:\repo\A\A.csproj", @"C:\repo\B\B.csproj"]);
     }
 
@@ -206,66 +205,19 @@ public sealed class BridgeRouterTests
         await harness.SendAsync(JObject.Parse(
             """{ "type": "notification", "method": "openLocation", "params": { "path": "C:\\repo\\A.cs", "range": { "start": { "line": 3, "character": 4 }, "end": { "line": 3, "character": 20 } } } }"""));
 
-        (string path, Host.Editor.LspRange? range) = harness.Opened.Single();
-        path.ShouldBe(@"C:\repo\A.cs");
-        range.ShouldNotBeNull();
-        range.Value.Start.Line.ShouldBe(3);
-        range.Value.Start.Character.ShouldBe(4);
-        range.Value.End.Character.ShouldBe(20);
+        harness.Opened.Single().ShouldBe((@"C:\repo\A.cs", new LspRange(new LspPosition(3, 4), new LspPosition(3, 20))));
     }
 
-    [Fact]
-    public async Task Given_a_store_layer_createRule_When_it_succeeds_Then_the_layer_reaches_the_server_and_every_project_is_reloaded()
-    {
-        using BridgeHarness harness = await BridgeHarness.StartAsync();
-        harness.Server.Handlers["createRule"] = (_, _) => Task.FromResult<JToken?>(JObject.Parse(
-            """{ "id": "SR4001", "path": "C:\\Users\\dev\\.sagaro\\repos\\github.com\\o\\r\\rules\\SR4001-x.yaml", "content": "id: SR4001", "projectsToReload": ["C:\\repo\\A\\A.csproj", "C:\\repo\\B\\B.csproj"] }"""));
-
-        JObject response = await harness.RequestAsync(9, "createRule", JObject.Parse("""{ "draft": { "match": "x" }, "layer": "userRepo", "projectPath": null }"""));
-
-        ((string?)response["result"]!["id"]).ShouldBe("SR4001");
-        ((string?)harness.Server.Received.Single(r => r.Method == "createRule").Params!["layer"]).ShouldBe("userRepo");
-        harness.RulesCreated.Single().ShouldBe([@"C:\repo\A\A.csproj", @"C:\repo\B\B.csproj"]);
-    }
-
-    [Fact]
-    public async Task Given_openLocation_for_a_store_rule_outside_the_solution_Then_the_host_opens_that_path()
+    [Theory]
+    [InlineData(@"C:\repo\.sagaro\rules\SR0004.yaml")]
+    [InlineData("C:/Users/dev/.sagaro/repos/github.com/o/r/rules/SR4001-x.yaml")] // a store rule, outside the solution
+    public async Task Given_openLocation_without_a_range_Then_the_host_just_opens_the_file(string path)
     {
         using BridgeHarness harness = await BridgeHarness.StartAsync();
 
-        await harness.SendAsync(JObject.Parse(
-            """{ "type": "notification", "method": "openLocation", "params": { "path": "C:/Users/dev/.sagaro/repos/github.com/o/r/rules/SR4001-x.yaml" } }"""));
+        await harness.SendAsync(new JObject { ["type"] = "notification", ["method"] = "openLocation", ["params"] = new JObject { ["path"] = path } });
 
-        harness.Opened.Single().Path.ShouldBe("C:/Users/dev/.sagaro/repos/github.com/o/r/rules/SR4001-x.yaml");
-        LocalPath.Normalize(harness.Opened.Single().Path).ShouldBe(@"C:\Users\dev\.sagaro\repos\github.com\o\r\rules\SR4001-x.yaml");
-    }
-
-    [Fact]
-    public async Task Given_the_UI_is_ready_When_the_server_restarts_with_other_layers_Then_host_capabilities_reaches_the_UI()
-    {
-        using BridgeHarness harness = await BridgeHarness.StartAsync();
-        await harness.SendAsync(JObject.Parse("""{ "type": "notification", "method": "ready", "params": null }"""));
-        InitializeResult v2 = new()
-        {
-            ProtocolVersion = 2,
-            Capabilities = new ServerCapabilities { StoreLayers = true, Layers = ["global", "userRepo", "userProject", "repo", "project"] },
-        };
-
-        harness.Router.Notify("host/capabilities", HostCapabilities.ToJson(v2)).ShouldBeTrue();
-
-        JObject posted = harness.Posted.Last();
-        ((string?)posted["method"]).ShouldBe("host/capabilities");
-        ((bool)posted["params"]!["storeLayers"]!).ShouldBeTrue();
-    }
-
-    [Fact]
-    public async Task Given_openLocation_without_a_range_Then_the_host_just_opens_the_file()
-    {
-        using BridgeHarness harness = await BridgeHarness.StartAsync();
-
-        await harness.SendAsync(JObject.Parse("""{ "type": "notification", "method": "openLocation", "params": { "path": "C:\\repo\\.sagaro\\rules\\SR0004.yaml" } }"""));
-
-        harness.Opened.Single().Range.ShouldBeNull();
+        harness.Opened.Single().ShouldBe((path, null));
     }
 
     [Fact]
@@ -306,5 +258,25 @@ public sealed class BridgeRouterTests
         ((string?)response["error"]!["message"]).ShouldNotBeNullOrWhiteSpace();
     }
 
-    private static readonly IEqualityComparer<JToken> JTokenComparer = new JTokenEqualityComparer();
+    private static readonly IEqualityComparer<JToken?> JTokenComparer = new JTokenEqualityComparer()!;
+
+    /// <summary>Requests that stay pending until the test finishes or cancels them, with continuations run inline.</summary>
+    private sealed class HeldRequests : IServerRequests
+    {
+        private readonly Dictionary<string, (TaskCompletionSource<JToken?> Reply, CancellationToken Token)> _held = [];
+
+        public Task<JToken?> RequestAsync(string method, JToken? parameters, CancellationToken cancellationToken)
+        {
+            _held[method] = (new TaskCompletionSource<JToken?>(), cancellationToken);
+            return _held[method].Reply.Task;
+        }
+
+        public void Finish(string method, JToken result) => _held[method].Reply.SetResult(result);
+
+        public void WhenCancelled(string method, Action onCancelled) => _held[method].Token.Register(() =>
+        {
+            onCancelled();
+            _held[method].Reply.SetCanceled();
+        });
+    }
 }

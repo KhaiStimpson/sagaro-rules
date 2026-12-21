@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, within } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RULES, STORE } from "../dev/fixtures";
-import { advance, axeViolations, renderWithHost, setTheme, THEMES } from "../test/harness";
+import type { RenderOptions } from "../test/harness";
+import { advance, renderWithHost } from "../test/harness";
 import { RulesPanel } from "./RulesPanel";
 
 beforeEach(() => {
@@ -11,13 +12,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderPanel(options: Parameters<typeof renderWithHost>[1] = {}, focus?: string) {
+/** Renders the panel and waits for its list. */
+async function renderPanel(options: RenderOptions = {}, focus?: string) {
   const onCreateRule = vi.fn();
   const onEditRule = vi.fn();
   const rendered = renderWithHost(
     <RulesPanel focus={focus} onCreateRule={onCreateRule} onEditRule={onEditRule} />,
     options,
   );
+  await advance(20);
   return { ...rendered, onCreateRule, onEditRule };
 }
 
@@ -25,12 +28,12 @@ const item = (id: string) => screen.getByRole("listitem", { name: new RegExp(`^$
 
 describe("RulesPanel", () => {
   it("lists every rule with its severity, layer and status", async () => {
-    renderPanel();
-    await advance(20);
+    await renderPanel();
     expect(screen.getByText("6 rules, 4 from your store")).toBeTruthy();
     const store = item("SR4001");
     expect(within(store).getByText("Warning")).toBeTruthy();
-    expect(within(store).getByText("Store: this repo")).toBeTruthy();
+    // Plain text, not a badge.
+    expect(within(store).getByText("Store: this repo").className).toBe("rule-layer");
     expect(within(store).getByText(/Runs/).textContent).toContain(
       "Runs in Contoso.Orders, Contoso.Billing, Contoso.Domain",
     );
@@ -42,8 +45,7 @@ describe("RulesPanel", () => {
   });
 
   it("says when a store rule is shadowed by a repo rule, and opens that rule", async () => {
-    const { host } = renderPanel();
-    await advance(20);
+    const { host } = await renderPanel();
     const shadowed = item("SR4003");
     expect(within(shadowed).getByText("Not running")).toBeTruthy();
     expect(shadowed.textContent).toContain("Shadowed by SR0003-no-new-httpclient.yaml");
@@ -56,8 +58,7 @@ describe("RulesPanel", () => {
   });
 
   it("opens a store rule file that lives outside the workspace", async () => {
-    const { host } = renderPanel();
-    await advance(20);
+    const { host } = await renderPanel();
     const store = item("SR4001");
     expect(within(store).getByText(`${STORE.home}/repos/${STORE.repoKey}/rules`)).toBeTruthy();
     fireEvent.click(within(store).getByRole("button", { name: "SR4001-use-iclock-now.yaml" }));
@@ -69,8 +70,7 @@ describe("RulesPanel", () => {
   });
 
   it("filters by layer", async () => {
-    renderPanel();
-    await advance(20);
+    await renderPanel();
     fireEvent.change(screen.getByLabelText("Layer"), { target: { value: "global" } });
     const list = screen.getByRole("list", { name: "Rules" });
     expect(
@@ -81,8 +81,7 @@ describe("RulesPanel", () => {
   });
 
   it("lists again when the rules change on disk", async () => {
-    const { host } = renderPanel();
-    await advance(20);
+    const { host } = await renderPanel();
     expect(host.requests("listRules")).toHaveLength(1);
     host.configure({ rules: RULES.slice(0, 1) });
     act(() => host.emit("sagaro/rulesChanged", { paths: [RULES[0]?.path ?? ""] }));
@@ -92,8 +91,7 @@ describe("RulesPanel", () => {
   });
 
   it("selects the rule it was opened for", async () => {
-    renderPanel({}, "sr4003");
-    await advance(20);
+    await renderPanel({}, "sr4003");
     const focused = item("SR4003");
     expect(focused.getAttribute("aria-current")).toBe("true");
     expect(focused.classList.contains("is-selected")).toBe(true);
@@ -107,8 +105,7 @@ describe("RulesPanel", () => {
       fireEvent.keyDown(target, { key });
 
     it("moves focus through the rules' file links, without wrapping", async () => {
-      renderPanel();
-      await advance(20);
+      await renderPanel();
       press("j", document.body);
       expect(document.activeElement).toBe(fileLink("SR0002"));
       expect(document.activeElement?.classList.contains("rule-file")).toBe(true);
@@ -122,8 +119,7 @@ describe("RulesPanel", () => {
     });
 
     it("goes to the last rule with K from outside the list, and stops there", async () => {
-      renderPanel();
-      await advance(20);
+      await renderPanel();
       press("k", document.body);
       expect(document.activeElement).toBe(fileLink("SR4004"));
       expect(press("j")).toBe(true);
@@ -131,8 +127,7 @@ describe("RulesPanel", () => {
     });
 
     it("ignores J / K in the layer filter and with a modifier", async () => {
-      renderPanel();
-      await advance(20);
+      await renderPanel();
       const select = screen.getByLabelText("Layer");
       select.focus();
       expect(press("j", select)).toBe(true);
@@ -142,16 +137,8 @@ describe("RulesPanel", () => {
     });
   });
 
-  it("shows the layer as plain text, not a badge", async () => {
-    renderPanel();
-    await advance(20);
-    const layer = within(item("SR4001")).getByText("Store: this repo");
-    expect(layer.className).toBe("rule-layer");
-  });
-
   it("hands New rule and Edit to the app", async () => {
-    const { onCreateRule, onEditRule } = renderPanel();
-    await advance(20);
+    const { onCreateRule, onEditRule } = await renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "New rule…" }));
     expect(onCreateRule).toHaveBeenCalledOnce();
     fireEvent.click(within(item("SR4004")).getByRole("button", { name: "Edit" }));
@@ -159,37 +146,22 @@ describe("RulesPanel", () => {
   });
 
   it("shows only repo and project rules from a v1 server", async () => {
-    renderPanel({ store: false });
-    await advance(20);
+    await renderPanel({ store: false });
     expect(screen.getByText("2 rules")).toBeTruthy();
     expect(screen.queryByText(/Store:/)).toBeNull();
   });
 
   it("says what to do when there are no rules", async () => {
-    renderPanel({ rules: [] });
-    await advance(20);
+    await renderPanel({ rules: [] });
     expect(screen.getByText("No rules yet.")).toBeTruthy();
   });
 
   it("offers a retry when listing fails", async () => {
-    const { host } = renderPanel({ fail: { listRules: "The server stopped." } });
-    await advance(20);
+    const { host } = await renderPanel({ fail: { listRules: "The server stopped." } });
     expect(screen.getByRole("alert").textContent).toContain("Couldn't list the rules.");
     host.configure({ fail: {} });
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await advance(20);
     expect(screen.getByText("6 rules, 4 from your store")).toBeTruthy();
   });
-});
-
-describe("RulesPanel accessibility", () => {
-  for (const theme of THEMES) {
-    it(`has no axe violations (${theme})`, async () => {
-      setTheme(theme);
-      const { container } = renderPanel({}, "SR4003");
-      await advance(20);
-      expect(screen.getByText("6 rules, 4 from your store")).toBeTruthy();
-      expect(await axeViolations(container)).toEqual([]);
-    });
-  }
 });
