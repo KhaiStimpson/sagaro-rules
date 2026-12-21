@@ -73,8 +73,6 @@ All taken from the real tools on [`samples/Bookings`](samples/Bookings) and `sam
 | **CLI**: every rule's examples pass, and the baseline burn-down | ![sagaro-rules test and baseline status](docs/screenshots/cli-test-and-baseline-status.png) |
 | **PR bot** (replayed webhook): `/rule warn` on a review comment opens a rule PR | ![PR bot replay output for a /rule command](docs/screenshots/prbot-replay-1-rule-command.png) |
 
-More in [`docs/screenshots/`](docs/screenshots).
-
 ## Install from a GitHub release
 
 Sagaro Rules isn't on NuGet.org, the Visual Studio Marketplace or Open VSX yet. Each [GitHub release](https://github.com/KhaiStimpson/sagaro-rules/releases) attaches the files to install by hand, with `SHA256SUMS.txt`. Every piece needs the .NET 10 SDK.
