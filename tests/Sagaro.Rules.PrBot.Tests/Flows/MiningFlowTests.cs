@@ -14,7 +14,7 @@ public sealed class MiningFlowTests
     private const string Event = "pull_request";
 
     [Fact]
-    public async Task Given_a_fix_suggested_three_times_by_two_reviewers_When_the_pr_merges_Then_a_rule_pr_is_opened()
+    public async Task Given_a_fix_suggested_three_times_by_two_reviewers_When_the_pr_merges_Then_a_rule_pr_leads_with_the_count_and_links_each_suggestion_but_not_the_bot_one()
     {
         await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
 
@@ -22,30 +22,11 @@ public sealed class MiningFlowTests
 
         PullRequestInfo pull = bot.GitHub.OpenedPullRequests().ShouldHaveSingleItem();
         (pull.Title, pull.Base.Name).ShouldBe(("feat(rules): add SR0003 Use $lines$.FirstOrDefault($x$) instead of $lines$.Where($x$).FirstOrDefault", "main"));
-    }
-
-    [Fact]
-    public async Task Given_a_fix_suggested_three_times_by_two_reviewers_When_the_pr_merges_Then_the_body_leads_with_the_evidence_count()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.MergedPullRequest));
-
-        bot.GitHub.OpenedPullRequests().ShouldHaveSingleItem().Body.ShouldStartWith("**This fix was suggested 3 times by 2 reviewers**");
-    }
-
-    [Fact]
-    public async Task Given_a_fix_suggested_three_times_When_the_pr_merges_Then_the_body_links_each_suggestion_but_not_the_bot_one()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.MergedPullRequest));
-
-        string body = bot.GitHub.OpenedPullRequests().ShouldHaveSingleItem().Body;
-        body.ShouldContain("(https://github.com/contoso/orders/pull/41#discussion_r2001) by `alice`");
-        body.ShouldContain("(https://github.com/contoso/orders/pull/41#discussion_r2002) by `bob`");
-        body.ShouldContain("(https://github.com/contoso/orders/pull/41#discussion_r2003) by `alice`");
-        body.ShouldNotContain("discussion_r2005");
+        pull.Body.ShouldStartWith("**This fix was suggested 3 times by 2 reviewers**");
+        pull.Body.ShouldContain("(https://github.com/contoso/orders/pull/41#discussion_r2001) by `alice`");
+        pull.Body.ShouldContain("(https://github.com/contoso/orders/pull/41#discussion_r2002) by `bob`");
+        pull.Body.ShouldContain("(https://github.com/contoso/orders/pull/41#discussion_r2003) by `alice`");
+        pull.Body.ShouldNotContain("discussion_r2005");
     }
 
     [Fact]
@@ -60,25 +41,17 @@ public sealed class MiningFlowTests
         bot.GitHub.Commits().ShouldHaveSingleItem().ShouldCompile();
     }
 
-    [Fact]
-    public async Task Given_fewer_suggestions_than_the_threshold_When_the_pr_merges_Then_no_pr_is_opened()
+    [Theory]
+    [InlineData("PrBot:MiningMinOccurrences", "4", "Collected 3 suggestions from #41; no fix has been suggested 4 times by 2 reviewers yet.")]
+    [InlineData("PrBot:MiningMinReviewers", "3", "Collected 3 suggestions from #41; no fix has been suggested 3 times by 3 reviewers yet.")]
+    public async Task Given_one_short_of_a_threshold_When_the_pr_merges_Then_no_pr_is_opened(string setting, string value, string expected)
     {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub(), new Dictionary<string, string?> { ["PrBot:MiningMinOccurrences"] = "4" });
+        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub(), new Dictionary<string, string?> { [setting] = value });
 
         ProcessedDelivery? outcome = await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.MergedPullRequest));
 
         bot.GitHub.OpenedPullRequests().ShouldBeEmpty();
-        outcome.ShouldNotBeNull().Outcome.ShouldBe("Collected 3 suggestions from #41; no fix has been suggested 4 times by 2 reviewers yet.");
-    }
-
-    [Fact]
-    public async Task Given_one_reviewer_short_of_the_threshold_When_the_pr_merges_Then_no_pr_is_opened()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub(), new Dictionary<string, string?> { ["PrBot:MiningMinReviewers"] = "3" });
-
-        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.MergedPullRequest));
-
-        bot.GitHub.OpenedPullRequests().ShouldBeEmpty();
+        outcome.ShouldNotBeNull().Outcome.ShouldBe(expected);
     }
 
     [Fact]
