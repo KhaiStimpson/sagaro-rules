@@ -98,7 +98,7 @@ public sealed class ServerLocatorInputs
 }
 
 /// <summary>
-/// Finds the server, in the spike's order (docs/spikes/cli-serve.md): the configured path, then the bundled
+/// Finds the server, in this order (docs/design.md, decisions): the configured path, then the bundled
 /// <c>server/sagaro-rules.dll</c> (run with <c>dotnet</c>), then a <c>sagaro-rules</c> tool on PATH.
 /// </summary>
 public static class ServerLocator

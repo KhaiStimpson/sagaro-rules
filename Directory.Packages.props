@@ -16,7 +16,7 @@
   <ItemGroup Label="CLI (src/Sagaro.Rules.Cli only; never referenced by Core, Engine or the package)">
     <!-- Loads .sln/.slnx/.slnf/.csproj for the CLI and serve; the CLI overrides Roslyn to 5.12 with VersionOverride (the engine stays on 4.8). -->
     <PackageVersion Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.12.0" />
-    <!-- Finds the SDK's MSBuild at run time (RegisterDefaults in Main); see docs/spikes/cli-serve.md. -->
+    <!-- Finds the SDK's MSBuild at run time (RegisterDefaults in Main); see docs/design.md, section 7.1. -->
     <PackageVersion Include="Microsoft.Build.Locator" Version="1.11.2" />
     <!-- Compile-only (ExcludeAssets=runtime) so the located MSBuild's copies load (MSBL001). -->
     <PackageVersion Include="Microsoft.Build.Framework" Version="18.7.1" />

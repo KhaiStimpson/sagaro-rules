@@ -21,7 +21,7 @@ export type LaunchOptions = {
 
 /**
  * Starts `sagaro-rules serve` and connects JSON-RPC 2.0 over its stdio with LSP
- * `Content-Length` framing (docs/spikes/cli-serve.md). stderr is the server's log.
+ * `Content-Length` framing (docs/design.md, section 7.1). stderr is the server's log.
  */
 export function launchServer(options: LaunchOptions): LaunchedServer {
   const child = spawn(options.command, options.args, {

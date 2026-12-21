@@ -53,7 +53,7 @@ function expandVariables(value: string, environment: ResolveEnvironment): string
 }
 
 /**
- * Resolution order (docs/spikes/cli-serve.md): the `sagaroRules.serverPath` setting, then the
+ * Resolution order (docs/design.md, "How the extensions reach Roslyn"): the `sagaroRules.serverPath` setting, then the
  * server bundled in the extension (`server/sagaro-rules.dll`), then `sagaro-rules` on `PATH`
  * (the dotnet tool). A setting that points nowhere is an error, not a silent fallback.
  */

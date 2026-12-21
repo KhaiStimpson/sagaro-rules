@@ -13,7 +13,7 @@
     <!-- VSTHRD rules for the VS-independent host library too (the SDK brings them to the VSIX project). -->
     <PackageVersion Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.7.65" />
     <!-- Compile-time only in the VSIX (ExcludeAssets="runtime"): VS 2026 ships exactly these in PrivateAssemblies
-         (docs/spikes/cli-serve.md). Never raise them above what VS ships. -->
+         (docs/design.md, section 7.1). Never raise them above what VS ships. -->
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.3967.48" />
     <PackageVersion Include="StreamJsonRpc" Version="2.26.66" />
   </ItemGroup>

@@ -1,4 +1,4 @@
-# Runs commands in a real console window (conhost + pwsh) and saves a screenshot of it, for docs/proof.md.
+# Runs commands in a real console window (conhost + pwsh) and saves a screenshot of it, for the docs.
 #   ./console-shot.ps1 -Out docs/screenshots/cli-list.png -WorkDir C:\tmp\bookings -Commands 'sagaro-rules list' -Env @{ SAGARO_HOME = 'C:\tmp\home' }
 # Each command is echoed as "PS <Prompt>> <command>" and run for real; `sagaro-rules` is the local build (or -Cli).
 param(

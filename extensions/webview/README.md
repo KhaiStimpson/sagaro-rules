@@ -9,7 +9,7 @@ npm install
 npm run lint && npm run typecheck && npm test && npm run build
 npm run a11y          # real-Chromium axe (with contrast) at 1280px and 320px, both themes, forced colours; writes nothing
 npm run gauge-check   # the Gauge check (runs a11y too; add -- --no-a11y to skip it)
-npm run screenshots   # same checks as a11y, and refreshes the PNGs in dev/screenshots/
+npm run screenshots   # same checks as a11y, and writes PNGs to dev/screenshots/ (not committed)
 ```
 
 `npm run build` writes what the extensions ship: `dist/webview.js` (one IIFE, ~50 KB) and `dist/webview.css` (+ source maps). It also builds the dev harness into `dev/dist/` (never shipped).
@@ -164,7 +164,7 @@ dev/index.html?view=create|edit|discovery|rules&focus=SR4003&store=off&theme=dar
                &latency=150&slow=discover&fail=discover,previewMatches&empty=1
 ```
 
-Tests are Vitest + Testing Library + axe-core (jsdom; contrast is checked by `npm run a11y` in Chromium). Screenshots go to `dev/screenshots/`.
+Tests are Vitest + Testing Library + axe-core (jsdom; contrast is checked by `npm run a11y` in Chromium). `npm run screenshots` writes to `dev/screenshots/`, which is not committed.
 
 ## Gauge check
 
@@ -179,7 +179,7 @@ Tests are Vitest + Testing Library + axe-core (jsdom; contrast is checked by `np
 
 ### Check an adaptation (Gauge DESIGN.md), 2026-12-12, Gauge 6189364
 
-Walked against the dev harness and the VS Code Extension Development Host after the Sagaro standard changes (screenshots in [`docs/screenshots/sagaro-ui/`](../../docs/screenshots/sagaro-ui/)).
+Walked against the dev harness and the VS Code Extension Development Host after the Sagaro standard changes.
 
 | # | Check | Result |
 | --- | --- | --- |

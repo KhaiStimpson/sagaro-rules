@@ -59,8 +59,7 @@ while another build was finishing, gave +0.8 s (7%) on the best run; its first r
 | First `previewMatches` (while warm-up compiles in the background) | 1.3 s | 2.6 s |
 | Next `previewMatches` | 2–7 ms | 12 ms |
 
-These agree with the spike ([spikes/cli-serve.md](spikes/cli-serve.md): eShop load 12.5–13.4 s for all 32 projects, first
-preview 2.7–3.0 s, warm 12 ms).
+The whole of eShop (32 projects) loads in 12.5–13.4 s, with a first preview in 2.7–3.0 s and 12 ms once warm.
 
 ## Conclusions
 

@@ -44,7 +44,7 @@ function plural(n: number, word: string): string {
 }
 
 /**
- * Makes VS Code pick a new rule up (design.md section 15): touch the projects it applies to,
+ * Makes VS Code pick a new rule up (design.md section 14): touch the projects it applies to,
  * then, if the rule should be visible in an open file and isn't after ~10 s, offer to restart
  * the C# language server.
  */

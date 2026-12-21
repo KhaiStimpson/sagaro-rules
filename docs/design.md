@@ -2,7 +2,7 @@
 
 > Make your team's unwritten coding rules into real Roslyn analyzers and code fixes, without writing analyzer code.
 
-Status: **0.1.0 built and verified, not published** (see [section 17](#17-built-010)) · Audience: me and my work teams · IDEs: Visual Studio 2026, VS Code (C# Dev Kit)
+What Sagaro Rules is, how it fits together, and the decisions behind it. What has shipped is in the [changelog](../CHANGELOG.md). IDEs: Visual Studio 2026, VS Code (C# Dev Kit).
 
 ## Decisions (2026-12-10)
 
@@ -20,7 +20,7 @@ Status: **0.1.0 built and verified, not published** (see [section 17](#17-built-
 
 | Question | Decision |
 |---|---|
-| How the extensions reach Roslyn | **A local JSON-RPC server, `sagaro-rules serve`, bundled in each extension.** JSON-RPC 2.0 over stdio with LSP `Content-Length` framing; no port, no firewall prompt, lifetime tied to the IDE. Framework-dependent, launched as `dotnet server/sagaro-rules.dll serve`; resolution order: setting → bundled → `sagaro-rules` on PATH. ([spike](spikes/cli-serve.md), [protocol](protocol.md)) |
+| How the extensions reach Roslyn | **A local JSON-RPC server, `sagaro-rules serve`, bundled in each extension.** JSON-RPC 2.0 over stdio with LSP `Content-Length` framing; no port, no firewall prompt, lifetime tied to the IDE. Framework-dependent, launched as `dotnet server/sagaro-rules.dll serve`; resolution order: setting → bundled → `sagaro-rules` on PATH. ([why](#71-the-server), [protocol](protocol.md)) |
 | Extension UI | **One webview for both IDEs** (`extensions/webview`, Preact + Gauge): a VS Code webview panel, and WebView2 in a VS tool window. The VS host serves the page and assets itself from `WebResourceRequested` on `https://sagaro-rules.local/`. |
 | New rule files in the IDE | **Touch each affected `.csproj` (timestamp only) after creating a rule**, so the project system re-evaluates the `.sagaro/rules/**` glob. Verified in VS Code (the new rule fires about a second later; without it, never) and in VS 2026 (a new repo-layer rule shows within seconds of the touch). VS Code offers a C# server restart if the rule still isn't showing after ~10 s. |
 | Server start in VS 2026 | **Start when a solution has fully loaded, but only if it uses Sagaro Rules**: a `.sagaro` folder at or above the solution folder (up to the repo root) or up to three levels below. Other solutions start it on the first command or when the tool window opens. Options: *When the solution uses a `.sagaro` folder* (default), *Always*, *On demand*. Loading a solution costs memory like a build (eShop ≈ 700 MB). |
@@ -154,8 +154,6 @@ Rule packs (NuGet)            company-wide, versioned            e.g. Contoso.Ru
 
 ## 7. Architecture
 
-As built in 0.1.0:
-
 ```
 ┌──── Sagaro.Rules package (NuGet: analyzers/dotnet/cs + buildTransitive props/targets) ───────────────────┐
 │ Sagaro.Rules.Engine (netstandard2.0, Roslyn 4.8)                                                         │
@@ -178,7 +176,7 @@ As built in 0.1.0:
    │ serve: JSON-RPC over stdio, │            └─────────────────────────────────────────┘
    │ MSBuildWorkspace snapshot   │
    └────────────┬────────────────┘
-                │ stdio, LSP framing, protocol v1 (bundled: dotnet server/sagaro-rules.dll serve)
+                │ stdio, LSP framing, protocol v2 (bundled: dotnet server/sagaro-rules.dll serve)
       ┌─────────┴──────────────────────────┐
       │                                    │
 ┌─────┴──────────────────────┐   ┌─────────┴───────────────────────────┐
@@ -192,7 +190,21 @@ As built in 0.1.0:
           discovery panel, server status; talks only to its host
 ```
 
-**Key decision: put as much as possible inside the analyzer package.** A `CodeRefactoringProvider` shows up in the Ctrl+. menu in *both* VS and VS Code, so highlight → create rule works with **zero extensions**. The extensions only add the richer UI that Roslyn's lightbulb can't show (text prompts, previews, panels). That gives one engine, two thin UIs, and no logic duplicated between them. 0.1.0 kept to this: the extensions add only the webview and IDE glue, and the server is the CLI project.
+**Key decision: put as much as possible inside the analyzer package.** A `CodeRefactoringProvider` shows up in the Ctrl+. menu in *both* VS and VS Code, so highlight → create rule works with **zero extensions**. The extensions only add the richer UI that Roslyn's lightbulb can't show (text prompts, previews, panels). That gives one engine, two thin UIs, and no logic duplicated between them. The extensions add only the webview and IDE glue, and the server is the CLI project.
+
+### 7.1 The server
+
+`sagaro-rules serve` is what the extensions talk to ([protocol.md](protocol.md)). These choices look arbitrary in the code, so here's why they were made. All were measured on `samples/` and eShop (32 projects) before the real server was built.
+
+- **Stdio, not localhost HTTP.** No port, no firewall prompt, and the server dies with the IDE. Stdout belongs to the protocol: the real stream is opened first, then `Console.Out` is pointed at stderr so a stray write can't corrupt a message.
+- **StreamJsonRpc no newer than the one VS ships** (2.26.66 in VS 2026 18.11). The VSIX compiles against VS's own copies of StreamJsonRpc and WebView2 and doesn't ship them.
+- **`initialize` returns at once** and the solution loads in the background; requests wait for it. `workspaceLoaded` always arrives, with `error` set when the load failed, or clients would wait forever.
+- **One immutable `Solution` snapshot**, swapped on each change. After an edit to a widely used eShop file, the first preview takes about 130 ms and the next about 10 ms.
+- **The workspace's `global.json` picks the MSBuild**, as it does for `dotnet build`. A repo that pins an SDK newer than the server's runtime depends on roll-forward.
+- **Never restore or build.** Projects that don't load fully are reported so the user can run `dotnet build`.
+- **Touch the `.csproj`, not `Directory.Build.props`.** VS Code's C# extension only re-reads the rule file glob when a project file changes, and has no "reload project" command. Touches are batched, because a repo rule affects every project.
+- **Projects referenced as analyzers are left out of previews**, since MSBuildWorkspace loads them too.
+- **VS Code forwards its own file events; VS doesn't**, so the server watches the files itself there and does a full refresh if the watcher overflows.
 
 ## 8. Authoring flows
 
@@ -220,7 +232,7 @@ rule:   string.IsNullOrWhiteSpace($value$)  →  $value$.IsBlank()
 
 Constants that differ between the two become the edit. Constants that are the same stay literal. Ambiguous cases (the same sub-expression appears twice) are shown to the user to choose from.
 
-**As built** (`Sagaro.Rules.Core.Inference`):
+How it works (`Sagaro.Rules.Core.Inference`):
 
 1. **Parse.** `RuleInference.Infer(before, after, context?)` parses each side as an expression, else as one or more statements. Bad input, mixed kinds and identical code come back as result values (`Invalid`, `NoChange`), never exceptions.
 2. **Shared code.** Walk *before* top-down. The first expression whose whitespace-normalized text also appears in *after* becomes a placeholder, and the walk doesn't descend into it, so the largest shared expression wins. Literals, constants, types, member names, method groups and the whole snippet never become placeholders. If *after* also uses part of a shared expression on its own (`F(a.B)` → `G(a.B, a)`), that expression is split, so `a` becomes the placeholder. Shared code that appears more than once in *before* uses one placeholder (all occurrences must be equal), and `Ambiguities` lists the other readings.
@@ -235,14 +247,14 @@ Deterministic heuristics run by the CLI (whole solution) and, cheaply, by the an
 
 | Heuristic | Example finding |
 |---|---|
-| **Unused wrapper** | `IsBlank()` just wraps `string.IsNullOrWhiteSpace`, yet 312 call sites call it directly. *(prototype)* |
+| **Unused wrapper** | `IsBlank()` just wraps `string.IsNullOrWhiteSpace`, yet 312 call sites call it directly. |
 | **Inconsistency** | 85% of code uses `string.Empty`, 15% uses `""` → suggest enforcing the majority. Also `.Any()` vs `.Count() > 0`, `UtcNow` vs `Now`. |
 | **Layer leak** | `Contoso.Domain` references `Microsoft.EntityFrameworkCore` in only 2 files → suggest a forbid-in-context rule. |
 | **Known footguns** | Built-in packs (async void, `.Result`, `new HttpClient()`): "you have 14 of these, adopt the rule?" |
 
 Suggestions show counts and are accepted (writes the rule) or **dismissed** (written to `.sagaro/dismissed.yaml` so they don't come back).
 
-**What's built** (`Sagaro.Rules.Core/Discovery`): `DiscoveryRunner.RunAsync` takes a Roslyn `Solution` or a list of `DiscoveryProject`s (plain `Compilation`s) plus `DiscoveryOptions`, and returns `Suggestion`s: a stable id (`<kind>-<16 hex>`, a SHA-256 of the kind and the identifying facts, never counts), a title and one-line explanation, evidence (counts, a summary line, file/line/column/snippet locations) and a ready `RuleDraft`. `DiscoveryReport.ToText/ToMarkdown` formats them for the CLI. Heuristics and default thresholds:
+In code (`Sagaro.Rules.Core/Discovery`): `DiscoveryRunner.RunAsync` takes a Roslyn `Solution` or a list of `DiscoveryProject`s (plain `Compilation`s) plus `DiscoveryOptions`, and returns `Suggestion`s: a stable id (`<kind>-<16 hex>`, a SHA-256 of the kind and the identifying facts, never counts), a title and one-line explanation, evidence (counts, a summary line, file/line/column/snippet locations) and a ready `RuleDraft`. `DiscoveryReport.ToText/ToMarkdown` formats them for the CLI. Heuristics and default thresholds:
 
 | Heuristic | Rule |
 |---|---|
@@ -284,7 +296,7 @@ The bot never commits rules directly. It always opens a PR, because rules are co
 
 Turning on a rule in a big codebase must not produce 2,000 warnings at once. `sagaro-rules baseline SR0001` records the current violations (file + fingerprint of the matched code, so the baseline survives line shifts) in `.sagaro/baseline/SR0001.json`. Baselined hits are reported as `hidden`, and new ones at full severity. The baseline only shrinks, and the CLI prints a burn-down.
 
-**As built:** `sagaro-rules baseline <id> | --all | --update | status` ([cli.md](cli.md#baseline)); the model is `Sagaro.Rules.Core.Baselines`, and the fingerprint is described in [cli.md](cli.md#fingerprints). Not yet: limiting a baseline to a folder (Bookings F9).
+Commands: `sagaro-rules baseline <id> | --all | --update | status` ([cli.md](cli.md#baseline)); the model is `Sagaro.Rules.Core.Baselines`, and the fingerprint is described in [cli.md](cli.md#fingerprints). Not yet: limiting a baseline to a folder (Bookings F9).
 
 ## 11. Testing rules
 
@@ -300,8 +312,6 @@ Turning on a rule in a big codebase must not produce 2,000 warnings at once. `sa
 
 ## 13. Risks and open questions
 
-Updated for 0.1.0. Settled earlier: the PR platform (GitHub) and the name.
-
 | Risk / question | Notes |
 |---|---|
 | Distribution | Which NuGet feed for the package and the CLI tool? **Open.** Until then everything is a local `.nupkg` / `.vsix` in `artifacts/`. |
@@ -309,7 +319,6 @@ Updated for 0.1.0. Settled earlier: the PR platform (GitHub) and the name.
 | PR bot: GitHub App registration and hosting | Built and tested on replayed payloads and a local REST stub; never contacted GitHub. Registering the App, its key and secret, and the host (App Service, Container Apps or a VM) aren't done yet. **Open.** ([pr-bot.md](pr-bot.md#setting-up-a-real-github-app-not-done)) |
 | Dogfood on a real team repo | Bookings is a realistic stand-in, written to the team's standards. Running on a real team repo is deferred. **Open.** |
 | Rule packs | Deferred: format, `SR5000`–`SR8999` block registry, `pack diff`. Many repos vs monorepo decides how much weight they carry. **Open.** |
-| LICENSE | The package declares MIT and the VSIX ships a `LICENSE.txt`, but the repo has no `LICENSE` file. **Confirm.** |
 | A rule's examples are often written as whole methods (Bookings F3) | The examples runner turns an undeclared name into a parameter only when its placeholder has a type; `$x$` examples need a method-shaped snippet. Open: infer a type from use, or at least say so in the failure. |
 | One error-severity rule hides the rest of the build (F5) | `dotnet build` stops at the first project with an error. The CLI already analyzes every project's compilation and sees past it; what's left is docs advice (warnings in rule files, errors through a CI-only `.globalconfig`). |
 | Discovery misses wrappers that fix an argument (F8) | `EqualsIgnoreCase(a, b) => string.Equals(a, b, OrdinalIgnoreCase)` isn't found, because a constant argument disqualifies the wrapper. Open. |
@@ -321,56 +330,11 @@ Updated for 0.1.0. Settled earlier: the PR platform (GitHub) and the name.
 | Pattern language too weak for real rules | Statements, attributes, `require`, `forbid` and `match` lists covered every standard in the Bookings dogfood except F10. Keep collecting. |
 | Diagnostic ID pool size | Thousands of declared descriptors cost little, and 4,999 repo rules is plenty. Packs reserve blocks. |
 
-## 14. Milestones
+## 14. Lessons behind the design
 
-1. **Prototype** *(done)*: engine analyzer, YAML rules, invocation/member/ctor patterns, replace code fix, create-rule refactoring, unused-wrapper discovery, repo + project layers. Verified in VS 2026 and VS Code (see section 15 and `docs/screenshots/prototype/`).
-2. **MVP** *(done)*: rule format v1, `examples` + `sagaro-rules test`, scope include/exclude, baselines, NuGet packaging with `buildTransitive` props (local `.nupkg`). *Rule packs deferred.*
-3. **Authoring UI** *(done)*: VS 2026 and VS Code extensions over a shared webview, with live preview, replacement prompt, before/after inference and the discovery panel.
-4. **Before/after inference + PR bot** *(done, not deployed)*: inference in Core; the GitHub App handles `/rule` commands, suggestion blocks and repetition mining; `sagaro-rules pr-scan` mines from the command line. The App isn't registered or hosted.
-5. **More pattern kinds** *(done)*: expression gaps (`?.`, `await`, operators, literals), statements, attributes, `require` ("must have") and `forbid` (layer rules), `match` lists.
-6. **User store and Claude Code** *(done)*: the `~/.sagaro` store with explicit layers, the store-aware CLI, the MCP server, Claude Code plugin, hooks and skills, store rules in local builds (package and install-local) and in both IDEs. Four stacked PRs.
-7. **Next** *(open)*: a feed and a publisher, the GitHub App live on one repo, dogfood on a team repo, the open Bookings findings (F3, F5, F8–F10), rule packs.
+Found by running the first prototype in VS Code and Visual Studio 2026. Each explains code that would otherwise look like over-engineering.
 
-## 15. What the prototype taught us (2026-12-10)
-
-Tested in VS Code (C# Dev Kit) and Visual Studio 2026 against `samples/`.
-
-| Finding | Status / decision |
-|---|---|
-| Engine, code fix and Ctrl+. "create rule" work **unchanged in VS 2026 and VS Code**, with no extension. | Confirms the architecture in section 7. |
-| Creating a rule from a code action **writes the file correctly in VS Code** (next free id, right folder, no csproj edit). | Good. |
-| **VS Code doesn't pick up a *new* rule file until the project reloads**: the `.sagaro/rules/**` glob isn't re-evaluated when a file appears (edits to existing rule files are fine). Touching the csproj fixes it. | Done in 0.1.0: both extensions touch the affected `.csproj` files after creating a rule. Verified in VS Code and in VS 2026, where a new repo-layer rule shows within seconds. |
-| Roslyn's built-in `BatchFixer` **silently dropped one of three fixes**, because each fix added the same `using` and the edits overlapped. | Fixed: custom fix-all that rewrites a document in one pass and adds each `using` once. Regression test added. |
-| Rewriting to a wrapper can **lose nullable flow analysis**: `string.IsNullOrWhiteSpace` has `[NotNullWhen(false)]` and the team's `IsBlank()` didn't, so the fix produced CS8604. | New discovery check: when a wrapper lacks the wrapped API's nullability attributes, say so (and offer to copy them) before suggesting the rule. |
-| A "Fix All" entry appeared for the one-off "create rule" action. | Fixed: suggestions have their own code fix provider with no Fix All. |
-| C# Dev Kit's test discovery triggers Windows Firewall prompts for `testhost`. | Unrelated to Sagaro Rules, but worth knowing when demoing. |
-
-## 16. Prototype scope (history)
-
-What the prototype had, before the MVP work; section 17 is what's built now.
-
-
-- `src/Sagaro.Rules.Engine`: analyzer, code fix, refactoring, discovery (`SR9000`), config errors (`SR9999`).
-- `samples/`: `Contoso.Orders` with a repo-level `.sagaro/rules/` (ban `DateTime.Now`), a project-level `.sagaro/rules/` (error on `new HttpClient()`), and an `IsBlank()` wrapper for discovery to find.
-- `src/Sagaro.Rules.Core`: the host-independent part (rules, matcher, discovery heuristics, rule file writer) shared with the future CLI, PR bot and extensions.
-- `tests/Sagaro.Rules.Core.Tests` and `tests/Sagaro.Rules.Engine.Tests`: parsing, layering, matching (all call forms), replacement and discovery.
-
-## 17. Built (0.1.0)
-
-**Everything in milestones 1–5 is built, tested and verified in the real tools; nothing is published.** Screenshots of each, from VS Code, VS 2026, the CLI and the PR bot replay, are in [`docs/screenshots/`](screenshots).
-
-| Part | What's there | Docs |
-|---|---|---|
-| Rule format v1 | `match` (expression, statement or attribute; or a list), `replace`, `usings`, `require`, `forbid`, `examples`, `scope`, `enabled`, `helpUrl`; JSON schema for editors | [rule-format.md](rule-format.md), [`schema/`](../schema/sagaro-rule.schema.json) |
-| Engine + Core | Semantic matcher, replace fix with one-pass Fix All, `require` fix, create-rule refactoring, SR9000 discovery, SR9999, baselines honoured as hidden, `CompiledRuleSet` cache (7 µs per compilation) | [diagnostics/](diagnostics/README.md), [performance.md](performance.md) |
-| Package | `Sagaro.Rules`: analyzers + `buildTransitive` wiring, repo root found by walking up to `.git`, verified on Roslyn 4.8 and from a clean consumer | [packaging.md](packaging.md), [releasing.md](releasing.md) |
-| CLI | `sagaro-rules test`, `discover` (accept / dismiss), `fix-all`, `baseline`, `pr-scan`, `serve`, hidden `bench` | [cli.md](cli.md), [protocol.md](protocol.md) |
-| Extensions | VS Code and VS 2026, one shared webview (rule editor with live preview and inference, discovery panel), bundled server, new rules picked up via the csproj touch | [VS Code](../extensions/vscode/README.md), [VS 2026](../extensions/vs/README.md), [webview](../extensions/webview/README.md) |
-| PR bot | GitHub App: `/rule` commands, suggestion blocks, mining; replay tool; contract-tested GitHub port | [pr-bot.md](pr-bot.md) |
-| Rule docs | A generated docs page per rule, and a static docs site with the Sagaro look | [rules/](rules/README.md), [site/](site/README.md) |
-| Samples | Contoso.Orders(.Api), the Bookings dogfood app (10 team rules, 38 pinned diagnostics, CLI output), a package-only consumer | [samples/](../samples/README.md), [Bookings](../samples/Bookings/README.md), [FINDINGS](../samples/Bookings/FINDINGS.md) |
-| User rule store | `~/.sagaro`: global, user repo and user project layers under the repo's, keyed by the origin URL; settings with per-repo overrides; `check`, `list`, `promote`, `adopt`, `export`, `config`, `install-local`; the package and install-local add store rules to local builds; serve protocol v2 | [store.md](store.md), [cli.md](cli.md) |
-| Claude Code | A plugin (this repo is its marketplace) bundling the CLI: `sagaro-rules mcp`, hooks (session rules, pre-PR check, silencing guard, post-edit check), `/sagaro-from-reviews` and `/sagaro-rule` | [claude-code.md](claude-code.md) |
-| Brand | Product icon (set square on heather), Marketplace copy | [icon](../assets/icon/README.md), [`extensions/marketplace/`](../extensions/marketplace) |
-
-What's left is in section 13 and milestone 6.
+- **VS Code doesn't see a new rule file until its project reloads**, though it does see edits to existing ones. That's why both extensions touch the affected `.csproj` files after creating a rule.
+- **Roslyn's `BatchFixer` silently dropped one of three fixes**, because each added the same `using` and the edits overlapped. That's why Fix All is our own: it rewrites a document in one pass and adds each `using` once.
+- **Rewriting to a wrapper can lose nullable flow analysis.** `string.IsNullOrWhiteSpace` has `[NotNullWhen(false)]`; a team's `IsBlank()` often doesn't, so the fix caused CS8604. That's why discovery compares nullability attributes before it suggests a rule.
+- **A "Fix All" entry makes no sense on the one-off "create rule" action**, so suggestions have their own code fix provider without one.

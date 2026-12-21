@@ -2,7 +2,7 @@
 
   <!--
     The sagaro-rules dotnet tool (test, discover, fix-all, baseline, pr-scan, serve) and the server the IDE
-    extensions bundle. Docs: docs/cli.md, docs/protocol.md. Loads solutions with MSBuildWorkspace (docs/spikes/cli-serve.md).
+    extensions bundle. Docs: docs/cli.md, docs/protocol.md. Loads solutions with MSBuildWorkspace (docs/design.md, section 7.1).
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -16,7 +16,7 @@
     <PackageTags>roslyn;analyzers;rules;cli</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageOutputPath>$(MSBuildThisFileDirectory)../../artifacts/packages</PackageOutputPath>
-    <!-- A repo pinning a newer SDK than this runtime still loads (docs/spikes/cli-serve.md, risk 2). -->
+    <!-- A repo pinning a newer SDK than this runtime still loads (docs/design.md, section 7.1). -->
     <RollForward>LatestMajor</RollForward>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>

@@ -10,7 +10,7 @@ public sealed class InitializeParams
 
     public int ProtocolVersion { get; set; } = ProtocolNames.ProtocolVersion;
 
-    /// <summary>VS lets the server watch the disk itself (docs/spikes/cli-serve.md).</summary>
+    /// <summary>VS lets the server watch the disk itself (docs/design.md, section 7.1).</summary>
     public bool WatchFiles { get; set; } = true;
 
     public static InitializeParams ForWorkspace(string workspace) => new() { Workspace = workspace };

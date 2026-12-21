@@ -26,7 +26,7 @@ The build enforces them, so CI fails if they're broken:
 
 - [`.editorconfig`](.editorconfig) and [`Directory.Build.props`](Directory.Build.props): nullable, warnings as errors, `latest-recommended` analyzers, code style in build. Run `dotnet format` before pushing.
 - Package versions live only in [`Directory.Packages.props`](Directory.Packages.props).
-- Tests use xunit.v3 + Shouldly and are named `Given_<context>_When_<action>_Then_<outcome>`.
+- Tests use xunit.v3 + Shouldly and are named `Given_<context>_When_<action>_Then_<outcome>`, and build their data with `A.Rule()` and `TestHost`.
 - TypeScript is strict and linted with Biome.
 - `samples/` stands in for a customer repo and has its own settings on purpose. Leave it outside the main standards.
 

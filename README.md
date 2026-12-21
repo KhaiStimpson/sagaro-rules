@@ -73,7 +73,7 @@ All taken from the real tools on [`samples/Bookings`](samples/Bookings) and `sam
 | **CLI**: every rule's examples pass, and the baseline burn-down | ![sagaro-rules test and baseline status](docs/screenshots/cli-test-and-baseline-status.png) |
 | **PR bot** (replayed webhook): `/rule warn` on a review comment opens a rule PR | ![PR bot replay output for a /rule command](docs/screenshots/prbot-replay-1-rule-command.png) |
 
-More in [`docs/screenshots/`](docs/screenshots). The first prototype's screenshots, taken under the working name "House Rules", are in [`docs/screenshots/prototype/`](docs/screenshots/prototype).
+More in [`docs/screenshots/`](docs/screenshots).
 
 ## Install from a GitHub release
 
@@ -116,8 +116,7 @@ Neither IDE updates the VSIXs by itself; install the next release's files over t
 
 | Page | What's in it |
 |---|---|
-| [design.md](docs/design.md) | Why it exists, the decisions, architecture, milestones, risks |
-| [proof.md](docs/proof.md) | Proof of done: every feature, the tests that cover it and a screenshot of it running |
+| [design.md](docs/design.md) | Why it exists, the decisions, architecture, risks |
 | [rule-format.md](docs/rule-format.md) | Rule format v1: every key, pattern kinds, how matching works, the YAML subset |
 | [diagnostics/](docs/diagnostics/README.md) | What each diagnostic means: [rules](docs/diagnostics/rule.md), [SR9000](docs/diagnostics/SR9000.md), [SR9999](docs/diagnostics/SR9999.md) |
 | [rules/](docs/rules/README.md) | A generated docs page for each of your rules |
@@ -129,7 +128,6 @@ Neither IDE updates the VSIXs by itself; install the next release's files over t
 | [packaging.md](docs/packaging.md) | What's in the package and how rule files reach the analyzer |
 | [releasing.md](docs/releasing.md) | Versioning and cutting a release |
 | [performance.md](docs/performance.md) | Measured cost: per document, on `dotnet build`, and in the server |
-| [spikes/cli-serve.md](docs/spikes/cli-serve.md) | The spike that chose stdio JSON-RPC and the bundled server |
 | [site/](docs/site/README.md) | Builds the diagnostics and rule pages into a static site |
 | [samples/](samples/README.md), [Bookings](samples/Bookings/README.md), [FINDINGS](samples/Bookings/FINDINGS.md) | The sample repos, and what dogfooding the format found |
 | Extensions: [VS Code](extensions/vscode/README.md), [VS 2026](extensions/vs/README.md), [webview](extensions/webview/README.md) | Building, installing, hosting and settings |
@@ -170,9 +168,9 @@ dotnet publish src/Sagaro.Rules.Cli -c Release -p:PublishProfile=server   # arti
 
 The extensions build with npm (`extensions/webview`, `extensions/vscode`) and MSBuild (`extensions/vs`); see their READMEs. CI (`.github/workflows/ci.yml`) runs format, build, tests, pack and consumer verification, `sagaro-rules test` on the samples, and both extensions.
 
-## Coding standards
+## Working on it
 
-Enforced by the build: [`.editorconfig`](.editorconfig) (explicit types, braces, file-scoped namespaces, naming) and [`Directory.Build.props`](Directory.Build.props) (nullable, warnings as errors, `latest-recommended` analyzers, code style in build). Package versions live only in [`Directory.Packages.props`](Directory.Packages.props). Tests use xunit.v3 + Shouldly, are named `Given_<context>_When_<action>_Then_<outcome>`, and build their data with `A.Rule()` and `TestHost`. `samples/` is deliberately outside all of this (its own `.editorconfig` and props), because it stands in for a customer repo.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the standards and how to send a change. [AGENTS.md](AGENTS.md) is the short guide for coding agents: where things live, the commands, and what must not change by accident.
 
 ## Status
 
