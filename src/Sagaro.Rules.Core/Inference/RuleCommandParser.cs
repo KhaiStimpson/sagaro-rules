@@ -36,7 +36,7 @@ public static class RuleCommandParser
         string word = text.Substring(0, end);
         if (word.Length == 0)
         {
-            return RuleCommandParseResult.Failure("Say how severe the rule is: /rule warn|error|info \"message\".");
+            return RuleCommandParseResult.Failure(text, "Say how severe the rule is: /rule warn|error|info \"message\".");
         }
 
         string? severity = word.ToUpperInvariant() switch
@@ -48,25 +48,25 @@ public static class RuleCommandParser
         };
         if (severity is null)
         {
-            return RuleCommandParseResult.Failure($"'{word}' is not a severity; use warn, error or info.");
+            return RuleCommandParseResult.Failure(text, $"'{word}' is not a severity; use warn, error or info.");
         }
 
         string rest = text.Substring(end).Trim();
         if (rest.Length == 0)
         {
-            return RuleCommandParseResult.Failure("Add the message in quotes: /rule " + word + " \"message\".");
+            return RuleCommandParseResult.Failure(text, "Add the message in quotes: /rule " + word + " \"message\".");
         }
 
         string? message = IsOpeningQuote(rest[0]) ? Quoted(rest) : rest;
         if (message is null)
         {
-            return RuleCommandParseResult.Failure("The message has no closing quote.");
+            return RuleCommandParseResult.Failure(text, "The message has no closing quote.");
         }
 
         message = message.Trim();
         return message.Length == 0
-            ? RuleCommandParseResult.Failure("The message is empty.")
-            : RuleCommandParseResult.Success(new RuleCommand(severity, message));
+            ? RuleCommandParseResult.Failure(text, "The message is empty.")
+            : RuleCommandParseResult.Success(text, new RuleCommand(severity, message));
     }
 
     /// <summary>The text between the opening quote and its closing quote (straight or curly), with <c>\"</c> unescaped.</summary>

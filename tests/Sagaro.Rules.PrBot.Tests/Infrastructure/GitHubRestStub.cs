@@ -89,6 +89,12 @@ internal sealed partial class GitHubRestStub(FakeGitHubApi backing, RSA appPubli
                 : created.Error.Kind == GitHubErrorKind.Conflict ? Error(HttpStatusCode.UnprocessableEntity, "Reference already exists") : Error(created.Error);
         }
 
+        if ((m = Regex.Match(rest, "^git/refs/heads/(.+)$")).Success && method == HttpMethod.Delete)
+        {
+            GitHubResult<GitRef> deleted = await backing.DeleteBranchAsync(target, new GitRef(Uri.UnescapeDataString(m.Groups[1].Value), ""), cancellationToken);
+            return deleted.IsSuccess ? new HttpResponseMessage(HttpStatusCode.NoContent) : Error(HttpStatusCode.UnprocessableEntity, "Reference does not exist");
+        }
+
         if (rest == "pulls" && method == HttpMethod.Post)
         {
             JsonNode input = JsonNode.Parse(body!)!;

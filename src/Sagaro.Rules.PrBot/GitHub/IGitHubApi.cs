@@ -21,6 +21,8 @@ public interface IGitHubApi
     /// <summary>Creates <paramref name="branch"/> at <paramref name="sha"/>; a conflict when it already exists.</summary>
     Task<GitHubResult<GitRef>> CreateBranchAsync(GitHubRepo repo, string branch, string sha, CancellationToken cancellationToken);
 
+    Task<GitHubResult<GitRef>> DeleteBranchAsync(GitHubRepo repo, GitRef branch, CancellationToken cancellationToken);
+
     /// <summary>Creates or updates one file on a branch as a new commit.</summary>
     Task<GitHubResult<FileCommit>> PutFileAsync(GitHubRepo repo, string branch, string path, string text, string message, CancellationToken cancellationToken);
 

@@ -195,4 +195,33 @@ public sealed class RuleCommandFlowTests
 
         bot.GitHub.CommittedRule().Match.ShouldBe("new System.ArgumentException($message:string$, $paramName:string$)");
     }
+
+    [Fact]
+    public async Task Given_a_disabled_rule_with_the_same_pattern_When_delivered_Then_a_new_rule_is_still_proposed()
+    {
+        FakeGitHubApi github = PayloadFiles.SeededGitHub();
+        github.Commit("contoso", "orders", "main", new Dictionary<string, string>
+        {
+            [".sagaro/rules/SR0007-no-datetime-now.yaml"] = "id: SR0007\ntitle: \"No DateTime.Now\"\nenabled: false\nmatch: \"System.DateTime.Now\"\n",
+        });
+        await using BotHost bot = await Bot.StartAsync(github);
+
+        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.RuleCommand));
+
+        bot.GitHub.OpenedPullRequests().ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task Given_the_pull_request_cant_be_opened_When_delivered_Then_no_branch_is_left_claiming_the_id()
+    {
+        FakeGitHubApi github = PayloadFiles.SeededGitHub();
+        github.RefusePullRequests = true;
+        await using BotHost bot = await Bot.StartAsync(github);
+        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.RuleCommand));
+
+        github.RefusePullRequests = false;
+        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.RuleCommand));
+
+        bot.GitHub.OpenedPullRequests().ShouldHaveSingleItem().Title.ShouldStartWith("feat(rules): add SR0003 ");
+    }
 }

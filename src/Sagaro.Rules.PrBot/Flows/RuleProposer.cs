@@ -36,7 +36,7 @@ public sealed partial class RuleProposer(IGitHubApi github, IOptions<PrBotOption
         {
             GitHubResult<RepoFile> file = await github.GetFileAsync(repo, entry.Path, baseBranch.Sha, cancellationToken);
             if (file.IsSuccess
-                && RuleParser.Parse(entry.Path, file.Value.Text).Rule is { Kind: RuleKind.Match } existing
+                && RuleParser.Parse(entry.Path, file.Value.Text).Rule is { Kind: RuleKind.Match, Enabled: true } existing
                 && existing.Matches.FirstOrDefault(m => RuleEquivalence.Covers(m, existing.Replace, proposal.Draft.Match, proposal.Draft.Replace)) is { } covering)
             {
                 return new ProposalResult(ProposalStatus.AlreadyExists, Existing: new ExistingRule(RuleIds.Normalize(existing.Id), entry.Path, covering));
@@ -69,12 +69,15 @@ public sealed partial class RuleProposer(IGitHubApi github, IOptions<PrBotOption
         GitHubResult<FileCommit> commit = await github.PutFileAsync(repo, branch, path, yaml, Title(rule), cancellationToken);
         if (!commit.IsSuccess)
         {
+            await github.DeleteBranchAsync(repo, created.Value, cancellationToken);
             return ProposalResult.Failed($"I couldn't commit `{path}`: {commit.Error.Message}");
         }
 
         GitHubResult<PullRequestInfo> pull = await github.OpenPullRequestAsync(repo, new NewPullRequest(Title(rule), proposal.Body(rule), branch, proposal.BaseBranch), cancellationToken);
         if (!pull.IsSuccess)
         {
+            // Left behind, the branch would keep claiming the rule's id.
+            await github.DeleteBranchAsync(repo, created.Value, cancellationToken);
             return ProposalResult.Failed($"I couldn't open the pull request: {pull.Error.Message}");
         }
 

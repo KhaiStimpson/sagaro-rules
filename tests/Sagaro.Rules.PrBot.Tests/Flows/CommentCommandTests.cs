@@ -59,4 +59,12 @@ public sealed class CommentCommandTests
 
         command.Kind.ShouldBe(CommentCommandKind.None);
     }
+
+    [Fact]
+    public void Given_a_command_quoted_inside_a_longer_fence_When_parsed_Then_there_is_no_command()
+    {
+        CommentCommand command = CommentCommand.Parse("````md\n```\n/rule replace\n```\n````");
+
+        command.Kind.ShouldBe(CommentCommandKind.None);
+    }
 }
