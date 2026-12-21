@@ -126,7 +126,7 @@ internal static partial class HookCommand
     private static async Task<JsonObject?> PrePrAsync(CliEnvironment env, StoreSettings settings, RepoIdentity repo, string directory, JsonObject hook, TimeSpan deadline, CancellationToken cancellationToken)
     {
         string mode = settings.PrePr;
-        if (mode == "off" || !IsPullRequestCreation(hook))
+        if (mode == "off")
         {
             return null;
         }
@@ -383,7 +383,7 @@ internal static partial class HookCommand
         }
 
         string path = Path.GetFullPath(file, directory);
-        JsonObject? warm = await HookPipe.CheckAsync(repo.Root, new JsonObject { ["files"] = new JsonArray(path), ["ifReady"] = true }, TimeSpan.FromSeconds(15), cancellationToken);
+        JsonObject? warm = (await HookPipe.AskAsync(repo.Root, new JsonObject { ["files"] = new JsonArray(path), ["ifReady"] = true }, TimeSpan.FromSeconds(15), cancellationToken)).Answer;
         if (warm?["ok"]?.GetValue<bool>() != true || warm["report"].Deserialize<HookReport>(CliJson.Options) is not { } report || report.Findings.Count == 0)
         {
             return null; // no warm server (or nothing found): stay quiet and cheap

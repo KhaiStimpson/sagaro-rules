@@ -16,9 +16,7 @@ internal sealed partial class ChangedLines
         _byFile = byFile;
     }
 
-    /// <summary>Changed files (absolute paths).</summary>
-    public IEnumerable<string> Files => _byFile.Keys;
-
+    /// <summary>True when any line of <paramref name="file"/> was added or changed.</summary>
     public bool Contains(string file) => _byFile.ContainsKey(Path.GetFullPath(file));
 
     /// <summary>True when <paramref name="line"/> (1-based) of <paramref name="file"/> was added or changed (every line of a new file).</summary>

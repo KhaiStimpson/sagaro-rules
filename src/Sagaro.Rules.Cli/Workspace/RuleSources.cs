@@ -85,12 +85,6 @@ internal sealed class RuleSources
     /// <summary>The compiled rules for <paramref name="project"/> (cached on the files' content and layers).</summary>
     public CompiledRuleSet For(Project project) => CompiledRuleSetCache.GetOrCreate(FilesFor(project));
 
-    /// <summary>The compiled rules for <paramref name="project"/> plus one in-memory rule file (a draft being previewed).</summary>
-    public CompiledRuleSet WithDraft(Project project, RuleFile draft) =>
-        CompiledRuleSet.Create(FilesFor(project).Where(f => !string.Equals(f.Path, draft.Path, StringComparison.OrdinalIgnoreCase)).Append(draft));
-
-    /// <summary>The store's baseline and dismissal files for this repo, if any (merged with the repo's own).</summary>
-    public string? StoreBaselineFolder => Store is not null && Repo is not null ? Store.Layout.BaselineFolder(Repo.Key) : null;
-
+    /// <summary>The store's dismissal file for this repo, if any (merged with the repo's own).</summary>
     public string? StoreDismissedFile => Store is not null && Repo is not null ? Store.Layout.DismissedFile(Repo.Key) : null;
 }

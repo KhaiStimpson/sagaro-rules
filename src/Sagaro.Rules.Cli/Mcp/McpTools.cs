@@ -35,11 +35,11 @@ internal sealed class McpTools : IDisposable
     private readonly string _directory;
     private readonly ConcurrentDictionary<string, byte> _previewed = new(StringComparer.Ordinal);
 
-    public McpTools(CliEnvironment env, string directory, SagaroServer? server = null)
+    public McpTools(CliEnvironment env, string directory)
     {
         _env = env;
         _directory = directory;
-        _server = server ?? SagaroServer.StartHeadless(directory, env.Error, env.Store);
+        _server = SagaroServer.StartHeadless(directory, env.Error, env.Store);
     }
 
     /// <summary>The headless server (the hook pipe shares it).</summary>

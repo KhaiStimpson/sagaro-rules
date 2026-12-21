@@ -49,10 +49,6 @@ internal static class HookPipe
         }
     }
 
-    /// <summary>Asks the warm server for a check; null when no server is listening (or it doesn't answer in time).</summary>
-    public static async Task<JsonObject?> CheckAsync(string repoRoot, JsonObject request, TimeSpan timeout, CancellationToken cancellationToken) =>
-        (await AskAsync(repoRoot, request, timeout, cancellationToken)).Answer;
-
     /// <summary>
     /// Asks the warm server for a check, and says what happened: no server to connect to, an answer, no answer within
     /// <paramref name="timeout"/> (or before <paramref name="cancellationToken"/> fired), or a connection that broke.

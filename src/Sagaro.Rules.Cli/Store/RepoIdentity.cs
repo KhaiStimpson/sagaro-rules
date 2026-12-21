@@ -18,8 +18,6 @@ internal sealed record RepoIdentity(string Root, string Key, string? RemoteUrl, 
 
     private static readonly ConcurrentDictionary<string, RepoIdentity> Cache = new(StringComparer.OrdinalIgnoreCase);
 
-    public string Name => RepoKey.NameOf(Key);
-
     /// <summary>The repo <paramref name="directory"/> is in; <paramref name="fallbackRoot"/> when it isn't in a git repo.</summary>
     public static RepoIdentity Resolve(string directory, string? fallbackRoot = null)
     {

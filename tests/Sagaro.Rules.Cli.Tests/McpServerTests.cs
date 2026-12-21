@@ -243,11 +243,11 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         using McpTools tools = new(Env(shop.Repo.Root, shop.Store.Home), shop.Repo.Root);
         await using HookPipeServer pipe = new(tools, shop.Repo.Root);
 
-        JsonObject? answer = await HookPipe.CheckAsync(pipe.Root, new JsonObject { ["files"] = new JsonArray(shop.Repo.PathOf("src/Shop.Web/Logging.cs")) }, TimeSpan.FromMinutes(2), Ct);
+        JsonObject? answer = (await HookPipe.AskAsync(pipe.Root, new JsonObject { ["files"] = new JsonArray(shop.Repo.PathOf("src/Shop.Web/Logging.cs")) }, TimeSpan.FromMinutes(2), Ct)).Answer;
 
         answer!["ok"]!.GetValue<bool>().ShouldBeTrue(answer.ToJsonString());
         answer["report"]!["findings"]!.AsArray().Select(f => f!["ruleId"]!.GetValue<string>()).ShouldBe(["SR4001", "SR4002"]);
-        (await HookPipe.CheckAsync(Path.Combine(pipe.Root, "nowhere"), [], TimeSpan.FromSeconds(1), Ct)).ShouldBeNull();
+        (await HookPipe.AskAsync(Path.Combine(pipe.Root, "nowhere"), [], TimeSpan.FromSeconds(1), Ct)).Status.ShouldBe(PipeStatus.NoServer);
     }
 
     [Fact]
@@ -295,10 +295,10 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         JsonObject request() => new() { ["files"] = new JsonArray(repo.PathOf("src/Shop.Web/Logging.cs")), ["ifReady"] = true };
 
         System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
-        JsonObject? loading = await HookPipe.CheckAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct);
+        JsonObject? loading = (await HookPipe.AskAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct)).Answer;
         watch.Stop();
         await tools.Server.WorkspaceAsync(Ct);
-        JsonObject? loaded = await HookPipe.CheckAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct);
+        JsonObject? loaded = (await HookPipe.AskAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct)).Answer;
 
         loading!["ok"]!.GetValue<bool>().ShouldBeFalse(loading.ToJsonString());
         watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5));
@@ -316,7 +316,7 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
         await using HookPipeServer pipe = new(tools, repo.Root);
 
-        JsonObject? answer = await HookPipe.CheckAsync(pipe.Root, new JsonObject { ["changedSince"] = "origin/main" }, TimeSpan.FromSeconds(60), Ct);
+        JsonObject? answer = (await HookPipe.AskAsync(pipe.Root, new JsonObject { ["changedSince"] = "origin/main" }, TimeSpan.FromSeconds(60), Ct)).Answer;
 
         answer.ShouldNotBeNull();
         answer["report"]!["findings"]!.AsArray().Select(f => f!["ruleId"]!.GetValue<string>()).ShouldBe(["SR0002"]);

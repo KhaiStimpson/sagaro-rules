@@ -17,8 +17,7 @@ internal sealed class LoadedWorkspace : IDisposable
         string root,
         ImmutableHashSet<ProjectId> analyzerOnlyProjects,
         IReadOnlyList<string> diagnostics,
-        IReadOnlyList<string> projectsNotLoaded,
-        TimeSpan loadTime)
+        IReadOnlyList<string> projectsNotLoaded)
     {
         Workspace = workspace;
         Solution = solution;
@@ -27,7 +26,6 @@ internal sealed class LoadedWorkspace : IDisposable
         AnalyzerOnlyProjects = analyzerOnlyProjects;
         Diagnostics = diagnostics;
         ProjectsNotLoaded = projectsNotLoaded;
-        LoadTime = loadTime;
     }
 
     public MSBuildWorkspace Workspace { get; }
@@ -48,8 +46,6 @@ internal sealed class LoadedWorkspace : IDisposable
 
     /// <summary>Projects that didn't load fully (usually: not restored or never built), by file path.</summary>
     public IReadOnlyList<string> ProjectsNotLoaded { get; }
-
-    public TimeSpan LoadTime { get; }
 
     /// <summary>Where the projects' rules come from: the repo, and the user store unless it is off (set after the load).</summary>
     public RuleSources Rules { get; set; } = RuleSources.RepoOnly;

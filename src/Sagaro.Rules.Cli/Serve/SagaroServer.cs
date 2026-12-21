@@ -79,10 +79,10 @@ internal sealed class SagaroServer : IDisposable
     /// The same handlers without a JSON-RPC connection, for <c>sagaro-rules mcp</c>: the workspace loads in the background
     /// and stays warm, and the server watches the files itself (nobody forwards edits). Notifications go nowhere.
     /// </summary>
-    internal static SagaroServer StartHeadless(string workspace, TextWriter log, UserStore? store, string clientName = "mcp")
+    internal static SagaroServer StartHeadless(string workspace, TextWriter log, UserStore? store)
     {
         SagaroServer server = new(new ServerLog(log), store);
-        server.Initialize(new InitializeParams { Workspace = workspace, ClientName = clientName, ProtocolVersion = ProtocolVersion, WatchFiles = true, WarmUp = true });
+        server.Initialize(new InitializeParams { Workspace = workspace, ClientName = "mcp", ProtocolVersion = ProtocolVersion, WatchFiles = true, WarmUp = true });
         return server;
     }
 
@@ -94,10 +94,6 @@ internal sealed class SagaroServer : IDisposable
 
     /// <summary>The current snapshot (files changed since the load included).</summary>
     internal Solution CurrentSolution => _host.Current.Solution;
-
-    /// <summary>Serves until <c>exit</c> or until <paramref name="input"/> ends.</summary>
-    public static async Task<int> RunAsync(Stream input, Stream output, TextWriter log, CancellationToken cancellationToken) =>
-        await RunAsync(input, output, log, store: null, cancellationToken);
 
     /// <summary>Serves until <c>exit</c> or until <paramref name="input"/> ends, with <paramref name="store"/>'s rules (null: repo rules only).</summary>
     public static async Task<int> RunAsync(Stream input, Stream output, TextWriter log, UserStore? store, CancellationToken cancellationToken)
@@ -392,7 +388,6 @@ internal sealed class SagaroServer : IDisposable
         LoadedWorkspace workspace = await ReadyAsync(cancellationToken);
         Dictionary<string, RuleSummary> byPath = new(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, RuleFileError> errors = new(StringComparer.Ordinal);
-        HashSet<string> projectDirectories = new(workspace.ProjectsIn(_host.Current.Solution).Select(p => Path.GetDirectoryName(p.FilePath) ?? "").Select(d => d.Replace('\\', '/').TrimEnd('/')), StringComparer.OrdinalIgnoreCase);
         foreach (Project project in workspace.ProjectsIn(_host.Current.Solution))
         {
             IReadOnlyList<RuleFile> files = SeesStore ? workspace.Rules.FilesFor(project) : ProjectRules.FilesFor(project);
