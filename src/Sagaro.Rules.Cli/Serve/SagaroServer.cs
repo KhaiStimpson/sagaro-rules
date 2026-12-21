@@ -287,20 +287,7 @@ internal sealed class SagaroServer : IDisposable
             {
                 foreach (Wrapper wrapper in WrapperDetector.FindWrappersOf(method, model.Compilation, cancellationToken).Take(1))
                 {
-                    RuleDraft replace = new()
-                    {
-                        Title = WrapperMessages.RuleTitle(wrapper),
-                        Message = $"Use {wrapper.Replace} instead of {wrapper.WrappedDisplay}",
-                        Match = wrapper.Match,
-                        Replace = wrapper.Replace,
-                        CreatedFrom = from,
-                    };
-                    if (wrapper.Usings.Length > 0)
-                    {
-                        replace.Usings.Add(wrapper.Usings);
-                    }
-
-                    options.Add(new DraftOption { Label = $"Replace with {wrapper.Replace.Replace("$", "", StringComparison.Ordinal)} everywhere", Draft = ProtocolMapper.FromDraft(replace) });
+                    options.Add(new DraftOption { Label = $"Replace with {wrapper.Replace.Replace("$", "", StringComparison.Ordinal)} everywhere", Draft = ProtocolMapper.FromDraft(wrapper.ToDraft(from)) });
                 }
             }
 

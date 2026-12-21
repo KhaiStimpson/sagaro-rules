@@ -80,19 +80,7 @@ internal static class UnusedWrapperDiscovery
         string explanation = $"{where} still {(calls.Count == 1 ? "calls" : "call")} it directly."
             + (gaps.Count == 0 ? "" : $" Accept it, but first copy {WrapperMessages.CopyList(gaps)}, or the rewritten calls will get nullable warnings (CS8604).");
 
-        RuleDraft draft = new()
-        {
-            Title = WrapperMessages.RuleTitle(wrapper),
-            Message = $"Use {wrapper.Replace} instead of {wrapper.WrappedDisplay}",
-            Match = wrapper.Match,
-            Replace = wrapper.Replace,
-            CreatedFrom = "discovery (unused wrapper)",
-        };
-        if (wrapper.Usings.Length > 0)
-        {
-            draft.Usings.Add(wrapper.Usings);
-        }
-
+        RuleDraft draft = wrapper.ToDraft(WrapperMessages.UnusedWrapperOrigin);
         foreach (string name in scope?.Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal) ?? Enumerable.Empty<string>())
         {
             draft.ScopeProjects.Add(name);

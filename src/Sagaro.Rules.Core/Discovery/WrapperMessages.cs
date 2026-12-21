@@ -1,3 +1,5 @@
+using Sagaro.Rules.Core.Authoring;
+
 namespace Sagaro.Rules.Core.Discovery;
 
 /// <summary>The sentences the CLI and the SR9000 analyzer both use for wrapper findings, so they read the same.</summary>
@@ -6,8 +8,8 @@ public static class WrapperMessages
     /// <summary><c>string.IsNullOrWhiteSpace</c>: the wrapped API without the negation.</summary>
     public static string Api(Wrapper wrapper) => wrapper.WrappedDisplay.TrimStart('!');
 
-    /// <summary><c>Use IsBlank() instead of string.IsNullOrWhiteSpace</c>.</summary>
-    public static string RuleTitle(Wrapper wrapper) => $"Use {wrapper.WrapperMethod.Name}() instead of {wrapper.WrappedDisplay}";
+    /// <summary><see cref="RuleDraft.CreatedFrom"/> of a rule made from an unused-wrapper suggestion.</summary>
+    public const string UnusedWrapperOrigin = "discovery (unused wrapper)";
 
     /// <summary><c>IsBlank() wraps string.IsNullOrWhiteSpace(), but 2 call sites</c>.</summary>
     public static string Bypassed(Wrapper wrapper, int count) =>

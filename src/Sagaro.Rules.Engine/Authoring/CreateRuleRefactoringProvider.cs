@@ -101,20 +101,7 @@ public sealed class CreateRuleRefactoringProvider : CodeRefactoringProvider
         {
             foreach (Wrapper wrapper in WrapperDetector.FindWrappersOf(method, model.Compilation, cancellationToken).Take(1))
             {
-                RuleDraft draft = new()
-                {
-                    Title = $"Use {wrapper.WrapperMethod.Name}() instead of {wrapper.WrappedDisplay}",
-                    Message = $"Use {wrapper.Replace} instead of {wrapper.WrappedDisplay}",
-                    Match = wrapper.Match,
-                    Replace = wrapper.Replace,
-                    CreatedFrom = from,
-                };
-                if (wrapper.Usings.Length > 0)
-                {
-                    draft.Usings.Add(wrapper.Usings);
-                }
-
-                yield return ($"replace with {wrapper.Replace.Replace("$", "")} everywhere", draft);
+                yield return ($"replace with {wrapper.Replace.Replace("$", "")} everywhere", wrapper.ToDraft(from));
             }
         }
     }

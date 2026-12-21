@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using Sagaro.Rules.Core.Authoring;
 
 namespace Sagaro.Rules.Core.Discovery;
 
@@ -33,4 +34,23 @@ public sealed class Wrapper
     public string WrappedDisplay => (Negated ? "!" : "") + Wrapped.ContainingType.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) + "." + Wrapped.Name;
 
     public string Usings => WrapperMethod.ContainingNamespace.IsGlobalNamespace ? "" : WrapperMethod.ContainingNamespace.ToDisplayString();
+
+    /// <summary>The rule that replaces calls to the wrapped API with the wrapper.</summary>
+    public RuleDraft ToDraft(string createdFrom)
+    {
+        RuleDraft draft = new()
+        {
+            Title = $"Use {WrapperMethod.Name}() instead of {WrappedDisplay}",
+            Message = $"Use {Replace} instead of {WrappedDisplay}",
+            Match = Match,
+            Replace = Replace,
+            CreatedFrom = createdFrom,
+        };
+        if (Usings.Length > 0)
+        {
+            draft.Usings.Add(Usings);
+        }
+
+        return draft;
+    }
 }
