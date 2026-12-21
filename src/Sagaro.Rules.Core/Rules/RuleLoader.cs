@@ -10,7 +10,8 @@ namespace Sagaro.Rules.Core.Rules;
 /// Finds rule files and resolves layering. Every file has a layer (<see cref="RuleLayer"/>, docs/store.md): global,
 /// user repo and user project in the user store, then repo and project in the repo. When two layers define the same
 /// id, the higher layer wins, so the repo overrides the store; among in-repo files the deepest <c>.sagaro</c> folder
-/// wins (a project's <c>.sagaro/rules/</c> overrides <c>src</c>'s, which overrides the root's). A file loaded without a layer gets one from its path: a <c>.sagaro/rules/</c> folder at the shallowest depth
+/// wins (a project's <c>.sagaro/rules/</c> overrides <c>src</c>'s, which overrides the root's). A file loaded without
+/// a layer gets one from its path: a <c>.sagaro/rules/</c> folder at the shallowest depth
 /// is the repo layer, deeper ones are project layers. A winning file that is broken (or claims an id another file at
 /// its layer also claims) switches the id off. A store rule that is the same rule as an in-repo rule is skipped.
 /// </summary>
