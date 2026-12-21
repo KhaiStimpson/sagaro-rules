@@ -3,7 +3,6 @@
  * host's hover says exactly what the rules list says.
  */
 import type { RuleSummary } from "../protocol/types";
-import { splitPath } from "./paths";
 
 export type RuleStatusKind = "runs" | "partly" | "overridden" | "shadowed" | "off" | "nowhere";
 
@@ -32,11 +31,6 @@ export function ruleStatus(rule: RuleSummary): RuleStatus {
   if (projects.length === 0) return { kind: "nowhere", text: "Runs in no project (check its scope)" };
   if (winner) return { kind: "partly", text: "Runs; overridden by", by: winner, after: " in other projects" };
   return { kind: "runs", text: "Runs" };
-}
-
-/** The status as one line of plain text, naming the winning file by its file name. */
-export function statusLine(status: RuleStatus): string {
-  return status.by ? `${status.text} ${splitPath(status.by).name}${status.after ?? ""}` : status.text;
 }
 
 /** Sagaro rule ids a diagnostic can carry: SR0001–SR4999 (SR9xxx are discovery and file problems). */

@@ -81,10 +81,6 @@ export class WebviewRouter {
     private readonly host: RouterHost,
   ) {}
 
-  get isReady(): boolean {
-    return this.ready;
-  }
-
   /** A message from the webview (untrusted until checked). */
   receive(raw: unknown): void {
     if (this.disposed || !isRecord(raw)) return;

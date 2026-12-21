@@ -92,10 +92,6 @@ export class PanelManager implements vscode.Disposable {
     for (const { router } of this.panels.values()) router.notify(method, params);
   }
 
-  get openCount(): number {
-    return this.panels.size;
-  }
-
   /**
    * Sends one request through the same bridge a panel uses, without a page: for the integration
    * tests, so `createRule` takes the real path (router → ruleCreated → csproj touch).

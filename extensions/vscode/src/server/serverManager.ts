@@ -181,10 +181,6 @@ export class ServerManager {
     }
   }
 
-  get isRunning(): boolean {
-    return this.running !== undefined && this.status !== "failed" && this.status !== "stopped";
-  }
-
   private async ready(): Promise<RpcChannel> {
     if (this.starting) await this.starting;
     const running = this.running;

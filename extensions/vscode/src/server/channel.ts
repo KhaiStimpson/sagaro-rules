@@ -25,7 +25,6 @@ export const ErrorCodes = {
   /** JSON-RPC internal error. */
   internal: -32603,
   methodNotFound: -32601,
-  invalidParams: -32602,
   /** LSP's RequestCancelled. */
   cancelled: -32800,
   /** Ours: the server isn't running. */
