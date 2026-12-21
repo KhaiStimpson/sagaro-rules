@@ -41,6 +41,9 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
 
     public IReadOnlyList<FakeGitHubActivity> ActivityOf(FakeGitHubActivityKind kind) => [.. Activity.Where(a => a.Kind == kind)];
 
+    /// <summary>Makes <see cref="OpenPullRequestAsync"/> fail, as when the App may not open pull requests.</summary>
+    public bool RefusePullRequests { get; set; }
+
     public void AddRepository(string owner, string name, string defaultBranch = "main")
     {
         lock (_gate)
@@ -173,6 +176,16 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
         }
     }
 
+    public Task<GitHubResult<GitRef>> DeleteBranchAsync(GitHubRepo repo, GitRef branch, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            return Done(Find(repo) is { } r && r.Branches.Remove(branch.Name)
+                ? GitHubResult<GitRef>.Success(branch)
+                : GitHubResult<GitRef>.Failure(GitHubErrorKind.NotFound, $"No branch {branch.Name} in {repo.FullName}."));
+        }
+    }
+
     public Task<GitHubResult<FileCommit>> PutFileAsync(GitHubRepo repo, string branch, string path, string text, string message, CancellationToken cancellationToken)
     {
         lock (_gate)
@@ -201,6 +214,11 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
             if (!r.Branches.TryGetValue(request.Head, out string? headSha) || !r.Branches.TryGetValue(request.Base, out string? baseSha))
             {
                 return Done(GitHubResult<PullRequestInfo>.Failure(GitHubErrorKind.Invalid, $"{request.Head} or {request.Base} is not a branch of {repo.FullName}."));
+            }
+
+            if (RefusePullRequests)
+            {
+                return Done(GitHubResult<PullRequestInfo>.Failure(GitHubErrorKind.Forbidden, "Resource not accessible by integration"));
             }
 
             if (r.Pulls.Any(p => p.Head == request.Head && !p.Merged))

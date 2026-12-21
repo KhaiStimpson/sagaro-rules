@@ -54,7 +54,7 @@ internal sealed class SagaroServer : IDisposable
     private InitializeParams? _initialize;
     private ServeFileWatcher? _watcher;
     private ServeFileWatcher? _storeWatcher;
-    private int _reloading;
+    private int _reloadsWanted;
 
     private readonly UserStore? _store;
 
@@ -159,6 +159,8 @@ internal sealed class SagaroServer : IDisposable
         _log.Info("shutdown");
         _watcher?.Dispose();
         _watcher = null;
+        _storeWatcher?.Dispose();
+        _storeWatcher = null;
         return null;
     }
 
@@ -536,9 +538,9 @@ internal sealed class SagaroServer : IDisposable
     }
 
     [JsonRpcMethod("validateRule", UseSingleObjectParameterDeserialization = true)]
-    public async Task<ValidateRuleResult> ValidateRuleAsync(ValidateRuleParams parameters, CancellationToken cancellationToken)
+    public ValidateRuleResult ValidateRule(ValidateRuleParams parameters, CancellationToken cancellationToken)
     {
-        string root = _host.Loaded.IsCompletedSuccessfully ? (await _host.Loaded.ConfigureAwait(false)).Root : Directory.GetCurrentDirectory();
+        string root = _host.Loaded.IsCompletedSuccessfully ? _host.Workspace.Root : Directory.GetCurrentDirectory();
         cancellationToken.ThrowIfCancellationRequested();
         DraftRule draft = DraftRule.Create(parameters.Rule, root);
         return new ValidateRuleResult { Valid = draft.Errors.Count == 0, Errors = [.. draft.Errors], Warnings = [.. draft.Warnings], Content = draft.File.Text };
@@ -618,7 +620,8 @@ internal sealed class SagaroServer : IDisposable
 
         try
         {
-            return await _host.Loaded.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await _host.Loaded.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return _host.Workspace;
         }
         catch (WorkspaceLoadException e)
         {
@@ -732,11 +735,23 @@ internal sealed class SagaroServer : IDisposable
     /// <summary>Reloads the projects in the background (a project file changed, or the watcher overflowed).</summary>
     private async Task ReloadAsync(string reason)
     {
-        if (!_host.Loaded.IsCompletedSuccessfully || Interlocked.Exchange(ref _reloading, 1) == 1)
+        // One reload at a time: a change during a reload might have come too late for it, so it gets another one after.
+        if (!_host.Loaded.IsCompletedSuccessfully || Interlocked.Increment(ref _reloadsWanted) > 1)
         {
             return;
         }
 
+        int handled;
+        do
+        {
+            handled = Volatile.Read(ref _reloadsWanted);
+            await ReloadOnceAsync(reason).ConfigureAwait(false);
+        }
+        while (!_lifetime.IsCancellationRequested && Interlocked.Add(ref _reloadsWanted, -handled) > 0);
+    }
+
+    private async Task ReloadOnceAsync(string reason)
+    {
         try
         {
             LoadedWorkspace current = _host.Workspace;
@@ -756,9 +771,9 @@ internal sealed class SagaroServer : IDisposable
         {
             // Shutting down.
         }
-        finally
+        catch (Exception e)
         {
-            Interlocked.Exchange(ref _reloading, 0);
+            _log.Error("reload failed: " + e);
         }
     }
 

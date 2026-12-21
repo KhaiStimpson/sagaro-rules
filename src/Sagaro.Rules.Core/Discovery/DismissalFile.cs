@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Sagaro.Rules.Core.Rules;
+using Sagaro.Rules.Core.Yaml;
 
 namespace Sagaro.Rules.Core.Discovery;
 
@@ -30,9 +31,8 @@ public static class DismissalFile
         Dictionary<string, string>? current = null;
         foreach (string rawLine in text.Split('\n'))
         {
-            string line = StripComment(rawLine.TrimEnd('\r'));
-            string trimmed = line.Trim();
-            if (trimmed.Length == 0)
+            string trimmed = rawLine.Trim();
+            if (trimmed.Length == 0 || trimmed[0] == '#')
             {
                 continue;
             }
@@ -42,7 +42,7 @@ public static class DismissalFile
                 Flush(current, entries);
                 current = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 trimmed = trimmed.Substring(1).Trim();
-                if (trimmed.Length == 0)
+                if (trimmed.Length == 0 || trimmed[0] == '#')
                 {
                     continue;
                 }
@@ -54,7 +54,7 @@ public static class DismissalFile
                 continue;
             }
 
-            current[trimmed.Substring(0, colon).Trim()] = Unquote(trimmed.Substring(colon + 1).Trim());
+            current[trimmed.Substring(0, colon).Trim()] = YamlReader.ReadInlineScalar(trimmed.Substring(colon + 1));
         }
 
         Flush(current, entries);
@@ -126,39 +126,5 @@ public static class DismissalFile
             DismissedBy = fields.TryGetValue("dismissedBy", out string? by) ? by : null,
             Reason = fields.TryGetValue("reason", out string? reason) ? reason : null,
         });
-    }
-
-    private static string StripComment(string line)
-    {
-        char? quote = null;
-        for (int i = 0; i < line.Length; i++)
-        {
-            char c = line[i];
-            if (quote is null && (c == '"' || c == '\''))
-            {
-                quote = c;
-            }
-            else if (quote == c && (c != '"' || line[i - 1] != '\\'))
-            {
-                quote = null;
-            }
-            else if (quote is null && c == '#' && (i == 0 || char.IsWhiteSpace(line[i - 1])))
-            {
-                return line.Substring(0, i);
-            }
-        }
-
-        return line;
-    }
-
-    private static string Unquote(string value)
-    {
-        if (value.Length >= 2 && (value[0] == '"' || value[0] == '\'') && value[value.Length - 1] == value[0])
-        {
-            string inner = value.Substring(1, value.Length - 2);
-            return value[0] == '"' ? inner.Replace("\\\"", "\"") : inner.Replace("''", "'");
-        }
-
-        return value;
     }
 }

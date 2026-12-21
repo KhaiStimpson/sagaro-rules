@@ -376,6 +376,15 @@ internal sealed class YamlReader
         return YamlValue.Scalar(result);
     }
 
+    /// <summary>The value after <c>key:</c> on one line, unquoted and without its comment; text that isn't valid YAML comes back as written.</summary>
+    internal static string ReadInlineScalar(string text)
+    {
+        string value = text.Trim();
+        return value.Length > 0 && value[0] is '"' or '\''
+            ? new YamlReader("").ReadQuoted(value, 0, out _) ?? value
+            : StripComment(value).Trim();
+    }
+
     /// <summary>Parses a quoted scalar at the start of <paramref name="s"/>; null (and a problem) when it isn't closed.</summary>
     private string? ReadQuoted(string s, int line, out string trailing)
     {

@@ -41,7 +41,7 @@ internal sealed partial class ChangedLines
             return (null, $"'{reference}' isn't a commit or branch git knows here ({mergeBase.Message}). Try origin/main, or fetch it first.");
         }
 
-        ProcessResult diff = await ProcessRunner.GitAsync(root, cancellationToken, "-c", "core.quotepath=off", "diff", "--unified=0", "--no-color", "--no-ext-diff", "--diff-filter=AMR", mergeBase.Output.Trim()).ConfigureAwait(false);
+        ProcessResult diff = await ProcessRunner.GitAsync(root, cancellationToken, "-c", "core.quotepath=off", "diff", "--unified=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMR", mergeBase.Output.Trim()).ConfigureAwait(false);
         ProcessResult untracked = await ProcessRunner.GitAsync(root, cancellationToken, "-c", "core.quotepath=off", "ls-files", "--others", "--exclude-standard").ConfigureAwait(false);
         Dictionary<string, HashSet<int>?> byFile = Parse(root, diff.Output);
         foreach (string file in untracked.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -66,7 +66,7 @@ internal sealed partial class ChangedLines
             string line = raw.TrimEnd('\r');
             if (line.StartsWith("+++ ", StringComparison.Ordinal))
             {
-                string name = line[4..];
+                string name = line[4..].TrimEnd('\t'); // git ends a name that has spaces with a tab
                 if (name == "/dev/null")
                 {
                     current = null;

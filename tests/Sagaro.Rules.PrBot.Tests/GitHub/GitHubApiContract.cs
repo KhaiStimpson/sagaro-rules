@@ -99,6 +99,17 @@ public abstract class GitHubApiContract
     }
 
     [Fact]
+    public async Task Given_a_branch_When_deleted_Then_it_is_gone()
+    {
+        (IGitHubApi api, string mainSha) = Arrange();
+        GitHubResult<GitRef> branch = await api.CreateBranchAsync(Repo, "sagaro-rules/SR0002-x", mainSha, Cancel);
+
+        (await api.DeleteBranchAsync(Repo, branch.Value!, Cancel)).IsSuccess.ShouldBeTrue();
+
+        (await api.ListBranchesAsync(Repo, "sagaro-rules/", Cancel)).Value.ShouldNotBeNull().ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Given_a_new_branch_from_a_commit_When_read_Then_it_has_that_commit_s_files()
     {
         (IGitHubApi api, string mainSha) = Arrange();

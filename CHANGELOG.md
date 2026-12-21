@@ -4,6 +4,17 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Fixed
+
+- The "create rule" lightbulb writes repo rules to the root the package reads, not to a nested folder that has a `Directory.Build.props`.
+- Editing a rule in VS Code no longer loses `require`, `forbid` or `enabled` when its tab is hidden and shown again, and opening the editor for something new no longer shows the previous draft.
+- Dismissing a suggestion no longer multiplies the backslashes in `dismissed.yaml`.
+- `serve` and `mcp` use the reloaded projects after a project file changes, and reload again when one changes during a reload.
+- MCP `fix_all` keeps a file's byte order mark.
+- `check --changed-since` and the pre-PR check see files with spaces in their path, and work with git's `diff.mnemonicPrefix`.
+- PR bot: ignores `/rule` inside nested code fences, replies when GitHub times out, no longer counts disabled rules as covering a request, and deletes its branch when a pull request can't be opened.
+- Visual Studio: the rule editor no longer opens with the previous solution's projects or draft.
+
 ## [0.1.0] - 2026-12-16
 
 The first public release. Sagaro Rules turns a recurring code review comment into a C# diagnostic: write a rule once as a YAML file in `.sagaro/rules/`, and a Roslyn analyzer flags the pattern in Visual Studio 2026, VS Code and `dotnet build`, with a code fix when the rule has a replacement. A CLI, extensions for both IDEs and a Claude Code plugin help you write, test and discover rules.

@@ -58,7 +58,7 @@ export async function afterRuleCreated(
   const count = plural(event.projectsToReload.length, "project");
   deps.info(
     event.origin === "editor"
-      ? `Created ${event.id}. Reloading ${count} so the new rule runs…`
+      ? `Saved ${event.id}. Reloading ${count} so the rule runs…`
       : `New rule ${event.id}. Reloading ${count} so it runs…`,
   );
   const report = await deps.touch(event.projectsToReload);

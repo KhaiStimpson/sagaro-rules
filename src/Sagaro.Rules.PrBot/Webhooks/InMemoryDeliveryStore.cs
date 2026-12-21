@@ -7,7 +7,7 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
 
     private readonly Lock _gate = new();
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
-    private readonly Queue<string> _order = new();
+    private Queue<string> _order = new();
 
     public Task<bool> TryRecordAsync(string deliveryId, CancellationToken cancellationToken)
     {
@@ -32,7 +32,11 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
     {
         lock (_gate)
         {
-            _seen.Remove(deliveryId);
+            if (_seen.Remove(deliveryId))
+            {
+                _order = new Queue<string>(_order.Where(id => id != deliveryId));
+            }
+
             return Task.CompletedTask;
         }
     }

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Http.Headers;
+using System.Text.Json;
 
 namespace Sagaro.Rules.PrBot.GitHub;
 
@@ -41,9 +42,13 @@ public sealed class GitHubAppTokenSource(IHttpClientFactory httpClients, GitHubA
             _tokens[installationId] = token;
             return GitHubResult<string>.Success(token.Token);
         }
-        catch (HttpRequestException)
+        catch (Exception e) when (GitHubRestApi.IsUnreachable(e, cancellationToken))
         {
             return GitHubResult<string>.Failure(GitHubErrorKind.Unavailable, "GitHub could not be reached for an installation token.");
+        }
+        catch (JsonException)
+        {
+            return GitHubResult<string>.Failure(GitHubErrorKind.Invalid, "GitHub returned an installation token the bot doesn't understand.");
         }
     }
 }

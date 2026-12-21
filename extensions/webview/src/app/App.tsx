@@ -10,7 +10,7 @@ import { describeError } from "../ui/describeError";
 import { ErrorCallout } from "../ui/ErrorCallout";
 import { CapabilitiesContext, useHostCapabilities } from "./capabilities";
 import type { PersistedState } from "./persisted";
-import { parsePersisted } from "./persisted";
+import { parsePersisted, viewKey } from "./persisted";
 import { StatusStrip } from "./StatusStrip";
 import { useServerState } from "./useServerState";
 
@@ -41,7 +41,7 @@ const BACK_LABELS: Record<BackTo, string> = {
 };
 
 function initialScreen(initial: InitialState, persisted: PersistedState | undefined): Screen {
-  if (persisted) {
+  if (persisted && (persisted.requested ?? viewKey(initial.view)) === viewKey(initial.view)) {
     const screen: Screen = { state: persisted.view, key: 0, direction: "none" };
     if (persisted.form) screen.savedForm = persisted.form;
     return screen;
@@ -57,12 +57,14 @@ export function App({ client, initial }: AppProps) {
   const [openError, setOpenError] = useState<string | undefined>(undefined);
   const server = useServerState(client, initial.server);
   const capabilities = useHostCapabilities(client, initial.capabilities);
+  const requested = useRef(viewKey(initial.view));
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
-    const off = client.onNotification("host/navigate", (state) =>
-      setScreen((s) => ({ state, key: s.key + 1, direction: "none" })),
-    );
+    const off = client.onNotification("host/navigate", (state) => {
+      requested.current = viewKey(state);
+      setScreen((s) => ({ state, key: s.key + 1, direction: "none" }));
+    });
     // Subscribed: the host may now send notifications.
     client.notify("ready", null);
     return off;
@@ -71,7 +73,10 @@ export function App({ client, initial }: AppProps) {
   const persist = useCallback(
     (state: PersistedState) => {
       clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => client.saveState(state), SAVE_DELAY_MS);
+      saveTimer.current = setTimeout(
+        () => client.saveState({ ...state, requested: requested.current }),
+        SAVE_DELAY_MS,
+      );
     },
     [client],
   );

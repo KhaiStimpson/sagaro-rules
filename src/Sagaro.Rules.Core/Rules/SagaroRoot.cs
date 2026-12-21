@@ -59,7 +59,7 @@ public static class SagaroRoot
     }
 
     /// <summary>A <c>.git</c> folder, or a <c>.git</c> file in a worktree or submodule.</summary>
-    private static bool HasGit(string directory)
+    internal static bool HasGit(string directory)
     {
         string git = Path.Combine(directory, ".git");
         return Directory.Exists(git) || File.Exists(git);

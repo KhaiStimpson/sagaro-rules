@@ -29,6 +29,9 @@ public sealed partial class GitHubRestApi(IHttpClientFactory httpClients, IInsta
     public Task<GitHubResult<GitRef>> CreateBranchAsync(GitHubRepo repo, string branch, string sha, CancellationToken cancellationToken) =>
         SendAsync(repo, HttpMethod.Post, Repo(repo, "git/refs"), new CreateRefRequest("refs/heads/" + branch, sha), ReadBranchAsync, cancellationToken);
 
+    public Task<GitHubResult<GitRef>> DeleteBranchAsync(GitHubRepo repo, GitRef branch, CancellationToken cancellationToken) =>
+        SendAsync(repo, HttpMethod.Delete, Repo(repo, $"git/refs/heads/{Path(branch.Name)}"), null, (_, _) => Task.FromResult(branch), cancellationToken);
+
     public async Task<GitHubResult<FileCommit>> PutFileAsync(GitHubRepo repo, string branch, string path, string text, string message, CancellationToken cancellationToken)
     {
         GitHubResult<RepoFile> existing = await GetFileAsync(repo, path, branch, cancellationToken);
@@ -83,6 +86,10 @@ public sealed partial class GitHubRestApi(IHttpClientFactory httpClients, IInsta
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("sagaro-rules-bot", "0.1"));
     }
+
+    /// <summary>A failed connection, or HttpClient's timeout (a cancellation the caller didn't ask for).</summary>
+    internal static bool IsUnreachable(Exception exception, CancellationToken cancellationToken) =>
+        exception is HttpRequestException || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested);
 
     internal static async Task<GitHubError> ErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
@@ -202,7 +209,7 @@ public sealed partial class GitHubRestApi(IHttpClientFactory httpClients, IInsta
 
             return GitHubResult<T>.Success(await read(response, cancellationToken));
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (IsUnreachable(exception, cancellationToken))
         {
             LogUnreachable(logger, exception, method.Method);
             return GitHubResult<T>.Failure(GitHubErrorKind.Unavailable, "GitHub could not be reached.");

@@ -99,7 +99,7 @@ internal sealed class McpTools : IDisposable
                 "explain_rule" => Explain(Required(args, "id")),
                 "preview_matches" => await PreviewAsync(args, cancellationToken).ConfigureAwait(false),
                 "infer_rule" => await InferAsync(args, cancellationToken).ConfigureAwait(false),
-                "validate_rule" => await _server.ValidateRuleAsync(new ValidateRuleParams { Rule = DraftOf(args) }, cancellationToken).ConfigureAwait(false),
+                "validate_rule" => _server.ValidateRule(new ValidateRuleParams { Rule = DraftOf(args) }, cancellationToken),
                 "run_examples" => await _server.RunExamplesAsync(new RunExamplesParams { Rule = DraftOf(args), ProjectPath = args["projectPath"]?.GetValue<string>() }, cancellationToken).ConfigureAwait(false),
                 "create_rule" => await CreateAsync(args, cancellationToken).ConfigureAwait(false),
                 "discover" => await _server.DiscoverAsync(new DiscoverParams { Kinds = args["kinds"] is JsonArray k ? [.. k.Select(x => x!.GetValue<string>())] : null }, cancellationToken).ConfigureAwait(false),

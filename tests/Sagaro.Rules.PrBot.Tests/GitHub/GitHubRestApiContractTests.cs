@@ -20,4 +20,24 @@ public sealed class GitHubRestApiContractTests : GitHubApiContract, IDisposable
         GitHubAppTokenSource tokens = new(http, new GitHubAppCredentials(AppId, _key), time);
         return new GitHubRestApi(http, tokens, NullLogger<GitHubRestApi>.Instance);
     }
+
+    [Fact]
+    public async Task Given_github_doesnt_answer_in_time_When_called_Then_the_result_is_unavailable()
+    {
+        FakeGitHubApi backing = new();
+        StubHttpClientFactory reachable = new(new GitHubRestStub(backing, _key, AppId, TimeProvider.System));
+        StubHttpClientFactory slow = new(new TimingOutHandler());
+        GitHubAppTokenSource tokens = new(reachable, new GitHubAppCredentials(AppId, _key), TimeProvider.System);
+        GitHubAppTokenSource slowTokens = new(slow, new GitHubAppCredentials(AppId, _key), TimeProvider.System);
+
+        (await new GitHubRestApi(slow, tokens, NullLogger<GitHubRestApi>.Instance).ListBranchesAsync(Repo, "x", Cancel)).Error!.Kind.ShouldBe(GitHubErrorKind.Unavailable);
+        (await slowTokens.GetTokenAsync(Repo.InstallationId, Cancel)).Error!.Kind.ShouldBe(GitHubErrorKind.Unavailable);
+    }
+
+    /// <summary>What HttpClient throws when its timeout passes.</summary>
+    private sealed class TimingOutHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new TaskCanceledException("timed out", new TimeoutException());
+    }
 }

@@ -1,4 +1,4 @@
-import type { ViewState } from "../bridge/messages";
+import type { RuleEditorView, ViewState } from "../bridge/messages";
 import type { RuleForm } from "../editor/ruleForm";
 import { EMPTY_FORM, isSeverity } from "../editor/ruleForm";
 import { isRuleLayer } from "../protocol/types";
@@ -7,7 +7,13 @@ import { isRuleLayer } from "../protocol/types";
 export type PersistedState = {
   view: ViewState;
   form?: RuleForm;
+  /** The view the host last asked for (`viewKey`), to tell a reload from a request for another view. */
+  requested?: string;
 };
+
+export function viewKey(view: ViewState): string {
+  return JSON.stringify(view);
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -19,10 +25,11 @@ function parseView(value: unknown): ViewState | undefined {
   if (value["view"] === "rules") return { view: "rules" };
   if (value["view"] === "ruleEditor") {
     const mode = value["mode"] === "edit" ? "edit" : "create";
-    const rulePath = value["rulePath"];
-    return typeof rulePath === "string"
-      ? { view: "ruleEditor", mode, rulePath }
-      : { view: "ruleEditor", mode };
+    const view: RuleEditorView = { view: "ruleEditor", mode };
+    if (typeof value["rulePath"] === "string") view.rulePath = value["rulePath"];
+    // Saving needs it: it holds what the form doesn't edit (require, forbid, enabled).
+    if (isRecord(value["draft"])) view.draft = value["draft"];
+    return view;
   }
   return undefined;
 }
@@ -60,5 +67,7 @@ export function parsePersisted(value: unknown): PersistedState | undefined {
   const view = parseView(value["view"]);
   if (!view) return undefined;
   const form = parseForm(value["form"]);
-  return form ? { view, form } : { view };
+  const state: PersistedState = form ? { view, form } : { view };
+  if (typeof value["requested"] === "string") state.requested = value["requested"];
+  return state;
 }

@@ -104,4 +104,19 @@ public sealed class CheckCommandTests(SharedStoreShop shop) : IClassFixture<Shar
         parsed.Keys.ShouldHaveSingleItem().ShouldBe(Path.GetFullPath(Path.Combine(root, "src/A.cs")));
         parsed.Values.Single()!.Order().ShouldBe([4, 5, 12]);
     }
+
+    [Fact]
+    public async Task Given_a_changed_file_with_a_space_in_its_path_When_diffed_Then_it_counts_whatever_the_git_prefix_settings()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop", restore: false);
+        repo.Write("src/Order Lines.cs", "class A { }\n");
+        await repo.InitGitAsync();
+        await repo.GitAsync("config", "diff.mnemonicPrefix", "true");
+        repo.Write("src/Order Lines.cs", "class A { }\nclass B { }\n");
+
+        (ChangedLines? changes, string? error) = await ChangedLines.SinceAsync(repo.Root, "HEAD", TestContext.Current.CancellationToken);
+
+        error.ShouldBeNull();
+        changes!.Contains(repo.PathOf("src/Order Lines.cs"), 2).ShouldBeTrue();
+    }
 }

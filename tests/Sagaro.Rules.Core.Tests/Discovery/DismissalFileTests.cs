@@ -86,4 +86,16 @@ public sealed class DismissalFileTests
 
         actual.ShouldBe(expected);
     }
+
+    [Fact]
+    public void Given_text_with_backslashes_and_quotes_When_other_suggestions_are_dismissed_Then_it_stays_the_same()
+    {
+        const string Reason = "C:\\logs\\ is \"fine\" # really\nsee the wiki";
+        string text = DismissalFile.Render([new DismissedSuggestion("a-1", "First") { Reason = Reason }]);
+
+        text = DismissalFile.Dismiss(text, new DismissedSuggestion("b-2", "Second"));
+        text = DismissalFile.Dismiss(text, new DismissedSuggestion("c-3", "Third"));
+
+        DismissalFile.Parse(text)[0].Reason.ShouldBe(Reason);
+    }
 }
