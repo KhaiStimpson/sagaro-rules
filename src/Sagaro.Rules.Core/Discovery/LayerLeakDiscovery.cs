@@ -1,6 +1,8 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Sagaro.Rules.Core.Authoring;
+using Sagaro.Rules.Core.Matching;
+using Sagaro.Rules.Core.Text;
 
 namespace Sagaro.Rules.Core.Discovery;
 
@@ -58,7 +60,7 @@ internal static class LayerLeakDiscovery
         string title = $"Keep {ns} out of {usage.Name}";
         string fileNames = string.Join(", ", files.Select(SourceLocations.FileName));
         string because = cleanSiblings is { Count: > 0 }
-            ? $"and its {(cleanSiblings.Count == 1 ? "sibling" : "siblings")} {Join(cleanSiblings.Select(s => s.Name).ToList())} never {(cleanSiblings.Count == 1 ? "does" : "do")}"
+            ? $"and its {(cleanSiblings.Count == 1 ? "sibling" : "siblings")} {WordList.And([.. cleanSiblings.Select(s => s.Name)])} never {(cleanSiblings.Count == 1 ? "does" : "do")}"
             : $"and a {LastSegment(usage.Name)} project usually stays free of it";
         string explanation = $"{usage.Name} uses {ns} in only {files.Count} of its {usage.FileCount} files ({fileNames}), {because}. Forbid it in {usage.Name}?";
 
@@ -132,8 +134,5 @@ internal static class LayerLeakDiscovery
 
     private static string LastSegment(string name) => name.Substring(name.LastIndexOf('.') + 1);
 
-    private static bool IsUnder(string ns, IEnumerable<string> families) => families.Any(f => ProjectUsage.IsUnder(ns, f));
-
-    private static string Join(List<string> names) =>
-        names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1];
+    private static bool IsUnder(string ns, IEnumerable<string> families) => families.Any(f => SymbolNames.IsNamespaceUnder(ns, f));
 }

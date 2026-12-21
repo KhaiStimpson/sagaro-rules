@@ -1,4 +1,3 @@
-using Sagaro.Rules.PrBot.GitHub;
 using Sagaro.Rules.PrBot.Webhooks;
 
 namespace Sagaro.Rules.PrBot.Tests.Infrastructure;

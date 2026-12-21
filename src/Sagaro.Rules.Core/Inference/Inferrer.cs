@@ -10,21 +10,15 @@ using Sagaro.Rules.Core.Matching;
 namespace Sagaro.Rules.Core.Inference;
 
 /// <summary>One run of <see cref="RuleInference.Infer"/> over two parsed (and possibly bound) snippets.</summary>
-internal sealed class Inferrer
+internal sealed class Inferrer(Snippet before, Snippet after)
 {
     private const int MaxTitleLength = 60;
     private static readonly string[] FallbackNames = ["x", "y", "z", "w", "v", "u"];
 
-    private readonly Snippet _before;
-    private readonly Snippet _after;
+    private readonly Snippet _before = before;
+    private readonly Snippet _after = after;
     private readonly Dictionary<SyntaxNode, string> _keys = [];
     private readonly HashSet<string> _usedNames = new(StringComparer.Ordinal);
-
-    public Inferrer(Snippet before, Snippet after)
-    {
-        _before = before;
-        _after = after;
-    }
 
     public InferenceResult Run(bool contextGiven)
     {

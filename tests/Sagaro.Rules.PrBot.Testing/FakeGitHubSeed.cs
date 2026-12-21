@@ -1,6 +1,7 @@
 using System.Text.Json;
+using Sagaro.Rules.PrBot.GitHub;
 
-namespace Sagaro.Rules.PrBot.GitHub;
+namespace Sagaro.Rules.PrBot.Testing;
 
 /// <summary>
 /// Loads repos into a <see cref="FakeGitHubApi"/> from JSON: <c>repositories[]</c> with <c>owner</c>, <c>name</c>,
@@ -16,7 +17,7 @@ public static class FakeGitHubSeed
         {
             string owner = repo.GetProperty("owner").GetString()!;
             string name = repo.GetProperty("name").GetString()!;
-            github.AddRepository(owner, name, OptionalString(repo, "defaultBranch") ?? "main");
+            github.AddRepository(owner, name);
             foreach (JsonElement commit in Array(repo, "commits"))
             {
                 Dictionary<string, string> files = new(StringComparer.Ordinal);

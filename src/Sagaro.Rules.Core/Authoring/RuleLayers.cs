@@ -32,14 +32,6 @@ public static class RuleLayers
         _ => "repo",
     };
 
-    /// <summary>The command-line name: <c>global</c>, <c>user-repo</c>, <c>user-project</c>, <c>repo</c>, <c>project</c>.</summary>
-    public static string ToCliName(RuleLayer layer) => layer switch
-    {
-        RuleLayer.UserRepo => "user-repo",
-        RuleLayer.UserProject => "user-project",
-        _ => ToName(layer),
-    };
-
     /// <summary>A short label for people: <c>global (store)</c>, <c>user repo (store)</c>, <c>repo</c>, ...</summary>
     public static string ToLabel(RuleLayer layer) => layer switch
     {

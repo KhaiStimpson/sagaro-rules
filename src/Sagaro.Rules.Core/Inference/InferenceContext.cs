@@ -7,15 +7,9 @@ namespace Sagaro.Rules.Core.Inference;
 /// of the document behind <see cref="Model"/>. That lets inference name placeholders after parameters, add type
 /// constraints, fully qualify types in <c>match</c> and work out the <c>usings</c> the replacement needs.
 /// </summary>
-public sealed class InferenceContext
+public sealed class InferenceContext(SemanticModel model, int position)
 {
-    public InferenceContext(SemanticModel model, int position)
-    {
-        Model = model;
-        Position = position;
-    }
+    public SemanticModel Model { get; } = model;
 
-    public SemanticModel Model { get; }
-
-    public int Position { get; }
+    public int Position { get; } = position;
 }

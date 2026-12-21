@@ -1,5 +1,6 @@
 using System.Text;
 using Sagaro.Rules.Core.Authoring;
+using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Core.Discovery;
 
@@ -89,22 +90,7 @@ public static class DiscoveryReport
     private static string KindLabel(SuggestionKind kind) => SuggestionFingerprint.Slug(kind).Replace('-', ' ');
 
     private static string Position(SuggestionLocation location, string? relativeTo) =>
-        $"{RelativePath(location.FilePath, relativeTo)}:{location.Line}:{location.Column}";
-
-    private static string RelativePath(string path, string? relativeTo)
-    {
-        string p = path.Replace('\\', '/');
-        if (relativeTo is not null)
-        {
-            string root = relativeTo.Replace('\\', '/').TrimEnd('/') + "/";
-            if (p.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-            {
-                return p.Substring(root.Length);
-            }
-        }
-
-        return p;
-    }
+        $"{RulePaths.DisplayPath(location.FilePath, relativeTo)}:{location.Line}:{location.Column}";
 
     private static string Escape(string text) => text.Replace("<", "&lt;").Replace(">", "&gt;");
 }

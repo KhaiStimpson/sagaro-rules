@@ -52,7 +52,7 @@ The reply says which it picked and what else was on the line. Types declared els
 Before opening a PR the bot reads `.sagaro/rules/` at the tip of the base branch:
 
 - If a rule there already has the same `match` (ignoring placeholder names, types and whitespace), and for a replace rule the same `replace`, it replies with that rule instead of opening a PR.
-- The new id is the lowest free one (`RuleFileWriter.NextFreeId`), also skipping ids on open `sagaro-rules/SRxxxx-*` branches, so two rule PRs in flight don't collide.
+- The new id is the lowest free one (`RuleFilePlacement.NextFreeId`), also skipping ids on open `sagaro-rules/SRxxxx-*` branches, so two rule PRs in flight don't collide.
 - The rule file must load and compile (`CompiledRuleSet`) before anything is pushed; if it doesn't, the reply says why and no branch is created.
 
 ## Endpoints
@@ -66,16 +66,16 @@ Events used: `pull_request_review_comment` (`created`) and `pull_request` (`clos
 
 ## Run it locally
 
-Against an in-memory GitHub (nothing is sent anywhere):
+To see what the bot does with a webhook, without GitHub or an App key, use the replay tool below. Nothing is sent anywhere.
+
+To start the app itself:
 
 ```powershell
 $env:PrBot__WebhookSecret = "local-secret"
-$env:PrBot__UseFakeGitHub = "true"
-$env:PrBot__FakeGitHubSeedPath = "tests/Sagaro.Rules.PrBot.Tests/Payloads/seed/contoso-orders.json"
 dotnet run --project src/Sagaro.Rules.PrBot
 ```
 
-Then `GET http://localhost:5000/healthz`, or POST a payload with a signature computed from `local-secret`. The replay tool below does that for you and shows the result.
+Then `GET http://localhost:5000/healthz`. Acting on a webhook also needs `PrBot__AppId` and a private key (see [Configuration](#configuration)), because the app always talks to `GitHubApiUrl`.
 
 ## Replay payloads
 
@@ -123,13 +123,12 @@ Section `PrBot` (or environment variables `PrBot__<Name>`). Secrets are never lo
 | `MiningMinOccurrences` / `MiningMinReviewers` | `3` / `2` | When a mined fix becomes a rule PR |
 | `SuggestionStorePath` | in memory | A JSON file for mined suggestions (one instance) |
 | `GitHubApiUrl` | `https://api.github.com/` | For GitHub Enterprise Server |
-| `UseFakeGitHub`, `FakeGitHubSeedPath` | `false` | In-memory GitHub for local runs and demos |
 
 ## How it's built
 
-- **GitHub port** `IGitHubApi`: get a file at a ref, list a folder, get a PR, list branches by prefix, create a branch, create or update a file on a branch, open a PR, reply to a review comment, add a reaction, list a PR's review comments, list a repo's review comments since a date. Expected failures (not found, conflict, forbidden, unavailable) are values (`GitHubResult<T>`), never exceptions.
+- **GitHub port** `IGitHubApi`: get a file at a ref, list a folder, list branches by prefix, create or delete a branch, create or update a file on a branch, open a PR, reply to a review comment, add a reaction, list a PR's review comments. Expected failures (not found, conflict, forbidden, unavailable) are values (`GitHubResult<T>`), never exceptions.
 - **`GitHubRestApi`**: the real adapter on `HttpClient`. Signs an RS256 JWT with the App key (`System.Security.Cryptography`), exchanges it for an installation token, and caches the token until five minutes before it expires.
-- **`FakeGitHubApi`**: GitHub in memory (branches, commit snapshots, PRs, comments), for tests, replay and local runs.
+- **`FakeGitHubApi`**: GitHub in memory (branches, commit snapshots, PRs, comments), for the tests and the replay tool (`tests/Sagaro.Rules.PrBot.Testing`); it isn't part of the app.
 - **One contract suite** (`GitHubApiContract`) runs against the fake and against the REST adapter talking to a local REST stub (`GitHubRestStub`, an in-process `HttpMessageHandler` that speaks GitHub's JSON and status codes and checks the JWT and token). No test touches the network.
 - **Mining store** `ISuggestionStore`: in memory, or a JSON file. Both pass one contract suite.
 - Core does the thinking: `RuleCommandParser`, `SuggestionBlocks`, `SuggestionPairExtractor`, `RuleInference`, `SelectionGeneralizer`, `SuggestionMiner`, `RuleFileWriter`, `RuleParser`, `CompiledRuleSet`.
@@ -164,5 +163,4 @@ With more than one instance, swap the in-memory delivery store and the mining st
 - Duplicate detection reads the repo-level rules folder at the base branch, not project-level folders.
 - The engine runs statement patterns now, but no replay payload covers a suggestion whose minimal change is a whole statement, so that path is untested end to end.
 - Delivery ids and mined suggestions are per instance (in memory, or one JSON file).
-- `ListReviewCommentsSinceAsync` is in the port for `sagaro-rules pr-scan` (batch mining); no webhook flow uses it yet.
 - The REST adapter has been exercised only against the local stub, never against GitHub.

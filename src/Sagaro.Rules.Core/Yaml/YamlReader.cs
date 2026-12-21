@@ -33,12 +33,6 @@ internal sealed class YamlReader
     {
         YamlReader reader = new(text);
         List<YamlEntry> entries = reader.ReadMap(0, nested: false);
-        while (reader._i < reader._lines.Length)
-        {
-            // ReadMap only stops early on a line indented less than the map, which can't happen at the top level.
-            reader._i++;
-        }
-
         return new YamlDocument(entries, reader._problems);
     }
 

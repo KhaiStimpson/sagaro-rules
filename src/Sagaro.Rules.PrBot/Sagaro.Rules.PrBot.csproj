@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Sagaro.Rules.PrBot.Tests" />
+    <InternalsVisibleTo Include="Sagaro.Rules.PrBot.Testing" />
   </ItemGroup>
 
 </Project>

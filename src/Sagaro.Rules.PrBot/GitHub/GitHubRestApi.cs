@@ -10,7 +10,7 @@ namespace Sagaro.Rules.PrBot.GitHub;
 /// <see cref="IGitHubApi"/> over GitHub's REST API (v2022-11-28), authenticated as the App installation. HTTP failures
 /// become <see cref="GitHubError"/> values at this boundary.
 /// </summary>
-public sealed partial class GitHubRestApi(IHttpClientFactory httpClients, IInstallationTokenSource tokens, ILogger<GitHubRestApi> logger) : IGitHubApi
+public sealed partial class GitHubRestApi(IHttpClientFactory httpClients, GitHubAppTokenSource tokens, ILogger<GitHubRestApi> logger) : IGitHubApi
 {
     private const int PageSize = 100;
 
@@ -19,9 +19,6 @@ public sealed partial class GitHubRestApi(IHttpClientFactory httpClients, IInsta
 
     public Task<GitHubResult<IReadOnlyList<RepoEntry>>> ListDirectoryAsync(GitHubRepo repo, string path, string gitRef, CancellationToken cancellationToken) =>
         SendAsync(repo, HttpMethod.Get, Repo(repo, $"contents/{Path(path)}?ref={Uri.EscapeDataString(gitRef)}"), null, ReadDirectoryAsync, cancellationToken);
-
-    public Task<GitHubResult<PullRequestInfo>> GetPullRequestAsync(GitHubRepo repo, int number, CancellationToken cancellationToken) =>
-        SendAsync(repo, HttpMethod.Get, Repo(repo, $"pulls/{Number(number)}"), null, ReadPullRequestAsync, cancellationToken);
 
     public Task<GitHubResult<IReadOnlyList<GitRef>>> ListBranchesAsync(GitHubRepo repo, string prefix, CancellationToken cancellationToken) =>
         SendAsync(repo, HttpMethod.Get, Repo(repo, $"git/matching-refs/heads/{Path(prefix)}"), null, ReadBranchesAsync, cancellationToken);
@@ -46,7 +43,7 @@ public sealed partial class GitHubRestApi(IHttpClientFactory httpClients, IInsta
             HttpMethod.Put,
             Repo(repo, $"contents/{Path(path)}"),
             body,
-            async (response, ct) => new FileCommit(branch, path, (await JsonAsync<PutContentResponseJson>(response, ct)).Commit.Sha),
+            async (response, ct) => new FileCommit((await JsonAsync<PutContentResponseJson>(response, ct)).Commit.Sha),
             cancellationToken);
     }
 
@@ -71,14 +68,30 @@ public sealed partial class GitHubRestApi(IHttpClientFactory httpClients, IInsta
             async (response, ct) => ReactionContents.FromApiName((await JsonAsync<ReactionJson>(response, ct)).Content) ?? content,
             cancellationToken);
 
-    public Task<GitHubResult<IReadOnlyList<ReviewComment>>> ListReviewCommentsAsync(GitHubRepo repo, int pullRequestNumber, CancellationToken cancellationToken) =>
-        ListCommentsAsync(repo, $"pulls/{Number(pullRequestNumber)}/comments?", cancellationToken);
+    public async Task<GitHubResult<IReadOnlyList<ReviewComment>>> ListReviewCommentsAsync(GitHubRepo repo, int pullRequestNumber, CancellationToken cancellationToken)
+    {
+        List<ReviewComment> all = [];
+        for (int page = 1; ; page++)
+        {
+            GitHubResult<List<ReviewCommentJson>> batch = await SendAsync(
+                repo,
+                HttpMethod.Get,
+                Repo(repo, $"pulls/{Number(pullRequestNumber)}/comments?per_page={Number(PageSize)}&page={Number(page)}"),
+                null,
+                JsonAsync<List<ReviewCommentJson>>,
+                cancellationToken);
+            if (!batch.IsSuccess)
+            {
+                return GitHubResult<IReadOnlyList<ReviewComment>>.Failure(batch.Error);
+            }
 
-    public Task<GitHubResult<IReadOnlyList<ReviewComment>>> ListReviewCommentsSinceAsync(GitHubRepo repo, DateTimeOffset since, CancellationToken cancellationToken) =>
-        ListCommentsAsync(
-            repo,
-            $"pulls/comments?sort=created&direction=asc&since={Uri.EscapeDataString(since.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture))}&",
-            cancellationToken);
+            all.AddRange(batch.Value.Select(c => c.ToModel()));
+            if (batch.Value.Count < PageSize)
+            {
+                return GitHubResult<IReadOnlyList<ReviewComment>>.Success(all);
+            }
+        }
+    }
 
     internal static void AddStandardHeaders(HttpRequestMessage request)
     {
@@ -149,31 +162,6 @@ public sealed partial class GitHubRestApi(IHttpClientFactory httpClients, IInsta
         ToBranch(await JsonAsync<RefJson>(response, cancellationToken));
 
     private static GitRef ToBranch(RefJson json) => new(json.Ref["refs/heads/".Length..], json.Object.Sha);
-
-    private async Task<GitHubResult<IReadOnlyList<ReviewComment>>> ListCommentsAsync(GitHubRepo repo, string pathAndQuery, CancellationToken cancellationToken)
-    {
-        List<ReviewComment> all = [];
-        for (int page = 1; ; page++)
-        {
-            GitHubResult<List<ReviewCommentJson>> batch = await SendAsync(
-                repo,
-                HttpMethod.Get,
-                Repo(repo, $"{pathAndQuery}per_page={PageSize.ToString(CultureInfo.InvariantCulture)}&page={page.ToString(CultureInfo.InvariantCulture)}"),
-                null,
-                JsonAsync<List<ReviewCommentJson>>,
-                cancellationToken);
-            if (!batch.IsSuccess)
-            {
-                return GitHubResult<IReadOnlyList<ReviewComment>>.Failure(batch.Error);
-            }
-
-            all.AddRange(batch.Value.Select(c => c.ToModel()));
-            if (batch.Value.Count < PageSize)
-            {
-                return GitHubResult<IReadOnlyList<ReviewComment>>.Success(all);
-            }
-        }
-    }
 
     private async Task<GitHubResult<T>> SendAsync<T>(
         GitHubRepo repo,

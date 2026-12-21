@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Sagaro.Rules.Core.Authoring;
+using Sagaro.Rules.Core.Discovery;
 using Sagaro.Rules.Core.Rules;
 using Sagaro.Rules.Engine.Authoring;
 
@@ -41,7 +42,7 @@ public sealed class SuggestionCodeFixProvider : CodeFixProvider
             Message = p[DiscoveryAnalyzer.PropMessage],
             Match = match ?? "",
             Replace = p[DiscoveryAnalyzer.PropReplace],
-            CreatedFrom = "discovery (unused wrapper)",
+            CreatedFrom = WrapperMessages.UnusedWrapperOrigin,
         };
         if (p.TryGetValue(DiscoveryAnalyzer.PropUsings, out string? u) && !string.IsNullOrEmpty(u))
         {

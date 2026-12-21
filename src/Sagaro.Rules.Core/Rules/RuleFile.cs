@@ -7,31 +7,18 @@ namespace Sagaro.Rules.Core.Rules;
 /// Without a <see cref="Layer"/>, the loader works it out from the path (a <c>.sagaro/rules/</c> folder: the
 /// shallowest is the repo layer, deeper ones project layers), as before the user store existed.
 /// </summary>
-public sealed class RuleFile
+public sealed class RuleFile(string path, string text, RuleLayer? layer = null, string? baseDirectory = null)
 {
-    public RuleFile(string path, string text)
-        : this(path, text, layer: null, baseDirectory: null)
-    {
-    }
+    public string Path { get; } = path;
 
-    public RuleFile(string path, string text, RuleLayer? layer, string? baseDirectory = null)
-    {
-        Path = path;
-        Text = text;
-        Layer = layer;
-        BaseDirectory = baseDirectory;
-    }
-
-    public string Path { get; }
-
-    public string Text { get; }
+    public string Text { get; } = text;
 
     /// <summary>The layer, when the caller knows it (store files always have one).</summary>
-    public RuleLayer? Layer { get; }
+    public RuleLayer? Layer { get; } = layer;
 
     /// <summary>
     /// The folder the rule's scope globs are relative to, when it isn't the folder holding the file's <c>.sagaro</c>
     /// (store files: the repo root, or the project folder for the user project layer).
     /// </summary>
-    public string? BaseDirectory { get; }
+    public string? BaseDirectory { get; } = baseDirectory;
 }

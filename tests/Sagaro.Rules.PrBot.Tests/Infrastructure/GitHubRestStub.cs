@@ -26,18 +26,11 @@ internal sealed partial class GitHubRestStub(FakeGitHubApi backing, RSA appPubli
 
     public int TokenRequests { get; private set; }
 
-    public List<string> Requests { get; } = [];
-
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         string path = request.RequestUri!.AbsolutePath.TrimStart('/');
         Dictionary<string, string> query = Query(request.RequestUri);
         string? body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-        lock (_gate)
-        {
-            Requests.Add($"{request.Method} {path}");
-        }
-
         if (!request.Headers.Accept.Any(a => a.MediaType == "application/vnd.github+json") || !request.Headers.Contains("X-GitHub-Api-Version"))
         {
             return Error(HttpStatusCode.BadRequest, "Missing GitHub API headers");
@@ -105,12 +98,6 @@ internal sealed partial class GitHubRestStub(FakeGitHubApi backing, RSA appPubli
             return opened.IsSuccess ? Json(HttpStatusCode.Created, PullJson(target, opened.Value)) : Error(opened.Error);
         }
 
-        if ((m = Regex.Match(rest, @"^pulls/(\d+)$")).Success && method == HttpMethod.Get)
-        {
-            GitHubResult<PullRequestInfo> pull = await backing.GetPullRequestAsync(target, Int(m.Groups[1].Value), cancellationToken);
-            return pull.IsSuccess ? Json(HttpStatusCode.OK, PullJson(target, pull.Value)) : Error(pull.Error);
-        }
-
         if ((m = Regex.Match(rest, @"^pulls/(\d+)/comments/(\d+)/replies$")).Success && method == HttpMethod.Post)
         {
             GitHubResult<ReviewComment> reply = await backing.ReplyToReviewCommentAsync(
@@ -135,12 +122,6 @@ internal sealed partial class GitHubRestStub(FakeGitHubApi backing, RSA appPubli
         if ((m = Regex.Match(rest, @"^pulls/(\d+)/comments$")).Success && method == HttpMethod.Get)
         {
             return Page(target, await backing.ListReviewCommentsAsync(target, Int(m.Groups[1].Value), cancellationToken), query);
-        }
-
-        if (rest == "pulls/comments" && method == HttpMethod.Get)
-        {
-            DateTimeOffset since = query.TryGetValue("since", out string? s) ? DateTimeOffset.Parse(s, CultureInfo.InvariantCulture) : DateTimeOffset.MinValue;
-            return Page(target, await backing.ListReviewCommentsSinceAsync(target, since, cancellationToken), query);
         }
 
         return Error(HttpStatusCode.NotFound, "Not Found");

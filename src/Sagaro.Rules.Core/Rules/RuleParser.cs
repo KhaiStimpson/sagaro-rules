@@ -79,44 +79,16 @@ public static class RuleParser
                 rule.Title = c.Scalar(entry) ?? "";
                 break;
             case "severity":
-                rule.Severity = c.Scalar(entry) ?? "warning";
-                if (!Severities.Contains(rule.Severity))
-                {
-                    c.Error(entry, $"Unknown severity '{rule.Severity}'. Use error, warning, info or hidden.");
-                }
-
+                ReadSeverity(c, entry);
                 break;
             case "message":
                 rule.Message = c.Scalar(entry);
                 break;
             case "enabled":
-                string? enabled = c.Scalar(entry);
-                if (enabled is "true" or "false")
-                {
-                    rule.Enabled = enabled == "true";
-                }
-                else if (enabled is not null)
-                {
-                    c.Error(entry, $"'enabled' must be true or false, not '{enabled}'.");
-                }
-
+                ReadEnabled(c, entry);
                 break;
             case "helpUrl":
-                string? url = c.Scalar(entry);
-                if (url is null)
-                {
-                    break;
-                }
-
-                if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-                {
-                    rule.HelpUrl = url;
-                }
-                else
-                {
-                    c.Warning(entry, $"'helpUrl' must be an absolute http(s) link, e.g. https://wiki.contoso.com/{RuleIdOr(rule, "SR0001")}. The default help link is used instead.");
-                }
-
+                ReadHelpUrl(c, entry);
                 break;
             case "match":
                 foreach (string pattern in c.List(entry))
@@ -136,109 +108,172 @@ public static class RuleParser
 
                 break;
             case "examples":
-                rule.Examples = new RuleExamples();
-                foreach (YamlEntry child in c.Map(entry, "bad and good"))
-                {
-                    c.Track(entry, child);
-                    switch (child.Key)
-                    {
-                        case "bad":
-                            rule.Examples.Bad = c.Scalar(child, entry.Key);
-                            break;
-                        case "good":
-                            rule.Examples.Good = c.Scalar(child, entry.Key);
-                            break;
-                        default:
-                            c.UnknownKey(child, ExampleKeys, entry.Key);
-                            break;
-                    }
-                }
-
+                ReadExamples(c, entry);
                 break;
             case "scope":
-                rule.Scope = new RuleScope();
-                foreach (YamlEntry child in c.Map(entry, "include, exclude or projects"))
-                {
-                    c.Track(entry, child);
-                    IList<string>? target = child.Key switch
-                    {
-                        "include" => rule.Scope.Include,
-                        "exclude" => rule.Scope.Exclude,
-                        "projects" => rule.Scope.Projects,
-                        _ => null,
-                    };
-                    if (target is null)
-                    {
-                        c.UnknownKey(child, ScopeKeys, entry.Key);
-                        continue;
-                    }
-
-                    foreach (string glob in c.List(child, entry.Key))
-                    {
-                        target.Add(glob);
-                        if (!Glob.TryParse(glob, out _, out string? why))
-                        {
-                            c.Error(child, $"The glob '{glob}' in 'scope.{child.Key}' can't be used: {why}. "
-                                + (child.Key == "projects"
-                                    ? "Project globs match assembly names and use * and ?, e.g. \"Contoso.Domain*\"."
-                                    : "File globs are relative to the folder that holds .sagaro/ and use * (any characters in a name), ** (any number of folders) and ? (one character), e.g. \"src/**\"."));
-                        }
-                    }
-                }
-
+                ReadScope(c, entry);
                 break;
             case "require":
-                rule.Require = new RequireSpec();
-                foreach (YamlEntry child in c.Map(entry, "on, derivesFrom, withAttribute and anyAttribute"))
-                {
-                    c.Track(entry, child);
-                    switch (child.Key)
-                    {
-                        case "on":
-                            rule.Require.On = c.Scalar(child, entry.Key) ?? "";
-                            break;
-                        case "derivesFrom":
-                            rule.Require.DerivesFrom = c.Scalar(child, entry.Key);
-                            break;
-                        case "withAttribute":
-                            rule.Require.WithAttribute = c.Scalar(child, entry.Key);
-                            break;
-                        case "anyAttribute":
-                            foreach (string attribute in c.List(child, entry.Key))
-                            {
-                                rule.Require.AnyAttribute.Add(attribute);
-                            }
-
-                            break;
-                        default:
-                            c.UnknownKey(child, RequireKeys, entry.Key);
-                            break;
-                    }
-                }
-
+                ReadRequire(c, entry);
                 break;
             case "forbid":
-                rule.Forbid = new ForbidSpec();
-                foreach (YamlEntry child in c.Map(entry, "namespaces"))
-                {
-                    c.Track(entry, child);
-                    if (child.Key == "namespaces")
-                    {
-                        foreach (string ns in c.List(child, entry.Key))
-                        {
-                            rule.Forbid.Namespaces.Add(ns);
-                        }
-                    }
-                    else
-                    {
-                        c.UnknownKey(child, ForbidKeys, entry.Key);
-                    }
-                }
-
+                ReadForbid(c, entry);
                 break;
             default:
                 c.UnknownKey(entry, TopKeys, parent: null);
                 break;
+        }
+    }
+
+    private static void ReadSeverity(Context c, YamlEntry entry)
+    {
+        Rule rule = c.Rule;
+        rule.Severity = c.Scalar(entry) ?? "warning";
+        if (!Severities.Contains(rule.Severity))
+        {
+            c.Error(entry, $"Unknown severity '{rule.Severity}'. Use error, warning, info or hidden.");
+        }
+    }
+
+    private static void ReadEnabled(Context c, YamlEntry entry)
+    {
+        Rule rule = c.Rule;
+        string? enabled = c.Scalar(entry);
+        if (enabled is "true" or "false")
+        {
+            rule.Enabled = enabled == "true";
+        }
+        else if (enabled is not null)
+        {
+            c.Error(entry, $"'enabled' must be true or false, not '{enabled}'.");
+        }
+    }
+
+    private static void ReadHelpUrl(Context c, YamlEntry entry)
+    {
+        Rule rule = c.Rule;
+        string? url = c.Scalar(entry);
+        if (url is null)
+        {
+            return;
+        }
+
+        if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+        {
+            rule.HelpUrl = url;
+        }
+        else
+        {
+            c.Warning(entry, $"'helpUrl' must be an absolute http(s) link, e.g. https://wiki.contoso.com/{RuleIdOr(rule, "SR0001")}. The default help link is used instead.");
+        }
+    }
+
+    private static void ReadExamples(Context c, YamlEntry entry)
+    {
+        RuleExamples examples = new();
+        c.Rule.Examples = examples;
+        foreach (YamlEntry child in c.Map(entry, "bad and good"))
+        {
+            c.Track(entry, child);
+            switch (child.Key)
+            {
+                case "bad":
+                    examples.Bad = c.Scalar(child, entry.Key);
+                    break;
+                case "good":
+                    examples.Good = c.Scalar(child, entry.Key);
+                    break;
+                default:
+                    c.UnknownKey(child, ExampleKeys, entry.Key);
+                    break;
+            }
+        }
+    }
+
+    private static void ReadScope(Context c, YamlEntry entry)
+    {
+        RuleScope scope = new();
+        c.Rule.Scope = scope;
+        foreach (YamlEntry child in c.Map(entry, "include, exclude or projects"))
+        {
+            c.Track(entry, child);
+            IList<string>? target = child.Key switch
+            {
+                "include" => scope.Include,
+                "exclude" => scope.Exclude,
+                "projects" => scope.Projects,
+                _ => null,
+            };
+            if (target is null)
+            {
+                c.UnknownKey(child, ScopeKeys, entry.Key);
+                continue;
+            }
+
+            foreach (string glob in c.List(child, entry.Key))
+            {
+                target.Add(glob);
+                if (!Glob.TryParse(glob, out _, out string? why))
+                {
+                    c.Error(child, $"The glob '{glob}' in 'scope.{child.Key}' can't be used: {why}. "
+                        + (child.Key == "projects"
+                            ? "Project globs match assembly names and use * and ?, e.g. \"Contoso.Domain*\"."
+                            : "File globs are relative to the folder that holds .sagaro/ and use * (any characters in a name), ** (any number of folders) and ? (one character), e.g. \"src/**\"."));
+                }
+            }
+        }
+    }
+
+    private static void ReadRequire(Context c, YamlEntry entry)
+    {
+        RequireSpec require = new();
+        c.Rule.Require = require;
+        foreach (YamlEntry child in c.Map(entry, "on, derivesFrom, withAttribute and anyAttribute"))
+        {
+            c.Track(entry, child);
+            switch (child.Key)
+            {
+                case "on":
+                    require.On = c.Scalar(child, entry.Key) ?? "";
+                    break;
+                case "derivesFrom":
+                    require.DerivesFrom = c.Scalar(child, entry.Key);
+                    break;
+                case "withAttribute":
+                    require.WithAttribute = c.Scalar(child, entry.Key);
+                    break;
+                case "anyAttribute":
+                    foreach (string attribute in c.List(child, entry.Key))
+                    {
+                        require.AnyAttribute.Add(attribute);
+                    }
+
+                    break;
+                default:
+                    c.UnknownKey(child, RequireKeys, entry.Key);
+                    break;
+            }
+        }
+    }
+
+    private static void ReadForbid(Context c, YamlEntry entry)
+    {
+        ForbidSpec forbid = new();
+        c.Rule.Forbid = forbid;
+        foreach (YamlEntry child in c.Map(entry, "namespaces"))
+        {
+            c.Track(entry, child);
+            if (child.Key == "namespaces")
+            {
+                foreach (string ns in c.List(child, entry.Key))
+                {
+                    forbid.Namespaces.Add(ns);
+                }
+            }
+            else
+            {
+                c.UnknownKey(child, ForbidKeys, entry.Key);
+            }
         }
     }
 

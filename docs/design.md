@@ -254,7 +254,7 @@ Deterministic heuristics run by the CLI (whole solution) and, cheaply, by the an
 
 Suggestions show counts and are accepted (writes the rule) or **dismissed** (written to `.sagaro/dismissed.yaml` so they don't come back).
 
-In code (`Sagaro.Rules.Core/Discovery`): `DiscoveryRunner.RunAsync` takes a Roslyn `Solution` or a list of `DiscoveryProject`s (plain `Compilation`s) plus `DiscoveryOptions`, and returns `Suggestion`s: a stable id (`<kind>-<16 hex>`, a SHA-256 of the kind and the identifying facts, never counts), a title and one-line explanation, evidence (counts, a summary line, file/line/column/snippet locations) and a ready `RuleDraft`. `DiscoveryReport.ToText/ToMarkdown` formats them for the CLI. Heuristics and default thresholds:
+In code (`Sagaro.Rules.Core/Discovery`): `DiscoveryRunner.RunAsync` takes a Roslyn `Solution` plus `DiscoveryOptions`, and returns `Suggestion`s: a stable id (`<kind>-<16 hex>`, a SHA-256 of the kind and the identifying facts, never counts), a title and one-line explanation, evidence (counts, a summary line, file/line/column/snippet locations) and a ready `RuleDraft`. `DiscoveryReport.ToText/ToMarkdown` formats them for the CLI. Heuristics and default thresholds:
 
 | Heuristic | Rule |
 |---|---|

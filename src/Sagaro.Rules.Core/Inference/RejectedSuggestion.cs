@@ -1,15 +1,9 @@
 namespace Sagaro.Rules.Core.Inference;
 
 /// <summary>A review suggestion that couldn't become a rule, and why.</summary>
-public sealed class RejectedSuggestion
+public sealed class RejectedSuggestion(ReviewSuggestion suggestion, string reason)
 {
-    public RejectedSuggestion(ReviewSuggestion suggestion, string reason)
-    {
-        Suggestion = suggestion;
-        Reason = reason;
-    }
+    public ReviewSuggestion Suggestion { get; } = suggestion;
 
-    public ReviewSuggestion Suggestion { get; }
-
-    public string Reason { get; }
+    public string Reason { get; } = reason;
 }

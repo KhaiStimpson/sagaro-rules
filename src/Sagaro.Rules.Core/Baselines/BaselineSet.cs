@@ -18,39 +18,27 @@ public sealed class BaselineSet
 
     private readonly Dictionary<string, List<(string Root, HashSet<string> Fingerprints)>> _byRule;
 
-    private BaselineSet(Dictionary<string, List<(string Root, HashSet<string> Fingerprints)>> byRule, ImmutableArray<string> errors)
+    private BaselineSet(Dictionary<string, List<(string Root, HashSet<string> Fingerprints)>> byRule)
     {
         _byRule = byRule;
-        Errors = errors;
     }
 
-    public static BaselineSet Empty { get; } = new(new(StringComparer.OrdinalIgnoreCase), ImmutableArray<string>.Empty);
+    public static BaselineSet Empty { get; } = new(new(StringComparer.OrdinalIgnoreCase));
 
     public bool IsEmpty => _byRule.Count == 0;
 
-    /// <summary>Baseline files that couldn't be read, as <c>path: reason</c>.</summary>
-    public ImmutableArray<string> Errors { get; }
-
     /// <summary>
-    /// Builds the set from (path, text) pairs; anything that isn't a baseline file is skipped. A file with a
+    /// Builds the set from files that are all baselines, wherever they are. One that can't be parsed is skipped. A file with a
     /// <see cref="RuleFile.BaseDirectory"/> (a store baseline) is relative to that folder, else to the folder holding its
     /// <c>.sagaro</c>. Two baselines for one rule (the repo's and the store's) are merged.
     /// </summary>
-    public static BaselineSet Create(IEnumerable<RuleFile> files) => Create(files, f => BaselineFile.IsBaselineFile(f.Path));
-
-    /// <summary>Builds the set from files that are all baselines, wherever they are (the store's <c>baseline/</c> isn't under <c>.sagaro</c>).</summary>
-    public static BaselineSet CreateFromBaselines(IEnumerable<RuleFile> baselines) => Create(baselines, _ => true);
-
-    private static BaselineSet Create(IEnumerable<RuleFile> files, Func<RuleFile, bool> isBaseline)
+    public static BaselineSet Create(IEnumerable<RuleFile> baselines)
     {
         Dictionary<string, List<(string Root, HashSet<string> Fingerprints)>> byRule = new(StringComparer.OrdinalIgnoreCase);
-        ImmutableArray<string>.Builder errors = ImmutableArray.CreateBuilder<string>();
-        foreach (RuleFile file in files.Where(isBaseline))
+        foreach (RuleFile file in baselines)
         {
-            BaselineParseResult parsed = BaselineFile.Parse(file.Text, RulePaths.FileNameWithoutExtension(file.Path));
-            if (parsed.Baseline is not { } baseline)
+            if (BaselineFile.Parse(file.Text, RulePaths.FileNameWithoutExtension(file.Path)).Baseline is not { } baseline)
             {
-                errors.Add(file.Path + ": " + parsed.Error);
                 continue;
             }
 
@@ -62,27 +50,17 @@ public sealed class BaselineSet
             sets.Add((file.BaseDirectory is { Length: > 0 } b ? RulePaths.Normalize(b).TrimEnd('/') : BaselineFile.RootOf(file.Path), new HashSet<string>(baseline.Entries.Select(e => e.Fingerprint), StringComparer.Ordinal)));
         }
 
-        return byRule.Count == 0 && errors.Count == 0 ? Empty : new BaselineSet(byRule, errors.ToImmutable());
+        return byRule.Count == 0 ? Empty : new BaselineSet(byRule);
     }
 
-    /// <summary>The baselines among a project's AdditionalFiles, parsed once per distinct content (the analyzer calls this per compilation).</summary>
-    public static BaselineSet FromAdditionalFiles(ImmutableArray<AdditionalText> additionalFiles, CancellationToken cancellationToken) =>
-        FromAdditionalFiles(additionalFiles, options: null, cancellationToken);
-
-    /// <summary>As above, also taking store baselines (<c>SagaroKind=baseline</c> metadata, <see cref="SagaroFileMetadata"/>).</summary>
+    /// <summary>
+    /// The baselines among a project's AdditionalFiles, the store's (<c>SagaroKind=baseline</c> metadata,
+    /// <see cref="SagaroFileMetadata"/>) included, parsed once per distinct content (the analyzer calls this per compilation).
+    /// </summary>
     public static BaselineSet FromAdditionalFiles(ImmutableArray<AdditionalText> additionalFiles, AnalyzerConfigOptionsProvider? options, CancellationToken cancellationToken)
     {
-        List<RuleFile> files = [];
-        foreach (AdditionalText file in additionalFiles)
-        {
-            SagaroFileMetadata metadata = SagaroFileMetadata.Of(file, options);
-            bool isBaseline = metadata.Kind == SagaroFileKind.Baseline || (metadata.Kind is null && BaselineFile.IsBaselineFile(file.Path));
-            if (isBaseline && file.GetText(cancellationToken)?.ToString() is { } text)
-            {
-                files.Add(new RuleFile(file.Path, text, layer: null, metadata.BaseDirectory ?? (metadata.Kind is null ? null : "")));
-            }
-        }
-
+        List<RuleFile> files = [.. SagaroFileMetadata.ReadFiles(additionalFiles, options, SagaroFileKind.Baseline, BaselineFile.IsBaselineFile, cancellationToken)
+            .Select(f => new RuleFile(f.Path, f.Text, layer: null, f.Metadata.BaseDirectory))];
         if (files.Count == 0)
         {
             return Empty;
@@ -97,7 +75,7 @@ public sealed class BaselineSet
             }
         }
 
-        BaselineSet created = Create(files, _ => true);
+        BaselineSet created = Create(files);
         lock (Gate)
         {
             if (ByKey.Count >= CacheCapacity)
@@ -110,9 +88,6 @@ public sealed class BaselineSet
 
         return created;
     }
-
-    /// <summary>True when <paramref name="ruleId"/> has a baseline.</summary>
-    public bool HasBaseline(string ruleId) => _byRule.ContainsKey(RuleIds.Normalize(ruleId));
 
     /// <summary>
     /// The findings among <paramref name="fileFindings"/> (all findings of one file) that a baseline records.

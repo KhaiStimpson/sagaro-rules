@@ -10,8 +10,6 @@ namespace Sagaro.Rules.Core.Matching;
 /// </summary>
 internal static class PatternKeys
 {
-    private const string AttributeSuffix = "Attribute";
-
     /// <summary>
     /// The name an expression is "about": the called or accessed member, the created type, an identifier, or (as
     /// <c>#</c> + kind) a literal. Null for anything else, and for a placeholder when <paramref name="isPlaceholder"/> says so.
@@ -59,10 +57,7 @@ internal static class PatternKeys
     };
 
     /// <summary><c>Obsolete</c> for <c>Obsolete</c>, <c>ObsoleteAttribute</c> and <c>System.Obsolete</c>.</summary>
-    public static string AttributeKey(string name) =>
-        name.Length > AttributeSuffix.Length && name.EndsWith(AttributeSuffix, StringComparison.Ordinal)
-            ? name.Substring(0, name.Length - AttributeSuffix.Length)
-            : name;
+    public static string AttributeKey(string name) => SymbolNames.WithoutAttributeSuffix(name);
 
     public static string? AttributeKey(AttributeSyntax attribute) =>
         CompiledPattern.RightmostTypeName(attribute.Name) is { } name ? AttributeKey(name) : null;

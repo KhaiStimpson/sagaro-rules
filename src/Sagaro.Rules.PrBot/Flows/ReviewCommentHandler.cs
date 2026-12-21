@@ -70,8 +70,8 @@ public sealed partial class ReviewCommentHandler(IGitHubApi github, RuleProposer
     private async Task<string> BanAsync(ReviewCommentEvent e, CommentCommand command, string fileText, CancellationToken cancellationToken)
     {
         ReviewComment comment = e.Comment;
-        int start = BotText.StartLine(comment);
-        int end = BotText.EndLine(comment);
+        int start = comment.FirstLine;
+        int end = comment.LastLine;
         string message = command.Message!;
         string severity = command.Severity!;
         SemanticSource source = await SemanticSource.CompileAsync(comment.Path, fileText, cancellationToken);
@@ -100,7 +100,7 @@ public sealed partial class ReviewCommentHandler(IGitHubApi github, RuleProposer
     {
         ReviewComment comment = e.Comment;
         InferredRuleResult inferred = await SuggestionInference.InferAsync(
-            comment.Path, fileText, BotText.StartLine(comment), BotText.EndLine(comment), command.Suggestion!, cancellationToken);
+            comment.Path, fileText, comment.FirstLine, comment.LastLine, command.Suggestion!, cancellationToken);
         if (inferred.Rule is not { } rule)
         {
             await ReplyAsync(e, BotText.CouldNotInfer(inferred.Error!), ReactionContent.Confused, cancellationToken);

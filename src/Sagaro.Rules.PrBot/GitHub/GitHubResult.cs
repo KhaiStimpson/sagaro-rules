@@ -25,3 +25,14 @@ public sealed class GitHubResult<T>
 
     public static GitHubResult<T> Failure(GitHubErrorKind kind, string message) => new(default, new GitHubError(kind, message));
 }
+
+public sealed record GitHubError(GitHubErrorKind Kind, string Message);
+
+public enum GitHubErrorKind
+{
+    NotFound,
+    Conflict,
+    Forbidden,
+    Invalid,
+    Unavailable,
+}

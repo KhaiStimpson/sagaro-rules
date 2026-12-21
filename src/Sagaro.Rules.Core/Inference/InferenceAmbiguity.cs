@@ -7,21 +7,13 @@ namespace Sagaro.Rules.Core.Inference;
 /// must be that code. The inferred rule assumes they must (the first alternative); the others let one
 /// occurrence carry the placeholder and the rest match any expression.
 /// </summary>
-public sealed class InferenceAmbiguity
+public sealed class InferenceAmbiguity(string placeholder, string code, IReadOnlyList<TextSpan> beforeSpans, IReadOnlyList<InferenceAlternative> alternatives)
 {
-    public InferenceAmbiguity(string placeholder, string code, IReadOnlyList<TextSpan> beforeSpans, IReadOnlyList<InferenceAlternative> alternatives)
-    {
-        Placeholder = placeholder;
-        Code = code;
-        BeforeSpans = beforeSpans;
-        Alternatives = alternatives;
-    }
+    public string Placeholder { get; } = placeholder;
 
-    public string Placeholder { get; }
+    public string Code { get; } = code;
 
-    public string Code { get; }
+    public IReadOnlyList<TextSpan> BeforeSpans { get; } = beforeSpans;
 
-    public IReadOnlyList<TextSpan> BeforeSpans { get; }
-
-    public IReadOnlyList<InferenceAlternative> Alternatives { get; }
+    public IReadOnlyList<InferenceAlternative> Alternatives { get; } = alternatives;
 }

@@ -1,5 +1,4 @@
 using System.Text;
-using Sagaro.Rules.PrBot.GitHub;
 using Sagaro.Rules.PrBot.Replay;
 using Sagaro.Rules.PrBot.Testing;
 

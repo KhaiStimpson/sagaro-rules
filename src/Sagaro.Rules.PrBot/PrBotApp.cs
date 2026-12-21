@@ -54,28 +54,11 @@ public static class PrBotApp
             services.AddSingleton<ISuggestionStore>(_ => new JsonFileSuggestionStore(settings.SuggestionStorePath));
         }
 
-        if (settings.UseFakeGitHub)
-        {
-            services.AddSingleton(sp =>
-            {
-                FakeGitHubApi fake = new(sp.GetRequiredService<TimeProvider>());
-                if (sp.GetRequiredService<IOptions<PrBotOptions>>().Value.FakeGitHubSeedPath is { Length: > 0 } seed)
-                {
-                    FakeGitHubSeed.Apply(fake, File.ReadAllText(seed));
-                }
-
-                return fake;
-            });
-            services.AddSingleton<IGitHubApi>(sp => sp.GetRequiredService<FakeGitHubApi>());
-        }
-        else
-        {
-            services.AddHttpClient(GitHubAppTokenSource.HttpClientName, (sp, http) =>
-                http.BaseAddress = sp.GetRequiredService<IOptions<PrBotOptions>>().Value.GitHubApiUrl);
-            services.AddSingleton(sp => GitHubAppCredentials.FromOptions(sp.GetRequiredService<IOptions<PrBotOptions>>().Value));
-            services.AddSingleton<IInstallationTokenSource, GitHubAppTokenSource>();
-            services.AddSingleton<IGitHubApi, GitHubRestApi>();
-        }
+        services.AddHttpClient(GitHubAppTokenSource.HttpClientName, (sp, http) =>
+            http.BaseAddress = sp.GetRequiredService<IOptions<PrBotOptions>>().Value.GitHubApiUrl);
+        services.AddSingleton(sp => GitHubAppCredentials.FromOptions(sp.GetRequiredService<IOptions<PrBotOptions>>().Value));
+        services.AddSingleton<GitHubAppTokenSource>();
+        services.AddSingleton<IGitHubApi, GitHubRestApi>();
 
         return services;
     }

@@ -1,5 +1,3 @@
-using Sagaro.Rules.PrBot.GitHub;
-
 namespace Sagaro.Rules.PrBot.Testing;
 
 /// <summary>

@@ -60,9 +60,6 @@ public sealed class CompiledPattern
             .Where(p => p.Value.Type is not null)
             .ToDictionary(p => p.Key, p => (TypeConstraint.Resolve(c, p.Value, out string? problem), problem)));
 
-    /// <summary>Compiles the rule's first (or only) pattern.</summary>
-    public static PatternCompileResult Compile(Rule rule) => Compile(rule, rule.Match);
-
     /// <summary>Compiles <paramref name="match"/>, one of <paramref name="rule"/>'s patterns.</summary>
     public static PatternCompileResult Compile(Rule rule, string match)
     {

@@ -2,12 +2,12 @@ using Sagaro.Rules.Core.Authoring;
 
 namespace Sagaro.Rules.Core.Tests;
 
-/// <summary>Where the lightbulb writes a new rule: it has to be a folder the package reads for that project.</summary>
-public sealed class RulesFolderTests : IDisposable
+/// <summary>Where the lightbulb writes a new rule, and under which id and name: the folder has to be one the package reads for that project.</summary>
+public sealed class RuleFilePlacementTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "sagaro-folder-" + Guid.NewGuid().ToString("N"));
 
-    public RulesFolderTests()
+    public RuleFilePlacementTests()
     {
         Directory.CreateDirectory(Path.Combine(_root, "repo", ".git"));
         Directory.CreateDirectory(Path.Combine(_root, "repo", "src", "App"));
@@ -36,8 +36,26 @@ public sealed class RulesFolderTests : IDisposable
             }
         }
 
-        string folder = RuleFileWriter.RulesFolder(Path.Combine(_root, "repo", "src", "App", "App.csproj"), Path.Combine(_root, "repo", "src", "App.sln"), layer);
+        string folder = RuleFilePlacement.RulesFolder(Path.Combine(_root, "repo", "src", "App", "App.csproj"), Path.Combine(_root, "repo", "src", "App.sln"), layer);
 
         Path.GetFullPath(folder).ShouldBe(Path.GetFullPath(Path.Combine(_root, expected, ".sagaro", "rules")));
+    }
+
+    [Fact]
+    public void Given_existing_rule_files_When_picking_an_id_Then_the_lowest_free_id_is_used()
+    {
+        string[] existing = [TestPaths.RepoRules + "SR0001-a.yaml", "SR0003-c.yaml", TestPaths.ProjectRules + "notes.md"];
+
+        string id = RuleFilePlacement.NextFreeId(existing, RuleLayer.Repo);
+
+        id.ShouldBe("SR0002");
+    }
+
+    [Fact]
+    public void Given_a_title_When_naming_the_file_Then_it_is_the_id_and_a_slug()
+    {
+        string fileName = RuleFilePlacement.FileName("SR0001", "Use IsBlank() instead of string.IsNullOrWhiteSpace");
+
+        fileName.ShouldBe("SR0001-use-isblank-instead-of-string-isnullorwh.yaml");
     }
 }

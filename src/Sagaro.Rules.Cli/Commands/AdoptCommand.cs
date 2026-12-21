@@ -85,7 +85,7 @@ internal static class AdoptCommand
                 continue;
             }
 
-            string newId = keepIds ? RuleIds.Normalize(source.Id) : RuleFileWriter.NextFreeId(taken, layer);
+            string newId = keepIds ? RuleIds.Normalize(source.Id) : RuleFilePlacement.NextFreeId(taken, layer);
             if (keepIds && idsInFolder.TryGetValue(newId, out string? clash))
             {
                 env.Error.WriteLine($"Your store's {RuleLayers.ToLabel(layer)} layer already has a different rule {newId} (user store: {Path.GetRelativePath(store.Home, clash).Replace('\\', '/')}). Nothing was adopted. Drop --keep-ids to take a new store id, or remove that file first.");
@@ -94,7 +94,7 @@ internal static class AdoptCommand
 
             taken.Add(newId);
             copy.Id = newId;
-            planned.Add((source, copy, Path.Combine(folder, RuleFileWriter.FileName(newId, copy.Title.Length > 0 ? copy.Title : newId))));
+            planned.Add((source, copy, Path.Combine(folder, RuleFilePlacement.FileName(newId, copy.Title.Length > 0 ? copy.Title : newId))));
         }
 
         foreach ((Rule source, Rule copy, string file) in planned)

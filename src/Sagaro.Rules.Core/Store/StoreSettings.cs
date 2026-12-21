@@ -59,10 +59,6 @@ public sealed class StoreSettings
 
     public bool Mcp => Get("claude.mcp") == "on";
 
-    public bool FromReviews => Get("claude.fromReviews") == "on";
-
-    public bool RuleFromCorrection => Get("claude.ruleFromCorrection") == "on";
-
     public RuleLayer NewRuleLayer => RuleLayers.TryParse(Get("claude.newRuleLayer"), out RuleLayer layer) ? layer : RuleLayer.UserRepo;
 
     public bool OfferPromote => Get("claude.offerPromote") == "on";

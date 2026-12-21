@@ -37,6 +37,19 @@ public static class RulePaths
         return file.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase) ? file.Substring(root.Length + 1) : null;
     }
 
+    /// <summary>The path with forward slashes, relative to <paramref name="relativeTo"/> when it is under it.</summary>
+    public static string DisplayPath(string path, string? relativeTo)
+    {
+        string p = path.Replace('\\', '/');
+        if (string.IsNullOrEmpty(relativeTo))
+        {
+            return p;
+        }
+
+        string root = relativeTo!.Replace('\\', '/').TrimEnd('/') + "/";
+        return p.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? p.Substring(root.Length) : p;
+    }
+
     /// <summary>
     /// A store file's path from the store folder on (<c>global/rules/SR4001-x.yaml</c>,
     /// <c>repos/github.com/o/r/rules/SR4001-x.yaml</c>); the file name when it isn't laid out like the store.

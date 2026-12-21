@@ -1,5 +1,4 @@
-using System.Security.Cryptography;
-using System.Text;
+using Sagaro.Rules.Core.Text;
 
 namespace Sagaro.Rules.Core.Store;
 
@@ -88,15 +87,7 @@ public static class RepoKey
     public static string ForLocalPath(string root)
     {
         string normalized = root.Replace('\\', '/').TrimEnd('/').ToLowerInvariant();
-        using SHA256 sha = SHA256.Create();
-        byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(normalized));
-        StringBuilder hex = new(LocalPrefix);
-        for (int i = 0; i < 8; i++)
-        {
-            hex.Append(hash[i].ToString("x2", System.Globalization.CultureInfo.InvariantCulture));
-        }
-
-        return hex.ToString();
+        return LocalPrefix + HashPrefix.Of(normalized, bytes: 8);
     }
 
     /// <summary>A friendly name: the last part of the key (<c>repo</c> for <c>github.com/owner/repo</c>).</summary>

@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Sagaro.Rules.Core.Matching;
 
 namespace Sagaro.Rules.Core.Discovery;
 
@@ -43,7 +44,7 @@ public static class WrapperNullability
                     && !Has(p.WrapperParameter.GetAttributes(), name)
                     && Render(attribute, name, wrapper, target: null) is { } text)
                 {
-                    gaps.Add(new NullabilityGap(wrapperName, p.WrapperParameter.Name, ShortName(name), text));
+                    gaps.Add(new NullabilityGap(wrapperName, p.WrapperParameter.Name, text));
                 }
             }
         }
@@ -56,7 +57,7 @@ public static class WrapperNullability
                     && !Has(wrapper.WrapperMethod.GetReturnTypeAttributes(), name)
                     && Render(attribute, name, wrapper, target: "return") is { } text)
                 {
-                    gaps.Add(new NullabilityGap(wrapperName, null, ShortName(name), text));
+                    gaps.Add(new NullabilityGap(wrapperName, null, text));
                 }
             }
         }
@@ -71,8 +72,6 @@ public static class WrapperNullability
     }
 
     private static bool Has(IEnumerable<AttributeData> attributes, string name) => attributes.Any(a => a.AttributeClass?.Name == name);
-
-    private static string ShortName(string name) => name.Substring(0, name.Length - "Attribute".Length);
 
     /// <summary>
     /// <c>[NotNullWhen(false)]</c>; the bool is flipped for a negated wrapper (its return is the API's, inverted), and a
@@ -104,7 +103,7 @@ public static class WrapperNullability
             }
         }
 
-        string body = ShortName(name) + (args.Count == 0 ? "" : "(" + string.Join(", ", args) + ")");
+        string body = SymbolNames.WithoutAttributeSuffix(name) + (args.Count == 0 ? "" : "(" + string.Join(", ", args) + ")");
         return "[" + (target is null ? "" : target + ": ") + body + "]";
     }
 }

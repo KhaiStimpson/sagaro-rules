@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Discovery;
 using Sagaro.Rules.Core.Rules;
 
@@ -68,13 +69,13 @@ public sealed class DiscoveryAnalyzer : DiagnosticAnalyzer
         string message;
         if (count > 0)
         {
-            string title = WrapperMessages.RuleTitle(wrapper);
+            RuleDraft draft = wrapper.ToDraft(WrapperMessages.UnusedWrapperOrigin);
             props[PropSuggestionId] = unusedId;
-            props[PropMatch] = wrapper.Match;
-            props[PropReplace] = wrapper.Replace;
+            props[PropMatch] = draft.Match;
+            props[PropReplace] = draft.Replace;
             props[PropUsings] = wrapper.Usings;
-            props[PropTitle] = title;
-            props[PropMessage] = $"Use {wrapper.Replace} instead of {wrapper.WrappedDisplay}";
+            props[PropTitle] = draft.Title;
+            props[PropMessage] = draft.Message;
             message = $"Sagaro Rules: {WrapperMessages.Bypassed(wrapper, count)} still {(count == 1 ? "calls" : "call")} it directly. Create a rule?"
                 + (gaps.Count == 0 ? "" : $" First copy {WrapperMessages.CopyList(gaps)}, or the rewritten calls will get nullable warnings (CS8604).");
         }

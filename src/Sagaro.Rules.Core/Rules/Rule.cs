@@ -90,6 +90,13 @@ public sealed class Rule
     /// <summary>The location of <paramref name="key"/> in the rule file, or the start of the file when unknown.</summary>
     internal KeyLocation LocationOf(string key) => KeyLocations.TryGetValue(key, out KeyLocation location) ? location : KeyLocation.FileStart;
 
+    /// <summary>A problem with this rule, pointing at <paramref name="key"/> in its file.</summary>
+    internal RuleLoadError ErrorAt(string key, string message, bool isWarning = false)
+    {
+        KeyLocation location = LocationOf(key);
+        return new RuleLoadError(Path, message, location.Span, location.LineSpan, isWarning);
+    }
+
     internal readonly struct KeyLocation(TextSpan span, LinePositionSpan lineSpan)
     {
         public static KeyLocation FileStart => new(new TextSpan(0, 0), new LinePositionSpan(LinePosition.Zero, LinePosition.Zero));

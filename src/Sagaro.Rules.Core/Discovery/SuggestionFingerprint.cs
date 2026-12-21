@@ -1,5 +1,4 @@
-using System.Security.Cryptography;
-using System.Text;
+using Sagaro.Rules.Core.Text;
 
 namespace Sagaro.Rules.Core.Discovery;
 
@@ -13,16 +12,7 @@ public static class SuggestionFingerprint
     public static string Create(SuggestionKind kind, params string[] facts)
     {
         string slug = Slug(kind);
-        using SHA256 sha = SHA256.Create();
-        byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(slug + "\n" + string.Join("\n", facts)));
-        StringBuilder sb = new(slug.Length + 17);
-        sb.Append(slug).Append('-');
-        for (int i = 0; i < 8; i++)
-        {
-            sb.Append(hash[i].ToString("x2", System.Globalization.CultureInfo.InvariantCulture));
-        }
-
-        return sb.ToString();
+        return slug + "-" + HashPrefix.Of(slug + "\n" + string.Join("\n", facts), bytes: 8);
     }
 
     public static string ForUnusedWrapper(Wrapper wrapper) => Create(SuggestionKind.UnusedWrapper, WrapperFacts(wrapper));

@@ -82,7 +82,7 @@ internal static class BaselineService
 
     /// <summary>Every baseline the analyzer would see for this workspace (repo and store, merged).</summary>
     public static BaselineSet Load(LoadedWorkspace workspace) =>
-        BaselineSet.CreateFromBaselines(AllBaselines(workspace)
+        BaselineSet.Create(AllBaselines(workspace)
             .Where(b => File.Exists(b.Target.File))
             .Select(b => new RuleFile(b.Target.File, File.ReadAllText(b.Target.File), layer: null, b.Target.InStore ? b.Target.Root : null)));
 

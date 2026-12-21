@@ -17,7 +17,6 @@ public static class RuleIds
 
     /// <summary>New repo and project rules take ids from <c>SR0001</c>-<c>SR3999</c>.</summary>
     public const int RepoPoolLast = 3999;
-    public const string RepoPoolLastId = "SR3999";
 
     /// <summary>New store rules (<c>~/.sagaro</c>) take ids from <c>SR4000</c>-<c>SR4999</c>, so they never collide with new repo rules.</summary>
     public const int StorePoolFirst = 4000;
@@ -79,6 +78,22 @@ public static class RuleIds
 
     /// <summary>The (first, last) pool numbers a new rule at <paramref name="store"/> layers takes its id from.</summary>
     public static (int First, int Last) RangeFor(bool store) => store ? (StorePoolFirst, PoolLast) : (PoolFirst, RepoPoolLast);
+
+    /// <summary>
+    /// The lowest id not in <paramref name="used"/> that a new rule at <paramref name="store"/> layers can take. When the
+    /// range is full, its last id (which then fails as a duplicate, with a message saying so).
+    /// </summary>
+    public static string NextFree(ICollection<int> used, bool store)
+    {
+        (int first, int last) = RangeFor(store);
+        int next = first;
+        while (used.Contains(next) && next < last)
+        {
+            next++;
+        }
+
+        return Format(next);
+    }
 
     /// <summary>Trimmed and upper-cased, the form diagnostics use.</summary>
     public static string Normalize(string? id) => (id ?? "").Trim().ToUpperInvariant();

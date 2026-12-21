@@ -68,27 +68,6 @@ public abstract class GitHubApiContract
     }
 
     [Fact]
-    public async Task Given_a_pull_request_When_fetched_Then_its_head_and_base_refs_come_back()
-    {
-        (IGitHubApi api, string mainSha) = Arrange();
-
-        GitHubResult<PullRequestInfo> pull = await api.GetPullRequestAsync(Repo, 7, Cancel);
-
-        PullRequestInfo info = pull.Value.ShouldNotBeNull();
-        (info.Title, info.Head.Name, info.Base.Name, info.Base.Sha, info.Merged).ShouldBe(("Add X", "feature/x", "main", mainSha, false));
-    }
-
-    [Fact]
-    public async Task Given_no_such_pull_request_When_fetched_Then_the_result_is_not_found()
-    {
-        (IGitHubApi api, _) = Arrange();
-
-        GitHubResult<PullRequestInfo> pull = await api.GetPullRequestAsync(Repo, 999, Cancel);
-
-        pull.Error.ShouldNotBeNull().Kind.ShouldBe(GitHubErrorKind.NotFound);
-    }
-
-    [Fact]
     public async Task Given_branches_When_listed_by_prefix_Then_only_matching_branches_come_back()
     {
         (IGitHubApi api, _) = Arrange();
@@ -153,7 +132,7 @@ public abstract class GitHubApiContract
     }
 
     [Fact]
-    public async Task Given_a_branch_with_a_change_When_a_pull_request_is_opened_Then_it_gets_the_next_number_and_can_be_fetched()
+    public async Task Given_a_branch_with_a_change_When_a_pull_request_is_opened_Then_it_gets_the_next_number_and_comes_back_as_sent()
     {
         (IGitHubApi api, string mainSha) = Arrange();
         await api.CreateBranchAsync(Repo, "rules", mainSha, Cancel);
@@ -163,8 +142,7 @@ public abstract class GitHubApiContract
 
         PullRequestInfo pull = opened.Value.ShouldNotBeNull();
         pull.Number.ShouldBe(8);
-        GitHubResult<PullRequestInfo> fetched = await api.GetPullRequestAsync(Repo, 8, Cancel);
-        (fetched.Value!.Title, fetched.Value.Body, fetched.Value.Head.Name, fetched.Value.Base.Name).ShouldBe(("feat(rules): add SR0002", "Body", "rules", "main"));
+        (pull.Title, pull.Body, pull.Head.Name, pull.Base.Name).ShouldBe(("feat(rules): add SR0002", "Body", "rules", "main"));
     }
 
     [Fact]
@@ -221,16 +199,6 @@ public abstract class GitHubApiContract
         IReadOnlyList<ReviewComment> comments = (await api.ListReviewCommentsAsync(Repo, 7, Cancel)).Value.ShouldNotBeNull();
 
         comments.Select(c => (c.Id, c.PullRequestNumber, c.User.Login, c.StartLine, c.Line)).ShouldBe([(501L, 7, "alice", (int?)3, (int?)4), (502L, 7, "bob", null, 1)]);
-    }
-
-    [Fact]
-    public async Task Given_review_comments_When_listed_since_a_date_Then_older_ones_are_left_out()
-    {
-        (IGitHubApi api, _) = Arrange();
-
-        IReadOnlyList<ReviewComment> comments = (await api.ListReviewCommentsSinceAsync(Repo, Now.AddDays(-7), Cancel)).Value.ShouldNotBeNull();
-
-        comments.Select(c => c.Id).ShouldBe([502L]);
     }
 
     protected abstract IGitHubApi CreateAdapter(FakeGitHubApi backing, TimeProvider time);
