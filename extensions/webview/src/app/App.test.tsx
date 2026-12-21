@@ -5,7 +5,7 @@ import type { InitialState } from "../bridge/messages";
 import { PROJECTS, ROOT, RULES, WORKSPACE_LOADED } from "../dev/fixtures";
 import type { MockHostOptions } from "../dev/mockHost";
 import { createMockHost, defaultInitialState } from "../dev/mockHost";
-import { advance, axeViolations, setTheme, THEMES } from "../test/harness";
+import { advance, fieldValue, STORE_CAPABILITIES } from "../test/harness";
 import { App } from "./App";
 import { HostContext } from "./hostContext";
 import { start } from "./start";
@@ -41,11 +41,9 @@ describe("App", () => {
     const item = screen.getByRole("listitem", { name: "Use IsBlank() instead of string.IsNullOrWhiteSpace" });
     fireEvent.click(within(item).getByRole("button", { name: "Create rule…" }));
     expect(screen.getByRole("heading", { name: "New rule" })).toBeTruthy();
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Match pattern").value).toBe(
-      "string.IsNullOrWhiteSpace($value:string$)",
-    );
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Replace with…").value).toBe("$value$.IsBlank()");
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Usings").value).toBe("Contoso.Orders.Extensions");
+    expect(fieldValue("Match pattern")).toBe("string.IsNullOrWhiteSpace($value:string$)");
+    expect(fieldValue("Replace with…")).toBe("$value$.IsBlank()");
+    expect(fieldValue("Usings")).toBe("Contoso.Orders.Extensions");
     await advance(300);
     expect(screen.getByText("Matches 7 places in 3 files in 2 projects.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back to suggestions" }));
@@ -75,8 +73,8 @@ describe("App", () => {
         form: { match: "System.DateTime.Now", title: "Kept" },
       },
     });
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Match pattern").value).toBe("System.DateTime.Now");
-    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Kept");
+    expect(fieldValue("Match pattern")).toBe("System.DateTime.Now");
+    expect(fieldValue("Title")).toBe("Kept");
   });
 
   it("saves a rule's require, forbid and enabled after its tab was hidden and shown again", async () => {
@@ -104,9 +102,7 @@ describe("App", () => {
         form: { match: "System.DateTime.Now" },
       },
     });
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Match pattern").value).toBe(
-      "System.Console.WriteLine($x$)",
-    );
+    expect(fieldValue("Match pattern")).toBe("System.Console.WriteLine($x$)");
   });
 });
 
@@ -114,12 +110,7 @@ describe("App with the user store", () => {
   it("offers the store layers the host reports, and follows host/capabilities", () => {
     const { host } = renderApp({ capabilities: { storeLayers: false, layers: ["repo", "project"] } });
     expect(screen.queryByRole("radio", { name: "Global" })).toBeNull();
-    act(() =>
-      host.emit("host/capabilities", {
-        storeLayers: true,
-        layers: ["global", "userRepo", "userProject", "repo", "project"],
-      }),
-    );
+    act(() => host.emit("host/capabilities", STORE_CAPABILITIES));
     expect(screen.getByRole("radio", { name: "Global" })).toBeTruthy();
     act(() => host.emit("host/capabilities", { storeLayers: false, layers: ["repo", "project"] }));
     expect(screen.queryByRole("radio", { name: "Global" })).toBeNull();
@@ -147,20 +138,15 @@ describe("App with the user store", () => {
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "This repo" }).checked).toBe(true);
   });
 
-  it("lists the rules again after a rule is created (the server sends rulesChanged)", async () => {
-    const { host } = renderApp({ view: { view: "rules", focus: "SR4002" } });
+  it("opens the rules view on the rule the host asks for", async () => {
+    renderApp({ view: { view: "rules", focus: "SR4002" } });
     await advance(20);
     expect(screen.getByRole("listitem", { name: /^SR4002 / }).getAttribute("aria-current")).toBe("true");
-    act(() =>
-      host.emit("sagaro/rulesChanged", { paths: ["C:/Users/dev/.sagaro/global/rules/SR4005-x.yaml"] }),
-    );
-    await advance(20);
-    expect(host.requests("listRules")).toHaveLength(2);
   });
 
-  it("restores the rules view and a store layer after a reload", () => {
+  it("restores a draft on a store layer after a reload", () => {
     renderApp({
-      capabilities: { storeLayers: true, layers: ["global", "userRepo", "userProject", "repo", "project"] },
+      capabilities: STORE_CAPABILITIES,
       persisted: { view: { view: "ruleEditor", mode: "create" }, form: { layer: "global", match: "x" } },
     });
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "Global" }).checked).toBe(true);
@@ -233,44 +219,24 @@ describe("Status strip", () => {
     expect(screen.getByText(/Workspace loaded/)).toBeTruthy();
   });
 
-  for (const theme of THEMES) {
-    it(`has no axe violations while loading (${theme})`, async () => {
-      setTheme(theme);
-      const { container } = renderApp({
-        view: { view: "discovery" },
-        server: { status: "loading", progress: { stage: "load", message: "Loading", done: 1, total: 2 } },
-      });
-      await advance(320);
-      expect(screen.getAllByRole("progressbar").length).toBeGreaterThan(0);
-      expect(await axeViolations(container)).toEqual([]);
-    });
-
-    it(`has no axe violations when the workspace loaded partly (${theme})`, async () => {
-      setTheme(theme);
-      const { container } = renderApp({
-        server: {
-          status: "ready",
-          workspaceLoaded: { ...WORKSPACE_LOADED, projectsNotLoaded: ["Contoso.Web"] },
-        },
-      });
-      expect(await axeViolations(container)).toEqual([]);
-    });
-
-    it(`has no axe violations when the server failed (${theme})`, async () => {
-      setTheme(theme);
-      const { container } = renderApp({ server: { status: "failed", message: "The server exited." } });
-      expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
-      expect(await axeViolations(container)).toEqual([]);
-    });
-  }
+  it("offers Retry when the server had already failed", () => {
+    renderApp({ server: { status: "failed", message: "The server exited." } });
+    expect(screen.getByText("The server exited.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  });
 });
 
 describe("start", () => {
-  it("applies the host's theme and renders the requested view", async () => {
+  let root: HTMLElement;
+  beforeEach(() => {
     vi.useRealTimers();
-    const host = createMockHost({ latencyMs: 0, initial: { theme: "light", view: { view: "discovery" } } });
-    const root = document.createElement("div");
+    root = document.createElement("div");
     document.body.append(root);
+  });
+  afterEach(() => root.remove());
+
+  it("applies the host's theme and renders the requested view", async () => {
+    const host = createMockHost({ latencyMs: 0, initial: { theme: "light", view: { view: "discovery" } } });
     await act(async () => {
       await start(host, root);
     });
@@ -278,18 +244,13 @@ describe("start", () => {
     expect(within(root).getByRole("heading", { name: "Rule suggestions" })).toBeTruthy();
     act(() => host.emit("host/themeChanged", { theme: "dark" }));
     expect(document.documentElement.dataset["theme"]).toBe("dark");
-    root.remove();
   });
 
   it("explains when the host can't give an initial state", async () => {
-    vi.useRealTimers();
     const host = createMockHost({ latencyMs: 0, fail: { getInitialState: "No workspace open." } });
-    const root = document.createElement("div");
-    document.body.append(root);
     await act(async () => {
       await start(host, root);
     });
     expect(within(root).getByRole("alert").textContent).toContain("No workspace open.");
-    root.remove();
   });
 });

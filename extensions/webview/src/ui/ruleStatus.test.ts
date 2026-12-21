@@ -30,19 +30,18 @@ describe("ruleStatus", () => {
     expect(isNotRunning(status)).toBe(true);
   });
 
-  it("names the higher layer that overrides a rule everywhere, or only in some projects", () => {
-    const winner = "C:/src/shop/Shop.Core/.sagaro/rules/SR4001-y.yaml";
-    expect(statusLine(ruleStatus({ ...RULE, projects: [], overriddenBy: [winner] }))).toBe(
-      "Overridden by SR4001-y.yaml",
-    );
-    expect(statusLine(ruleStatus({ ...RULE, overriddenBy: [winner] }))).toBe(
-      "Runs; overridden by SR4001-y.yaml in other projects",
-    );
+  const WINNER = "C:/src/shop/Shop.Core/.sagaro/rules/SR4001-y.yaml";
+
+  it.each<[string, Partial<RuleSummary>]>([
+    ["Overridden by SR4001-y.yaml", { projects: [], overriddenBy: [WINNER] }],
+    ["Runs; overridden by SR4001-y.yaml in other projects", { overriddenBy: [WINNER] }],
+    ["Runs in no project (check its scope)", { projects: [] }],
+  ])("says '%s'", (line, overrides) => {
+    expect(statusLine(ruleStatus({ ...RULE, ...overrides }))).toBe(line);
   });
 
-  it("says when a rule is off or its scope reaches no project", () => {
+  it("says when a rule is off", () => {
     expect(ruleStatus({ ...RULE, enabled: false }).kind).toBe("off");
-    expect(statusLine(ruleStatus({ ...RULE, projects: [] }))).toBe("Runs in no project (check its scope)");
   });
 });
 
