@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using Sagaro.Rules.Cli.Commands;
 using Sagaro.Rules.Cli.Mcp;
+using Sagaro.Rules.Cli.Store;
 using Sagaro.Rules.Cli.Tests.Infrastructure;
 
 namespace Sagaro.Rules.Cli.Tests;
@@ -237,17 +239,34 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
     public async Task Given_a_running_server_When_a_hook_asks_over_the_pipe_Then_it_gets_the_check_from_the_warm_workspace()
     {
         using McpTools tools = new(Env(shop.Repo.Root, shop.Store.Home), shop.Repo.Root);
-        using CancellationTokenSource stop = new();
-        string root = Sagaro.Rules.Cli.Store.RepoIdentity.Resolve(shop.Repo.Root).Root;
-        Task serving = HookPipe.ServeAsync(HookPipe.NameFor(root), tools, TextWriter.Null, stop.Token);
+        await using HookPipeServer pipe = new(tools, shop.Repo.Root);
 
-        JsonObject? answer = await HookPipe.CheckAsync(root, new JsonObject { ["files"] = new JsonArray(shop.Repo.PathOf("src/Shop.Web/Logging.cs")) }, TimeSpan.FromMinutes(2), Ct);
-        await stop.CancelAsync();
-        await serving;
+        JsonObject? answer = await HookPipe.CheckAsync(pipe.Root, new JsonObject { ["files"] = new JsonArray(shop.Repo.PathOf("src/Shop.Web/Logging.cs")) }, TimeSpan.FromMinutes(2), Ct);
 
         answer!["ok"]!.GetValue<bool>().ShouldBeTrue(answer.ToJsonString());
         answer["report"]!["findings"]!.AsArray().Select(f => f!["ruleId"]!.GetValue<string>()).ShouldBe(["SR4001", "SR4002"]);
-        (await HookPipe.CheckAsync(Path.Combine(root, "nowhere"), [], TimeSpan.FromSeconds(1), Ct)).ShouldBeNull();
+        (await HookPipe.CheckAsync(Path.Combine(pipe.Root, "nowhere"), [], TimeSpan.FromSeconds(1), Ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Given_a_running_server_When_a_file_with_violations_is_edited_Then_the_post_edit_hook_lists_them_unless_switched_off()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        using StoreHome store = new();
+        using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
+        await using HookPipeServer pipe = new(tools, repo.Root);
+        await tools.Server.WorkspaceAsync(Ct);
+        JsonObject hook = new() { ["cwd"] = repo.Root, ["tool_name"] = "Edit", ["tool_input"] = new JsonObject { ["file_path"] = Validator } };
+
+        JsonObject? byDefault = await HookCommand.RunAsync(Env(repo.Root, store.Home), "post-edit", hook, Ct);
+        store.Write("config.yaml", "claude:\n  postEdit: off\n");
+        JsonObject? off = await HookCommand.RunAsync(Env(repo.Root, store.Home), "post-edit", hook, Ct);
+
+        byDefault!["hookSpecificOutput"]!["hookEventName"]!.GetValue<string>().ShouldBe("PostToolUse");
+        string context = byDefault["hookSpecificOutput"]!["additionalContext"]!.GetValue<string>();
+        context.ShouldStartWith("Sagaro Rules found 3 rule violations in CustomerValidator.cs after this edit:\n");
+        context.ShouldContain($"- {Validator}(15,32): warning SR0002: ");
+        off.ShouldBeNull();
     }
 
     [Fact]
@@ -257,18 +276,14 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         await repo.InitGitAsync();
         using StoreHome store = new();
         using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
-        using CancellationTokenSource stop = new();
-        string root = Sagaro.Rules.Cli.Store.RepoIdentity.Resolve(repo.Root).Root;
-        Task serving = HookPipe.ServeAsync(HookPipe.NameFor(root), tools, TextWriter.Null, stop.Token);
+        await using HookPipeServer pipe = new(tools, repo.Root);
         JsonObject request() => new() { ["files"] = new JsonArray(repo.PathOf("src/Shop.Web/Logging.cs")), ["ifReady"] = true };
 
         System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
-        JsonObject? loading = await HookPipe.CheckAsync(root, request(), TimeSpan.FromMinutes(2), Ct);
+        JsonObject? loading = await HookPipe.CheckAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct);
         watch.Stop();
         await tools.Server.WorkspaceAsync(Ct);
-        JsonObject? loaded = await HookPipe.CheckAsync(root, request(), TimeSpan.FromMinutes(2), Ct);
-        await stop.CancelAsync();
-        await serving;
+        JsonObject? loaded = await HookPipe.CheckAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct);
 
         loading!["ok"]!.GetValue<bool>().ShouldBeFalse(loading.ToJsonString());
         watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5));
@@ -284,13 +299,9 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         repo.Write("src/Shop.Web/Added.cs", "namespace Shop.Web;\n\npublic static class Added\n{\n    public static System.DateTime When() => System.DateTime.Now;\n}\n");
         using StoreHome store = new();
         using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
-        using CancellationTokenSource stop = new();
-        string root = Sagaro.Rules.Cli.Store.RepoIdentity.Resolve(repo.Root).Root;
-        Task serving = HookPipe.ServeAsync(HookPipe.NameFor(root), tools, TextWriter.Null, stop.Token);
+        await using HookPipeServer pipe = new(tools, repo.Root);
 
-        JsonObject? answer = await HookPipe.CheckAsync(root, new JsonObject { ["changedSince"] = "origin/main" }, TimeSpan.FromSeconds(60), Ct);
-        await stop.CancelAsync();
-        await serving;
+        JsonObject? answer = await HookPipe.CheckAsync(pipe.Root, new JsonObject { ["changedSince"] = "origin/main" }, TimeSpan.FromSeconds(60), Ct);
 
         answer.ShouldNotBeNull();
         answer["report"]!["findings"]!.AsArray().Select(f => f!["ruleId"]!.GetValue<string>()).ShouldBe(["SR0002"]);
@@ -353,4 +364,29 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         ["match"] = "System.Console.Beep()",
         ["examples"] = new JsonObject { ["bad"] = bad, ["good"] = good },
     };
+
+    /// <summary>
+    /// The hooks' pipe for a repo, as <c>sagaro-rules mcp</c> serves it, until disposed. One per repo copy: a stopped
+    /// server's last pipe stays open until it is collected, and would swallow the requests meant for the next one.
+    /// </summary>
+    private sealed class HookPipeServer : IAsyncDisposable
+    {
+        private readonly CancellationTokenSource _stop = new();
+        private readonly Task _serving;
+
+        public HookPipeServer(McpTools tools, string directory)
+        {
+            Root = RepoIdentity.Resolve(directory).Root;
+            _serving = HookPipe.ServeAsync(HookPipe.NameFor(Root), tools, TextWriter.Null, _stop.Token);
+        }
+
+        public string Root { get; }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _stop.CancelAsync();
+            await _serving;
+            _stop.Dispose();
+        }
+    }
 }

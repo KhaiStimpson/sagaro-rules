@@ -8,7 +8,7 @@ namespace Sagaro.Rules.Cli.Tests;
 public sealed class StoreListAndExportTests(SharedStoreShop shop) : IClassFixture<SharedStoreShop>
 {
     [Fact]
-    public async Task Given_rules_at_every_layer_When_listing_Then_each_shows_its_layer_and_whether_it_runs()
+    public async Task Given_rules_at_every_layer_When_listing_Then_each_shows_its_layer_and_whether_it_runs_and_shadowing_is_warned_about()
     {
         CliResult result = await SagaroCli.RunWithStoreAsync(shop.Repo.Root, shop.Store.Home, "list");
 
@@ -19,13 +19,6 @@ public sealed class StoreListAndExportTests(SharedStoreShop shop) : IClassFixtur
         result.Output.ShouldContain("SR4003  user project (store)");
         result.Output.ShouldContain("runs; src/Shop.Core; user store: repos/github.com/contoso/shop/projects/src/Shop.Core/rules/SR4003-rule.yaml");
         result.Output.ShouldContain("SHADOWED by SR0002 (.sagaro/rules/SR0002-no-datetime-now.yaml)");
-    }
-
-    [Fact]
-    public async Task Given_a_repo_rule_with_a_store_rules_id_When_listing_Then_it_warns_about_the_shadowing()
-    {
-        CliResult result = await SagaroCli.RunWithStoreAsync(shop.Repo.Root, shop.Store.Home, "list");
-
         result.Error.ShouldContain("Warning: SR0002 in .sagaro/rules/SR0002-no-datetime-now.yaml shadows your store rule user store: global/rules/SR0002-rule.yaml");
         result.Error.ShouldContain("Warning: user store: global/rules/SR0002-rule.yaml(1): SR0002 is a store rule with an id from the repo range.");
     }

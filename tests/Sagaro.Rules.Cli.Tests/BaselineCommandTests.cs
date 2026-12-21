@@ -67,15 +67,23 @@ public sealed class BaselineCommandTests(SharedShop shop) : IClassFixture<Shared
     }
 
     [Fact]
-    public async Task Given_an_existing_baseline_When_baselining_again_without_update_Then_it_refuses()
+    public async Task Given_a_baseline_and_a_new_violation_When_baselining_again_Then_it_refuses_and_with_force_records_the_new_one_too()
     {
         await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
         (await SagaroCli.RunAsync(repo.Root, "baseline", "SR0002")).ExitCode.ShouldBe(ExitCodes.Ok);
+        string before = repo.Read(".sagaro/baseline/SR0002.json");
+        repo.Write(Validator, WithAnotherNow(repo.Read(Validator)));
 
-        CliResult result = await SagaroCli.RunAsync(repo.Root, "baseline", "SR0002");
+        CliResult refused = await SagaroCli.RunAsync(repo.Root, "baseline", "SR0002");
+        string afterRefusal = repo.Read(".sagaro/baseline/SR0002.json");
+        CliResult forced = await SagaroCli.RunAsync(repo.Root, "baseline", "SR0002", "--force");
 
-        result.ExitCode.ShouldBe(ExitCodes.UsageError);
-        result.Error.ShouldContain("SR0002 already has a baseline (2 violations). Use --update to shrink it");
+        refused.ExitCode.ShouldBe(ExitCodes.UsageError);
+        refused.Error.ShouldContain("SR0002 already has a baseline (2 violations). Use --update to shrink it");
+        afterRefusal.ShouldBe(before);
+        forced.ExitCode.ShouldBe(ExitCodes.Ok, forced.ToString());
+        forced.Output.ShouldStartWith("SR0002: baselined 3 violations in 2 files (.sagaro/baseline/SR0002.json).");
+        ReadBaseline(repo, "SR0002").Entries.Select(e => e.File).ShouldBe([Validator, Validator, Client]);
     }
 
     [Fact]
@@ -100,22 +108,6 @@ public sealed class BaselineCommandTests(SharedShop shop) : IClassFixture<Shared
         repo.Exists(".sagaro/baseline/SR0009.json").ShouldBeFalse();
     }
 
-    [Theory]
-    [InlineData("SR0002", "--force")]
-    [InlineData("--all", "--force")]
-    public async Task Given_a_baseline_and_a_new_violation_When_forcing_Then_it_is_recorded_again_with_the_new_one(params string[] arguments)
-    {
-        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
-        (await SagaroCli.RunAsync(repo.Root, "baseline", "SR0002")).ExitCode.ShouldBe(ExitCodes.Ok);
-        repo.Write(Validator, WithAnotherNow(repo.Read(Validator)));
-
-        CliResult result = await SagaroCli.RunAsync(repo.Root, ["baseline", .. arguments]);
-
-        result.ExitCode.ShouldBe(ExitCodes.Ok, result.ToString());
-        result.Output.ShouldContain("SR0002: baselined 3 violations in 2 files (.sagaro/baseline/SR0002.json).");
-        ReadBaseline(repo, "SR0002").Entries.Select(e => e.File).ShouldBe([Validator, Validator, Client]);
-    }
-
     [Fact]
     public async Task Given_a_baseline_that_cant_be_read_When_baselining_Then_it_refuses_until_forced()
     {
@@ -124,7 +116,7 @@ public sealed class BaselineCommandTests(SharedShop shop) : IClassFixture<Shared
 
         CliResult refused = await SagaroCli.RunAsync(repo.Root, "baseline", "SR0002");
         string kept = repo.Read(".sagaro/baseline/SR0002.json");
-        CliResult forced = await SagaroCli.RunAsync(repo.Root, "baseline", "SR0002", "--force");
+        CliResult forced = await SagaroCli.RunAsync(repo.Root, "baseline", "--all", "--force");
 
         refused.ExitCode.ShouldBe(ExitCodes.UsageError);
         refused.Error.ShouldContain("SR0002: the baseline can't be read (");
