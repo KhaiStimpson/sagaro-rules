@@ -30,3 +30,40 @@ internal sealed class RuleDraftDto
 
     public RuleScopeDto? Scope { get; set; }
 }
+
+/// <summary>require ("must have") rules.</summary>
+internal sealed class RuleRequireDto
+{
+    /// <summary>class | method.</summary>
+    public string On { get; set; } = "class";
+
+    public string? DerivesFrom { get; set; }
+
+    public string? WithAttribute { get; set; }
+
+    public List<string>? AnyAttribute { get; set; }
+}
+
+/// <summary>forbid (layer) rules.</summary>
+internal sealed class RuleForbidDto
+{
+    public List<string> Namespaces { get; set; } = [];
+}
+
+/// <summary>A rule's examples.</summary>
+internal sealed class RuleExamplesDto
+{
+    public string? Bad { get; set; }
+
+    public string? Good { get; set; }
+}
+
+/// <summary>A rule's scope.</summary>
+internal sealed class RuleScopeDto
+{
+    public List<string>? Include { get; set; }
+
+    public List<string>? Exclude { get; set; }
+
+    public List<string>? Projects { get; set; }
+}
