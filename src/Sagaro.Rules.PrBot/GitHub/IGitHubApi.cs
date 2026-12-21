@@ -2,8 +2,7 @@ namespace Sagaro.Rules.PrBot.GitHub;
 
 /// <summary>
 /// The GitHub operations the bot needs. Expected failures (not found, conflict, forbidden, unavailable) are values;
-/// exceptions mean a bug. Adapters: <see cref="GitHubRestApi"/> (REST, as the App) and <see cref="FakeGitHubApi"/>
-/// (in memory). Both pass the same contract suite.
+/// exceptions mean a bug. <see cref="GitHubRestApi"/> and the tests' in-memory fake pass the same contract suite.
 /// </summary>
 public interface IGitHubApi
 {
@@ -12,8 +11,6 @@ public interface IGitHubApi
 
     /// <summary>The entries of a folder at a branch name or commit sha; not found when the folder doesn't exist.</summary>
     Task<GitHubResult<IReadOnlyList<RepoEntry>>> ListDirectoryAsync(GitHubRepo repo, string path, string gitRef, CancellationToken cancellationToken);
-
-    Task<GitHubResult<PullRequestInfo>> GetPullRequestAsync(GitHubRepo repo, int number, CancellationToken cancellationToken);
 
     /// <summary>Branches whose name starts with <paramref name="prefix"/>, with the commit each points at.</summary>
     Task<GitHubResult<IReadOnlyList<GitRef>>> ListBranchesAsync(GitHubRepo repo, string prefix, CancellationToken cancellationToken);
@@ -34,7 +31,4 @@ public interface IGitHubApi
 
     /// <summary>Every review comment on a pull request, oldest first.</summary>
     Task<GitHubResult<IReadOnlyList<ReviewComment>>> ListReviewCommentsAsync(GitHubRepo repo, int pullRequestNumber, CancellationToken cancellationToken);
-
-    /// <summary>Review comments on any pull request in the repo updated at or after <paramref name="since"/>, oldest first.</summary>
-    Task<GitHubResult<IReadOnlyList<ReviewComment>>> ListReviewCommentsSinceAsync(GitHubRepo repo, DateTimeOffset since, CancellationToken cancellationToken);
 }

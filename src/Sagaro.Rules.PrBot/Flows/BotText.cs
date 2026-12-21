@@ -54,7 +54,7 @@ public static class BotText
     {
         StringBuilder sb = new();
         sb.Append(CultureInfo.InvariantCulture, $"**{rule.Id} flags `{selection.Match}`** as {Article(severity)} {severity}: \"{message}\"\n\n");
-        sb.Append(CultureInfo.InvariantCulture, $"From [a review comment]({comment.HtmlUrl}) on #{comment.PullRequestNumber}, `{comment.Path}` {Lines(StartLine(comment), EndLine(comment))}:\n\n");
+        sb.Append(CultureInfo.InvariantCulture, $"From [a review comment]({comment.HtmlUrl}) on #{comment.PullRequestNumber}, `{comment.Path}` {Lines(comment.FirstLine, comment.LastLine)}:\n\n");
         AppendCode(sb, lineText);
         sb.Append("| | |\n|---|---|\n");
         sb.Append(CultureInfo.InvariantCulture, $"| Rule file | `{rule.Path}` |\n");
@@ -76,7 +76,7 @@ public static class BotText
     {
         StringBuilder sb = new();
         sb.Append(CultureInfo.InvariantCulture, $"**{rule.Id} replaces `{inferred.Draft.Match}` with `{inferred.Draft.Replace}`** ({inferred.Draft.Severity}, with a code fix).\n\n");
-        sb.Append(CultureInfo.InvariantCulture, $"From [a review comment]({comment.HtmlUrl}) on #{comment.PullRequestNumber}, `{comment.Path}` {Lines(StartLine(comment), EndLine(comment))}. ");
+        sb.Append(CultureInfo.InvariantCulture, $"From [a review comment]({comment.HtmlUrl}) on #{comment.PullRequestNumber}, `{comment.Path}` {Lines(comment.FirstLine, comment.LastLine)}. ");
         sb.Append("The suggestion is the rule's example:\n\n");
         AppendExamples(sb, inferred);
         AppendRuleTable(sb, rule, inferred);
@@ -101,10 +101,6 @@ public static class BotText
         sb.Append("---\nCreated by Sagaro Rules from review suggestions on merged pull requests.\n");
         return sb.ToString();
     }
-
-    public static int StartLine(ReviewComment comment) => comment.StartLine ?? comment.Line ?? comment.OriginalStartLine ?? comment.OriginalLine ?? 1;
-
-    public static int EndLine(ReviewComment comment) => comment.Line ?? comment.OriginalLine ?? StartLine(comment);
 
     private static void AppendExamples(StringBuilder sb, InferredRule inferred)
     {

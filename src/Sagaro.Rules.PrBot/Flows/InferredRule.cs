@@ -7,3 +7,6 @@ namespace Sagaro.Rules.PrBot.Flows;
 /// inference wants the reviewer to know, and whether the code was bound to types.
 /// </summary>
 public sealed record InferredRule(RuleDraft Draft, string Before, string After, IReadOnlyList<string> Notes, bool HadContext);
+
+/// <summary>The inferred rule, or why the suggestion can't become one (phrased for a reply).</summary>
+public sealed record InferredRuleResult(InferredRule? Rule, string? Error);

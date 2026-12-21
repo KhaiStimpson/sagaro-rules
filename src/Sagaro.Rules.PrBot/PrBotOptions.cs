@@ -37,10 +37,4 @@ public sealed class PrBotOptions
     public string? SuggestionStorePath { get; set; }
 
     public Uri GitHubApiUrl { get; set; } = new("https://api.github.com/");
-
-    /// <summary>Run against an in-memory GitHub (local runs and demos); nothing is sent to GitHub.</summary>
-    public bool UseFakeGitHub { get; set; }
-
-    /// <summary>With <see cref="UseFakeGitHub"/>: a seed file of repos, pull requests and comments.</summary>
-    public string? FakeGitHubSeedPath { get; set; }
 }
