@@ -16,13 +16,13 @@ internal sealed class WorkspaceHost : IDisposable
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<string, string> _overlays = new(StringComparer.OrdinalIgnoreCase);
-    private readonly TaskCompletionSource<LoadedWorkspace> _loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private LoadedWorkspace? _workspace;
     private Solution? _solution;
     private int _version;
 
-    /// <summary>The loaded workspace; faults with the load error.</summary>
-    public Task<LoadedWorkspace> Loaded => _loaded.Task;
+    /// <summary>Completes when the workspace has loaded; faults with the load error.</summary>
+    public Task Loaded => _loaded.Task;
 
     public (Solution Solution, int Version) Current
     {
@@ -46,7 +46,7 @@ internal sealed class WorkspaceHost : IDisposable
             _version++;
         }
 
-        _loaded.TrySetResult(workspace);
+        _loaded.TrySetResult();
     }
 
     public void SetFailed(string error) => _loaded.TrySetException(new WorkspaceLoadException(error));
@@ -91,7 +91,7 @@ internal sealed class WorkspaceHost : IDisposable
                 return null;
             }
 
-            Solution? updated = WithText(_solution, path, text ?? ReadDisk(path));
+            Solution? updated = WithText(_solution, path, text is null ? ReadDisk(path) : SourceText.From(text));
             if (updated is null)
             {
                 return null;
@@ -132,7 +132,7 @@ internal sealed class WorkspaceHost : IDisposable
                 }
                 else if (type == "created" && OwningProject(solution, full) is { } project && ReadDisk(full) is { } created)
                 {
-                    solution = solution.AddDocument(DocumentId.CreateNewId(project.Id), Path.GetFileName(full), SourceText.From(created), filePath: full);
+                    solution = solution.AddDocument(DocumentId.CreateNewId(project.Id), Path.GetFileName(full), created, filePath: full);
                 }
             }
 
@@ -183,13 +183,13 @@ internal sealed class WorkspaceHost : IDisposable
     {
         foreach (KeyValuePair<string, string> overlay in _overlays)
         {
-            solution = WithText(solution, overlay.Key, overlay.Value) ?? solution;
+            solution = WithText(solution, overlay.Key, SourceText.From(overlay.Value)) ?? solution;
         }
 
         return solution;
     }
 
-    private static Solution? WithText(Solution solution, string path, string? text)
+    private static Solution? WithText(Solution solution, string path, SourceText? text)
     {
         if (text is null)
         {
@@ -202,10 +202,9 @@ internal sealed class WorkspaceHost : IDisposable
             return null;
         }
 
-        SourceText source = SourceText.From(text);
         foreach (DocumentId id in ids)
         {
-            solution = solution.WithDocumentText(id, source);
+            solution = solution.WithDocumentText(id, text);
         }
 
         return solution;
@@ -217,11 +216,18 @@ internal sealed class WorkspaceHost : IDisposable
             .OrderByDescending(p => p.FilePath!.Length)
             .FirstOrDefault();
 
-    private static string? ReadDisk(string path)
+    /// <summary>The file with its encoding, so a fix writes it back with (or without) the BOM it had.</summary>
+    private static SourceText? ReadDisk(string path)
     {
         try
         {
-            return File.Exists(path) ? File.ReadAllText(path) : null;
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            using FileStream stream = File.OpenRead(path);
+            return SourceText.From(stream);
         }
         catch (IOException)
         {

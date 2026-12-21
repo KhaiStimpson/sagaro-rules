@@ -221,4 +221,19 @@ public sealed class ServeTests
         loaded["error"]!.Value<string>()!.ShouldContain("doesn't exist");
         await Should.ThrowAsync<RemoteInvocationException>(() => serve.RequestAsync("previewMatches", new { pattern = "System.DateTime.Now" }));
     }
+
+    [Fact]
+    public async Task Given_a_project_file_that_changes_during_a_reload_When_it_finishes_Then_the_projects_reload_again()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        await using ServeClient serve = await StartAsync(repo);
+        object changed = new { changes = new[] { new { path = repo.PathOf("Shop.slnx"), type = "changed" } } };
+
+        await serve.Rpc.NotifyWithParameterObjectAsync("sagaro/didChangeWatchedFiles", changed);
+        await serve.Rpc.NotifyWithParameterObjectAsync("sagaro/didChangeWatchedFiles", changed);
+
+        serve.Next("sagaro/solutionChanged")["reason"]!.Value<string>().ShouldBe("projectReloaded");
+        serve.Next("sagaro/solutionChanged")["reason"]!.Value<string>().ShouldBe("projectReloaded");
+        (await serve.RequestAsync("listProjects", new { }))["projects"]!.Count().ShouldBe(2);
+    }
 }
