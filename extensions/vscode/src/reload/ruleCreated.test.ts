@@ -29,7 +29,7 @@ describe("afterRuleCreated", () => {
   it("touches the projects to reload and says so", async () => {
     const d = deps();
     expect(await afterRuleCreated(d, EVENT)).toBe("confirmed");
-    expect(d.info).toHaveBeenCalledWith("Created SR0004. Reloading 3 projects so the new rule runs…");
+    expect(d.info).toHaveBeenCalledWith("Saved SR0004. Reloading 3 projects so the rule runs…");
     expect(d.touch).toHaveBeenCalledWith(EVENT.projectsToReload);
   });
 
