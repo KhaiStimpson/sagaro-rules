@@ -43,4 +43,39 @@ public sealed class CreateRuleRefactoringTests
 
         titles.ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task Given_a_call_with_a_wrapper_When_the_replace_rule_is_created_Then_the_rule_file_uses_the_wrapper()
+    {
+        TestHost host = new TestHost().WithSource("Code.cs", """
+            namespace Shop
+            {
+                public static class StringExtensions
+                {
+                    public static bool IsBlank(this string value) => string.IsNullOrWhiteSpace(value);
+                }
+            }
+            public class Orders
+            {
+                public bool Check(string name) => string.IsNullOrWhiteSpace(name);
+            }
+            """);
+
+        (string path, string text) = await host.CreateRuleAsync("Code.cs", "string.IsNullOrWhiteSpace(name)", "Sagaro Rules: replace with value.IsBlank() everywhere (repo rule)");
+
+        Path.GetFileName(path).ShouldBe("SR0001-use-isblank-instead-of-string-isnullorwh.yaml");
+        text.ReplaceLineEndings("\n").ShouldBe("""
+            # yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
+            # Created by Sagaro Rules from Code.cs: string.IsNullOrWhiteSpace(name)
+            id: SR0001
+            title: "Use IsBlank() instead of string.IsNullOrWhiteSpace"
+            severity: warning            # error | warning | info | hidden
+            message: "Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace"
+            match: "string.IsNullOrWhiteSpace($value:string$)"
+            replace: "$value$.IsBlank()"
+            usings:
+              - Shop
+
+            """);
+    }
 }

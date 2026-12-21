@@ -170,7 +170,26 @@ public sealed class TestHost
     }
 
     /// <summary>The titles of the "create rule" refactorings offered for the first occurrence of <paramref name="selection"/>.</summary>
-    public async Task<IReadOnlyList<string>> RefactoringTitlesAsync(string documentName, string selection)
+    public async Task<IReadOnlyList<string>> RefactoringTitlesAsync(string documentName, string selection) =>
+        [.. (await RefactoringsAsync(documentName, selection).ConfigureAwait(false)).Select(a => a.Title)];
+
+    /// <summary>Applies the "create rule" refactoring titled <paramref name="title"/> and returns the rule file it adds.</summary>
+    public async Task<(string Path, string Text)> CreateRuleAsync(string documentName, string selection, string title)
+    {
+        // The rule's folder comes from System.IO on the project's path, so it has to be one this OS can parse.
+        string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sagaro-no-such-repo");
+        Project = Project.Solution
+            .WithProjectFilePath(Project.Id, System.IO.Path.Combine(folder, "Test.csproj"))
+            .WithDocumentFilePath(Project.Documents.Single(d => d.Name == documentName).Id, System.IO.Path.Combine(folder, documentName))
+            .GetProject(Project.Id)!;
+        CodeAction action = (await RefactoringsAsync(documentName, selection).ConfigureAwait(false)).Single(a => a.Title == title);
+        ImmutableArray<CodeActionOperation> operations = await action.GetOperationsAsync(CancellationToken.None).ConfigureAwait(false);
+        Project changed = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution.GetProject(Project.Id)!;
+        TextDocument added = changed.AdditionalDocuments.Single(d => !Project.ContainsAdditionalDocument(d.Id));
+        return (added.FilePath!, (await added.GetTextAsync().ConfigureAwait(false)).ToString());
+    }
+
+    private async Task<List<CodeAction>> RefactoringsAsync(string documentName, string selection)
     {
         Document document = Project.Documents.Single(d => d.Name == documentName);
         string text = (await document.GetTextAsync().ConfigureAwait(false)).ToString();
@@ -179,7 +198,7 @@ public sealed class TestHost
         List<CodeAction> actions = [];
         CodeRefactoringContext context = new(document, new Microsoft.CodeAnalysis.Text.TextSpan(start, selection.Length), actions.Add, CancellationToken.None);
         await new Sagaro.Rules.Engine.Authoring.CreateRuleRefactoringProvider().ComputeRefactoringsAsync(context).ConfigureAwait(false);
-        return [.. actions.Select(a => a.Title)];
+        return actions;
     }
 
     private async Task<List<CodeAction>> FixesForFirstDiagnosticAsync(string documentName)
