@@ -77,7 +77,7 @@ public sealed class ProjectTouchBatcherTests
     [InlineData(@"C:\a\A.fsproj", true)]
     [InlineData(@"C:\a\Directory.Build.props", false)]
     [InlineData(null, false)]
-    public void IsProjectFile(string? path, bool expected) => ProjectTouchBatcher.IsProjectFile(path).ShouldBe(expected);
+    public void Given_a_path_When_checked_Then_only_project_files_count(string? path, bool expected) => ProjectTouchBatcher.IsProjectFile(path).ShouldBe(expected);
 
     private sealed class FakeFileSystem(params string[] existing) : IProjectFileSystem
     {

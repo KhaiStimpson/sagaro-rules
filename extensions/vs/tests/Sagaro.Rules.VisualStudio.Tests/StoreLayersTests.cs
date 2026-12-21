@@ -2,71 +2,34 @@ using Newtonsoft.Json.Linq;
 using Sagaro.Rules.VisualStudio.Host.Bridge;
 using Sagaro.Rules.VisualStudio.Host.Editor;
 using Sagaro.Rules.VisualStudio.Host.Protocol;
-using Sagaro.Rules.VisualStudio.Host.Server;
-using Sagaro.Rules.VisualStudio.Host.Webview;
 
 namespace Sagaro.Rules.VisualStudio.Tests;
 
 public sealed class HostCapabilitiesTests
 {
-    private static InitializeResult Result(int protocolVersion, bool storeLayers, params string[]? layers) => new()
-    {
-        ProtocolVersion = protocolVersion,
-        Capabilities = new ServerCapabilities { StoreLayers = storeLayers, Layers = layers is null ? null : [.. layers] },
-    };
-
-    [Fact]
-    public void Given_the_host_Then_it_asks_for_protocol_2() =>
-        InitializeParams.ForWorkspace(@"C:\repo\Shop.sln").ProtocolVersion.ShouldBe(2);
-
-    [Fact]
-    public void Given_a_v2_server_with_the_store_When_mapped_Then_every_known_layer_is_offered_lowest_precedence_first()
-    {
-        JObject json = HostCapabilities.ToJson(Result(2, true, "project", "repo", "global", "userProject", "userRepo", "team"))!;
-
-        ((bool)json["storeLayers"]!).ShouldBeTrue();
-        json["layers"]!.Select(l => (string?)l).ShouldBe(["global", "userRepo", "userProject", "repo", "project"]);
-    }
-
     [Theory]
-    [InlineData(1, true)]   // a v1 server never offers store layers
-    [InlineData(2, false)]  // the store is off (serve --no-store, store.enabled: false)
-    public void Given_no_store_When_mapped_Then_only_repo_and_project_are_offered(int protocolVersion, bool storeLayers)
+    [InlineData(2, true, new[] { "project", "repo", "global", "userProject", "userRepo", "team" }, true, new[] { "global", "userRepo", "userProject", "repo", "project" })] // known ones, lowest precedence first
+    [InlineData(2, false, new[] { "global", "repo", "project" }, false, new[] { "repo", "project" })] // the store is off (serve --no-store, store.enabled: false)
+    [InlineData(1, true, new[] { "global", "repo", "project" }, false, new[] { "repo", "project" })]  // a v1 server never offers store layers
+    [InlineData(1, false, null, false, new[] { "repo", "project" })]
+    public void Given_an_initialize_answer_When_mapped_Then_store_layers_need_a_v2_server_with_the_store_on(
+        int protocolVersion, bool storeLayers, string[]? layers, bool expectedStoreLayers, string[] expectedLayers)
     {
-        JObject json = HostCapabilities.ToJson(Result(protocolVersion, storeLayers, "global", "repo", "project"))!;
+        InitializeResult result = new()
+        {
+            ProtocolVersion = protocolVersion,
+            Capabilities = new ServerCapabilities { StoreLayers = storeLayers, Layers = layers is null ? null : [.. layers] },
+        };
 
-        ((bool)json["storeLayers"]!).ShouldBeFalse();
-        json["layers"]!.Select(l => (string?)l).ShouldBe(["repo", "project"]);
+        JObject json = HostCapabilities.ToJson(result)!;
+
+        ((bool)json["storeLayers"]!).ShouldBe(expectedStoreLayers);
+        json["layers"]!.Select(l => (string?)l).ShouldBe(expectedLayers);
     }
-
-    [Fact]
-    public void Given_a_v1_answer_without_layers_When_mapped_Then_repo_and_project_are_offered() =>
-        HostCapabilities.LayersOf(Result(1, false, null)).ShouldBe(["repo", "project"]);
 
     [Fact]
     public void Given_no_server_yet_When_mapped_Then_there_are_no_capabilities() =>
         HostCapabilities.ToJson(null).ShouldBeNull();
-
-    [Fact]
-    public void Given_capabilities_When_the_initial_state_is_built_Then_it_carries_them()
-    {
-        JObject state = InitialStateBuilder.Build(
-            Views.Rules("SR4001"),
-            GaugeTheme.Dark,
-            @"C:\repo",
-            projects: null,
-            new ServerSnapshot(ServerStatus.Ready),
-            persisted: null,
-            HostCapabilities.ToJson(Result(2, true, "global", "userRepo", "userProject", "repo", "project")));
-
-        ((bool)state["capabilities"]!["storeLayers"]!).ShouldBeTrue();
-        state["capabilities"]!["layers"]!.Count().ShouldBe(5);
-        ((string?)state["view"]!["focus"]).ShouldBe("SR4001");
-    }
-
-    [Fact]
-    public void Given_no_capabilities_When_the_initial_state_is_built_Then_it_leaves_them_out() =>
-        InitialStateBuilder.Build(Views.Discovery(), GaugeTheme.Dark, null, null, null, null).ContainsKey("capabilities").ShouldBeFalse();
 }
 
 public sealed class RulesViewTests
@@ -103,22 +66,17 @@ public sealed class SagaroDiagnosticTests
     public void Given_a_code_When_checked_Then_only_rule_ids_count(string? code, bool expected) =>
         SagaroDiagnostic.IsRuleId(code).ShouldBe(expected);
 
-    [Fact]
-    public void Given_an_Error_List_entry_with_a_rule_code_When_read_Then_the_code_is_the_rule() =>
-        SagaroDiagnostic.RuleIdOf(" sr0002 ", "Don't use DateTime.Now").ShouldBe("SR0002");
+    [Theory]
+    [InlineData(" sr0002 ", "Don't use DateTime.Now", "SR0002")]
+    [InlineData(null, StoreMessage, "SR4001")]
+    [InlineData("CA1822", "Mark members as static", null)]
+    [InlineData("SR9999", "SR0009-broken.yaml: 'match' is empty", null)]
+    public void Given_an_Error_List_entry_When_read_Then_the_rule_id_comes_from_the_code_else_the_message(string? code, string message, string? expected) =>
+        SagaroDiagnostic.RuleIdOf(code, message).ShouldBe(expected);
 
-    [Fact]
-    public void Given_a_store_rule_message_without_a_code_When_read_Then_the_id_comes_from_the_message()
-    {
-        SagaroDiagnostic.RuleIdOf(null, StoreMessage).ShouldBe("SR4001");
-        SagaroDiagnostic.StorePathOf(StoreMessage).ShouldBe("repos/github.com/owner/repo/rules/SR4001-no-datetime-now.yaml");
-    }
-
-    [Fact]
-    public void Given_another_analyzer_diagnostic_When_read_Then_it_is_not_a_Sagaro_rule()
-    {
-        SagaroDiagnostic.RuleIdOf("CA1822", "Mark members as static").ShouldBeNull();
-        SagaroDiagnostic.RuleIdOf("SR9999", "SR0009-broken.yaml: 'match' is empty").ShouldBeNull();
-        SagaroDiagnostic.StorePathOf("Use IsBlank()").ShouldBeNull();
-    }
+    [Theory]
+    [InlineData(StoreMessage, "repos/github.com/owner/repo/rules/SR4001-no-datetime-now.yaml")]
+    [InlineData("Use IsBlank()", null)]
+    public void Given_a_message_When_read_Then_only_a_store_rule_has_a_store_path(string message, string? expected) =>
+        SagaroDiagnostic.StorePathOf(message).ShouldBe(expected);
 }

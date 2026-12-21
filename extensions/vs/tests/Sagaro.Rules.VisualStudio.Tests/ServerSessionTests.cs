@@ -16,12 +16,17 @@ public sealed class ServerSessionTests
         resolve ?? (dir => ServerLaunchResult.Found(new ServerLaunchSpec("dotnet.exe", ["server\\sagaro-rules.dll", "serve"], dir, ServerSource.Bundled))),
         _listener);
 
+    private async Task<ServerSession> StartedSessionAsync()
+    {
+        ServerSession session = NewSession();
+        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+        return session;
+    }
+
     [Fact]
     public async Task Given_a_solution_When_started_Then_initialize_carries_the_vs_client_settings()
     {
-        using ServerSession session = NewSession();
-
-        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+        using ServerSession session = await StartedSessionAsync();
 
         JToken parameters = _launcher.Current.Received.First(r => r.Method == "initialize").Params!;
         ((string?)parameters["workspace"]).ShouldBe(@"C:\repo\Shop.sln");
@@ -34,8 +39,7 @@ public sealed class ServerSessionTests
     [Fact]
     public async Task Given_a_started_server_Then_status_goes_starting_loading_then_ready_on_workspaceLoaded()
     {
-        using ServerSession session = NewSession();
-        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+        using ServerSession session = await StartedSessionAsync();
         session.Snapshot.Status.ShouldBe(ServerStatus.Loading);
 
         await _launcher.Current.NotifyAsync("sagaro/progress", new { stage = "load", message = "Loading projects", done = 1, total = 3 });
@@ -53,8 +57,7 @@ public sealed class ServerSessionTests
     [Fact]
     public async Task Given_the_load_reports_an_error_Then_status_is_failed_with_that_message()
     {
-        using ServerSession session = NewSession();
-        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+        using ServerSession session = await StartedSessionAsync();
 
         await _launcher.Current.NotifyAsync("sagaro/workspaceLoaded", new { workspace = "x", projectCount = 0, documentCount = 0, loadMs = 1, diagnostics = Array.Empty<object>(), error = "MSBuild couldn't load Shop.sln" });
         await Eventually.TrueAsync(() => session.Snapshot.Status == ServerStatus.Failed, "the load fails");
@@ -87,8 +90,7 @@ public sealed class ServerSessionTests
     [Fact]
     public async Task Given_a_running_server_When_stopped_Then_it_gets_shutdown_then_exit_and_status_is_stopped()
     {
-        using ServerSession session = NewSession();
-        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+        using ServerSession session = await StartedSessionAsync();
         FakeServer server = _launcher.Current;
 
         await session.StopAsync();
@@ -102,8 +104,7 @@ public sealed class ServerSessionTests
     [Fact]
     public async Task Given_the_process_dies_Then_status_is_failed_and_a_crash_is_reported_once()
     {
-        using ServerSession session = NewSession();
-        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+        using ServerSession session = await StartedSessionAsync();
 
         _launcher.Current.Crash(134);
         await Eventually.TrueAsync(() => !_listener.Crashes.IsEmpty, "the crash is reported");
@@ -119,8 +120,7 @@ public sealed class ServerSessionTests
     [Fact]
     public async Task Given_a_crash_When_restarted_Then_a_new_process_starts_for_the_same_workspace()
     {
-        using ServerSession session = NewSession();
-        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+        using ServerSession session = await StartedSessionAsync();
         _launcher.Current.Crash();
         await Eventually.TrueAsync(() => session.Snapshot.Status == ServerStatus.Failed, "the crash is seen");
 
@@ -135,8 +135,7 @@ public sealed class ServerSessionTests
     [Fact]
     public async Task Given_a_restart_Then_the_old_process_is_shut_down_and_its_exit_is_not_a_crash()
     {
-        using ServerSession session = NewSession();
-        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+        using ServerSession session = await StartedSessionAsync();
         FakeServer first = _launcher.Current;
 
         await session.RestartAsync(TestContext.Current.CancellationToken);
@@ -164,9 +163,7 @@ public sealed class ServerSessionTests
     [Fact]
     public async Task Given_stderr_output_Then_it_goes_to_the_log()
     {
-        using ServerSession session = NewSession();
-
-        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+        using ServerSession session = await StartedSessionAsync();
 
         _listener.Log.ShouldContain("fake server started");
         _listener.Log.ShouldContain(l => l.Contains("0.1.0-fake"));
@@ -196,9 +193,7 @@ public sealed class ServerSessionTests
             server.InitializeAnswer["capabilities"]!["storeLayers"] = true;
             server.InitializeAnswer["capabilities"]!["layers"] = new JArray("global", "userRepo", "userProject", "repo", "project");
         };
-        using ServerSession session = NewSession();
-
-        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+        using ServerSession session = await StartedSessionAsync();
 
         InitializeResult result = _listener.Initialized.Single();
         result.Capabilities.StoreLayers.ShouldBeTrue();
@@ -209,15 +204,9 @@ public sealed class ServerSessionTests
     [Fact]
     public async Task Given_a_v1_server_When_it_initializes_Then_it_is_logged_and_only_repo_and_project_are_offered()
     {
-        using ServerSession session = NewSession();
-
-        await session.StartAsync(@"C:\repo\Shop.sln", TestContext.Current.CancellationToken);
+        using ServerSession session = await StartedSessionAsync();
 
         HostCapabilities.LayersOf(_listener.Initialized.Single()).ShouldBe(["repo", "project"]);
         _listener.Log.ShouldContain("The server speaks protocol 1, so rules go in the repo or a project only (no user store).");
     }
-
-    [Fact]
-    public void WorkingDirectoryFor_a_solution_file_is_its_folder() =>
-        ServerSession.WorkingDirectoryFor(@"C:\repo\src\Shop.sln").ShouldBe(@"C:\repo\src");
 }

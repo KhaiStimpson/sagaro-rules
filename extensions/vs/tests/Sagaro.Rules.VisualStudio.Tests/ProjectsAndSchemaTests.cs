@@ -5,46 +5,35 @@ namespace Sagaro.Rules.VisualStudio.Tests;
 
 public sealed class AutoStartPolicyTests
 {
-    [Fact]
-    public void Given_a_repo_layer_folder_above_the_solution_Then_it_starts()
-    {
-        FakeTree tree = new(@"C:\repo\.git", @"C:\repo\.sagaro", @"C:\repo\src");
-
-        AutoStartPolicy.ShouldStart(AutoStartMode.WhenRulesFolderExists, @"C:\repo\src", tree).ShouldBeTrue();
-        AutoStartPolicy.FindRulesFolderAbove(@"C:\repo\src", tree).ShouldBe(@"C:\repo\.sagaro");
-    }
-
-    [Fact]
-    public void Given_a_project_layer_folder_below_the_solution_Then_it_starts()
-    {
-        FakeTree tree = new(@"C:\repo\.git", @"C:\repo\src", @"C:\repo\src\Shop.Web", @"C:\repo\src\Shop.Web\.sagaro");
-
-        AutoStartPolicy.ShouldStart(AutoStartMode.WhenRulesFolderExists, @"C:\repo", tree).ShouldBeTrue();
-    }
+    [Theory]
+    [InlineData("the repo layer, above the solution", AutoStartMode.WhenRulesFolderExists, @"C:\repo\src", new[] { @"C:\repo\.git", @"C:\repo\.sagaro", @"C:\repo\src" }, true)]
+    [InlineData("a project layer, below the solution", AutoStartMode.WhenRulesFolderExists, @"C:\repo", new[] { @"C:\repo\.git", @"C:\repo\src", @"C:\repo\src\Shop.Web", @"C:\repo\src\Shop.Web\.sagaro" }, true)]
+    [InlineData("outside the repo", AutoStartMode.WhenRulesFolderExists, @"C:\repo\src", new[] { @"C:\.sagaro", @"C:\repo\.git", @"C:\repo\src" }, false)]
+    [InlineData("only in bin", AutoStartMode.WhenRulesFolderExists, @"C:\repo", new[] { @"C:\repo\.git", @"C:\repo\bin", @"C:\repo\bin\.sagaro" }, false)]
+    [InlineData("too deep", AutoStartMode.WhenRulesFolderExists, @"C:\repo", new[] { @"C:\repo\.git", @"C:\repo\a", @"C:\repo\a\b", @"C:\repo\a\b\c", @"C:\repo\a\b\c\.sagaro" }, false)]
+    [InlineData("nowhere, but always start", AutoStartMode.Always, @"C:\x", new string[0], true)]
+    [InlineData("in the solution, but start on demand", AutoStartMode.OnDemand, @"C:\x", new[] { @"C:\x\.sagaro" }, false)]
+    public void Given_a_sagaro_folder_When_the_solution_opens_Then_the_mode_decides_whether_it_starts(
+        string sagaroFolder, AutoStartMode mode, string solutionDirectory, string[] directories, bool expected) =>
+        AutoStartPolicy.ShouldStart(mode, solutionDirectory, new FakeTree(directories)).ShouldBe(expected, sagaroFolder);
 
     [Fact]
-    public void Given_a_sagaro_folder_outside_the_repo_Then_it_does_not_count()
+    public void Given_a_repo_layer_folder_above_the_solution_When_looked_for_Then_its_path_is_found() =>
+        AutoStartPolicy.FindRulesFolderAbove(@"C:\repo\src", new FakeTree(@"C:\repo\.git", @"C:\repo\.sagaro", @"C:\repo\src")).ShouldBe(@"C:\repo\.sagaro");
+
+    [Theory]
+    [InlineData("a .slnx with rules", @"C:\repo\Bookings\Bookings.slnx", null, AutoStartMode.WhenRulesFolderExists, SolutionStartAction.Start)]
+    [InlineData("an open folder with rules", @"C:\repo\Bookings", null, AutoStartMode.WhenRulesFolderExists, SolutionStartAction.Start)]
+    [InlineData("already running", @"C:\repo\Bookings\Bookings.slnx", @"c:\REPO\Bookings\Bookings.slnx", AutoStartMode.Always, SolutionStartAction.AlreadyRunning)]
+    [InlineData("another one running", @"C:\repo\Bookings\Bookings.slnx", @"C:\other\Other.sln", AutoStartMode.WhenRulesFolderExists, SolutionStartAction.Start)]
+    [InlineData("no rules", @"C:\elsewhere\App.sln", null, AutoStartMode.WhenRulesFolderExists, SolutionStartAction.SkippedByPolicy)]
+    [InlineData("nothing open", null, null, AutoStartMode.Always, SolutionStartAction.NoWorkspace)]
+    public void Given_a_workspace_When_it_has_loaded_Then_the_start_action_is_decided(
+        string workspaceKind, string? workspace, string? running, AutoStartMode mode, SolutionStartAction expected)
     {
-        FakeTree tree = new(@"C:\.sagaro", @"C:\repo\.git", @"C:\repo\src");
+        FakeTree tree = new(@"C:\repo\.git", @"C:\repo\Bookings", @"C:\repo\Bookings\.sagaro", @"C:\elsewhere");
 
-        AutoStartPolicy.ShouldStart(AutoStartMode.WhenRulesFolderExists, @"C:\repo\src", tree).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Given_rules_only_in_bin_or_too_deep_Then_it_does_not_start()
-    {
-        FakeTree tree = new(@"C:\repo\.git", @"C:\repo\bin", @"C:\repo\bin\.sagaro", @"C:\repo\a", @"C:\repo\a\b", @"C:\repo\a\b\c", @"C:\repo\a\b\c\.sagaro");
-
-        AutoStartPolicy.ShouldStart(AutoStartMode.WhenRulesFolderExists, @"C:\repo", tree).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Always_and_OnDemand_ignore_the_folders()
-    {
-        FakeTree empty = new();
-
-        AutoStartPolicy.ShouldStart(AutoStartMode.Always, @"C:\x", empty).ShouldBeTrue();
-        AutoStartPolicy.ShouldStart(AutoStartMode.OnDemand, @"C:\x", new FakeTree(@"C:\x\.sagaro")).ShouldBeFalse();
+        AutoStartPolicy.Decide(workspace, running, mode, tree).ShouldBe(expected, workspaceKind);
     }
 
     private sealed class FakeTree(params string[] directories) : IDirectoryProbe
@@ -60,12 +49,13 @@ public sealed class AutoStartPolicyTests
 
 public sealed class SchemaModelineTests
 {
-    [Fact]
-    public void Add_puts_the_modeline_first_and_keeps_line_endings()
+    [Theory]
+    [InlineData("id: SR0003\r\ntitle: x\r\n", "\r\n")]
+    [InlineData("# Ban DateTime.Now\nid: SR0001\n", "\n")] // an ordinary comment is not a modeline
+    public void Given_a_file_without_a_modeline_When_added_Then_it_comes_first_and_line_endings_are_kept(string text, string newline)
     {
-        string updated = SchemaModeline.Add("id: SR0003\r\ntitle: x\r\n");
-
-        updated.ShouldBe(SchemaModeline.Line + "\r\nid: SR0003\r\ntitle: x\r\n");
+        SchemaModeline.HasModeline(text).ShouldBeFalse();
+        SchemaModeline.Add(text).ShouldBe(SchemaModeline.Line + newline + text);
         SchemaModeline.Line.ShouldStartWith("# yaml-language-server: $schema=https://");
         SchemaModeline.Line.ShouldEndWith("/schema/sagaro-rule.schema.json");
     }
@@ -74,18 +64,14 @@ public sealed class SchemaModelineTests
     [InlineData("# yaml-language-server: $schema=../../schema/sagaro-rule.schema.json\nid: SR0001\n")]
     [InlineData("#yaml-language-server: $schema=x\nid: SR0001\n")]
     [InlineData("id: SR0001\n# yaml-language-server: $schema=x\n")]
-    public void Add_leaves_files_that_already_have_a_modeline(string text)
+    public void Given_a_file_with_a_modeline_When_added_Then_it_is_left_alone(string text)
     {
         SchemaModeline.HasModeline(text).ShouldBeTrue();
         SchemaModeline.Add(text).ShouldBe(text);
     }
 
     [Fact]
-    public void An_ordinary_comment_is_not_a_modeline() =>
-        SchemaModeline.HasModeline("# Ban DateTime.Now\nid: SR0001\n").ShouldBeFalse();
-
-    [Fact]
-    public void FindRuleFiles_finds_repo_and_project_layers_and_skips_bin()
+    public void Given_rules_in_repo_project_and_bin_folders_When_searched_Then_bin_and_other_files_are_skipped()
     {
         string root = Path.Combine(Path.GetTempPath(), "sagaro-vs-tests-" + Guid.NewGuid().ToString("N"));
         try

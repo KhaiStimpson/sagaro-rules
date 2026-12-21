@@ -16,11 +16,11 @@ public sealed class ThemeMapperTests
     [InlineData(0xFF, 0xFF, 0xFF, GaugeTheme.Light)]  // High Contrast White
     [InlineData(0xCC, 0xD5, 0xF0, GaugeTheme.Light)]  // Blue (Extra Contrast)
     [InlineData(0x60, 0x60, 0x60, GaugeTheme.Dark)]   // a mid-dark custom theme
-    public void FromBackground_picks_the_nearest_Gauge_theme(byte r, byte g, byte b, GaugeTheme expected) =>
+    public void Given_a_tool_window_background_When_mapped_Then_the_nearest_Gauge_theme_is_picked(byte r, byte g, byte b, GaugeTheme expected) =>
         ThemeMapper.FromBackground(r, g, b).ShouldBe(expected);
 
     [Fact]
-    public void Background_is_Gauge_bg_0()
+    public void Given_a_theme_When_its_background_is_read_Then_it_is_Gauge_bg_0()
     {
         ThemeMapper.BackgroundOf(GaugeTheme.Dark).ShouldBe(((byte)0x18, (byte)0x18, (byte)0x18));
         ThemeMapper.BackgroundOf(GaugeTheme.Light).ShouldBe(((byte)0xFF, (byte)0xFF, (byte)0xFF));
@@ -32,7 +32,7 @@ public sealed class ThemeMapperTests
 public sealed class WebviewPageTests
 {
     [Fact]
-    public void The_page_sets_the_theme_and_a_strict_CSP_with_the_nonce()
+    public void Given_a_theme_and_a_nonce_When_the_page_is_built_Then_it_has_the_theme_and_a_strict_CSP()
     {
         string html = WebviewPage.Build(GaugeTheme.Light, "abc123==");
 
@@ -48,7 +48,7 @@ public sealed class WebviewPageTests
     }
 
     [Fact]
-    public void Nonces_are_fresh_base64()
+    public void Given_two_nonces_When_made_Then_they_differ_and_are_16_bytes_of_base64()
     {
         string a = WebviewPage.NewNonce();
         string b = WebviewPage.NewNonce();
@@ -71,7 +71,8 @@ public sealed class InitialStateBuilderTests
             @"C:\repo",
             [new ProjectInfo("Shop.Web", @"C:\repo\src\Shop.Web\Shop.Web.csproj"), new ProjectInfo("Contoso.Orders", @"C:\repo\Contoso.Orders.csproj")],
             server,
-            JObject.Parse("""{ "draft": { "id": "SR0001" } }"""));
+            JObject.Parse("""{ "draft": { "id": "SR0001" } }"""),
+            JObject.Parse("""{ "storeLayers": true, "layers": ["global", "repo"] }"""));
 
         ((string?)state["view"]!["view"]).ShouldBe("discovery");
         ((string?)state["theme"]).ShouldBe("dark");
@@ -81,6 +82,8 @@ public sealed class InitialStateBuilderTests
         ((string?)state["server"]!["status"]).ShouldBe("loading");
         ((int)state["server"]!["progress"]!["total"]!).ShouldBe(2);
         ((string?)state["persisted"]!["draft"]!["id"]).ShouldBe("SR0001");
+        ((bool)state["capabilities"]!["storeLayers"]!).ShouldBeTrue();
+        state["capabilities"]!["layers"]!.Select(l => (string?)l).ShouldBe(["global", "repo"]);
     }
 
     [Fact]
@@ -93,7 +96,7 @@ public sealed class InitialStateBuilderTests
     }
 
     [Fact]
-    public void WorkspaceRoot_of_a_solution_is_its_folder() =>
+    public void Given_a_solution_file_When_its_workspace_root_is_read_Then_it_is_its_folder() =>
         InitialStateBuilder.WorkspaceRootOf(@"C:\nowhere-sagaro\Shop.sln").ShouldBe(@"C:\nowhere-sagaro");
 }
 
@@ -137,7 +140,7 @@ public sealed class ViewsTests
         Views.CreateRuleFromSelection("   \r\n", null, null).Properties().Select(p => p.Name).ShouldBe(["view", "mode"]);
 
     [Fact]
-    public void Captions_follow_the_view()
+    public void Given_a_view_When_captioned_Then_the_caption_names_it()
     {
         Views.CaptionOf(Views.Discovery()).ShouldBe("Sagaro Rules: Rule suggestions");
         Views.CaptionOf(Views.CreateRule()).ShouldBe("Sagaro Rules: New rule");
@@ -148,7 +151,7 @@ public sealed class ViewsTests
     }
 
     [Fact]
-    public void ListProjects_results_become_project_infos()
+    public void Given_a_listProjects_result_When_parsed_Then_only_complete_projects_are_kept()
     {
         IReadOnlyList<ProjectInfo> projects = ProjectInfo.ParseList(JObject.Parse(
             """{ "projects": [ { "name": "Shop.Core", "path": "C:/src/Shop.Core/Shop.Core.csproj" }, { "name": "NoPath" }, 3 ] }"""));
@@ -157,10 +160,11 @@ public sealed class ViewsTests
         ProjectInfo.ParseList(null).ShouldBeEmpty();
     }
 }
+
 public sealed class ServerSnapshotTests
 {
     [Fact]
-    public void Status_text_covers_every_status()
+    public void Given_each_status_When_shown_Then_it_has_its_own_text()
     {
         new ServerSnapshot(ServerStatus.Starting).ToStatusText().ShouldBe("Sagaro Rules: starting the server…");
         new ServerSnapshot(ServerStatus.Loading).ToStatusText().ShouldBe("Sagaro Rules: loading the solution…");
@@ -171,7 +175,7 @@ public sealed class ServerSnapshotTests
     }
 
     [Fact]
-    public void Other_notifications_leave_the_snapshot_alone()
+    public void Given_another_notification_When_applied_Then_the_snapshot_is_unchanged()
     {
         ServerSnapshot snapshot = new(ServerStatus.Ready);
 
@@ -179,7 +183,7 @@ public sealed class ServerSnapshotTests
     }
 
     [Fact]
-    public void Progress_after_ready_keeps_ready()
+    public void Given_a_ready_server_When_progress_arrives_Then_it_stays_ready()
     {
         ServerSnapshot snapshot = new ServerSnapshot(ServerStatus.Ready).Apply("sagaro/progress", JObject.Parse("""{ "stage": "warm", "message": "Compiling" }"""));
 
