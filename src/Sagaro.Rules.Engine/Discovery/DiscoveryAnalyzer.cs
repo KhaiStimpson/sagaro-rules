@@ -3,6 +3,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Discovery;
+using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Engine.Discovery;
@@ -34,7 +35,8 @@ public sealed class DiscoveryAnalyzer : DiagnosticAnalyzer
         context.RegisterCompilationStartAction(start =>
         {
             // Don't suggest a rule that already exists, or one the team has dismissed.
-            ImmutableArray<Rule> existing = RuleLoader.Load(start.Options.AdditionalFiles, start.Options.AnalyzerConfigOptionsProvider, start.CancellationToken).Rules;
+            ImmutableArray<RuleFile> files = RuleLoader.ReadRuleFiles(start.Options.AdditionalFiles, start.Options.AnalyzerConfigOptionsProvider, start.CancellationToken);
+            ImmutableArray<Rule> existing = CompiledRuleSetCache.GetOrCreate(files).Rules.Select(r => r.Rule).ToImmutableArray();
             ImmutableHashSet<string> dismissed = DismissalFile.LoadIds(start.Options.AdditionalFiles, start.Options.AnalyzerConfigOptionsProvider, start.CancellationToken);
             start.RegisterSymbolAction(ctx => AnalyzeMethod(ctx, existing, dismissed), SymbolKind.Method);
         });

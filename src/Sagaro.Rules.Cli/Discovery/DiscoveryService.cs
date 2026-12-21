@@ -1,12 +1,11 @@
 using Microsoft.CodeAnalysis;
 using Sagaro.Rules.Cli.Workspace;
 using Sagaro.Rules.Core.Discovery;
-using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Cli.Discovery;
 
 /// <summary>
-/// Whole-solution discovery for the CLI and serve: every rule file the projects load counts as an existing rule
+/// Whole-solution discovery for the CLI and serve: every rule the projects run counts as an existing rule
 /// (whether or not the projects reference the package), and <c>.sagaro/dismissed.yaml</c> at the root is honoured.
 /// </summary>
 internal static class DiscoveryService
@@ -14,16 +13,9 @@ internal static class DiscoveryService
     public static async Task<IReadOnlyList<Suggestion>> RunAsync(LoadedWorkspace workspace, Solution solution, bool includeDismissed, CancellationToken cancellationToken)
     {
         DiscoveryOptions options = new();
-        HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
         foreach (Project project in workspace.ProjectsIn(solution))
         {
-            foreach (RuleFile file in workspace.Rules.FilesFor(project))
-            {
-                if (seen.Add(file.Path) && RuleParser.Parse(file.Path, file.Text).Rule is { Enabled: true } rule)
-                {
-                    options.ExistingRules.Add(rule);
-                }
-            }
+            options.AddExistingRules(workspace.Rules.For(project));
         }
 
         if (!includeDismissed)

@@ -13,6 +13,9 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 - `mcp` answers a request whose `method` isn't a string, or that has a key twice, with an error, instead of no answer and a crash when its input ends.
 - MCP `fix_all` keeps a file's byte order mark.
 - `check --changed-since` and the pre-PR check see files with spaces in their path, and work with git's `diff.mnemonicPrefix`.
+- A rule file that is broken, or whose rule can't run, no longer hides the suggestion for the same pattern in `discover` and the IDEs.
+- Cancelling a CLI command, or a request to `serve` or `mcp`, stops the `git` or `gh` it started.
+- `bench --help` prints its help.
 - PR bot: ignores `/rule` inside nested code fences, replies when GitHub times out, no longer counts disabled rules as covering a request, and deletes its branch when a pull request can't be opened.
 - Visual Studio: the rule editor no longer opens with the previous solution's projects or draft.
 - Rule editor: the Usings field is outlined like the others when the server finds a problem in it.
