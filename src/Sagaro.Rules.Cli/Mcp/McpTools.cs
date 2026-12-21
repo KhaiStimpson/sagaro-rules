@@ -21,8 +21,8 @@ using StreamJsonRpc;
 namespace Sagaro.Rules.Cli.Mcp;
 
 /// <summary>
-/// The MCP tools (docs/claude-code.md): each calls the same handler serve uses, on a headless <see cref="SagaroServer"/> whose
-/// workspace stays loaded. <c>create_rule</c> only writes a rule the engine has checked: its examples must pass and the
+/// The MCP tools (docs/claude-code.md): most call the same <see cref="RuleWorkbench"/> serve uses, on a workspace that
+/// stays loaded. <c>create_rule</c> only writes a rule the engine has checked: its examples must pass and the
 /// same draft must have been previewed with <c>preview_matches</c> first. <c>claude.mcp: off</c> hides every tool.
 /// </summary>
 internal sealed class McpTools : IDisposable
@@ -32,7 +32,9 @@ internal sealed class McpTools : IDisposable
     /// <summary>Tool results: as <see cref="CliJson"/>, with \n line ends.</summary>
     private static readonly JsonSerializerOptions TextOptions = new(CliJson.Options) { NewLine = "\n" };
 
-    private readonly SagaroServer _server;
+    private readonly WorkspaceSession _session;
+    private readonly RuleWorkbench _workbench;
+    private readonly RuleDrafter _drafter;
     private readonly CliEnvironment _env;
     private readonly string _directory;
     private readonly ConcurrentDictionary<string, byte> _previewed = new(StringComparer.Ordinal);
@@ -41,13 +43,18 @@ internal sealed class McpTools : IDisposable
     {
         _env = env;
         _directory = directory;
-        _server = SagaroServer.StartHeadless(directory, env.Error, env.Store);
+        _session = new WorkspaceSession(new ServerLog(env.Error), env.Store, notify: (_, _) => { });
+        _workbench = new RuleWorkbench(_session);
+        _drafter = new RuleDrafter(_session);
+
+        // Nobody forwards edits here, so the session watches the files itself.
+        _session.Start(new InitializeParams { Workspace = directory, ClientName = "mcp", ProtocolVersion = SagaroServer.ProtocolVersion, WatchFiles = true, WarmUp = true });
     }
 
-    /// <summary>The headless server (the hook pipe shares it).</summary>
-    internal SagaroServer Server => _server;
+    /// <summary>The warm workspace.</summary>
+    internal WorkspaceSession Session => _session;
 
-    public void Dispose() => _server.Dispose();
+    public void Dispose() => _session.Dispose();
 
     /// <summary>The settings for this repo (defaults when the store is off).</summary>
     public StoreSettings Settings => _env.Store is { } store ? store.SettingsFor(RepoIdentity.Resolve(_directory).Key) : StoreSettings.Defaults;
@@ -101,10 +108,10 @@ internal sealed class McpTools : IDisposable
                 "explain_rule" => Explain(Required(args, "id")),
                 "preview_matches" => await PreviewAsync(args, cancellationToken),
                 "infer_rule" => await InferAsync(args, cancellationToken),
-                "validate_rule" => _server.ValidateRule(new ValidateRuleParams { Rule = DraftOf(args) }, cancellationToken),
-                "run_examples" => await _server.RunExamplesAsync(new RunExamplesParams { Rule = DraftOf(args), ProjectPath = args["projectPath"]?.GetValue<string>() }, cancellationToken),
+                "validate_rule" => _workbench.ValidateRule(new ValidateRuleParams { Rule = DraftOf(args) }, cancellationToken),
+                "run_examples" => await _workbench.RunExamplesAsync(new RunExamplesParams { Rule = DraftOf(args), ProjectPath = args["projectPath"]?.GetValue<string>() }, cancellationToken),
                 "create_rule" => await CreateAsync(args, cancellationToken),
-                "discover" => await _server.DiscoverAsync(new DiscoverParams { Kinds = args["kinds"] is JsonArray k ? [.. k.Select(x => x!.GetValue<string>())] : null }, cancellationToken),
+                "discover" => await _workbench.DiscoverAsync(new DiscoverParams { Kinds = args["kinds"] is JsonArray k ? [.. k.Select(x => x!.GetValue<string>())] : null }, cancellationToken),
                 "fix_all" => await FixAllAsync(args, cancellationToken),
                 "promote" => await PromoteAsync(args, cancellationToken),
                 "mine_reviews" => await MineAsync(args, cancellationToken),
@@ -148,8 +155,8 @@ internal sealed class McpTools : IDisposable
             changes = ChangedLines.WholeFiles(files.Select(f => Path.GetFullPath(f, _directory)));
         }
 
-        LoadedWorkspace workspace = await _server.WorkspaceAsync(cancellationToken);
-        Solution solution = _server.CurrentSolution;
+        LoadedWorkspace workspace = await _session.WorkspaceAsync(cancellationToken);
+        Solution solution = _session.Current.Solution;
         if (files is { Length: > 0 })
         {
             solution = WithDiskText(solution, files.Select(f => Path.GetFullPath(f, _directory)));
@@ -242,7 +249,7 @@ internal sealed class McpTools : IDisposable
             ProjectPath = args["projectPath"]?.GetValue<string>(),
             MaxResults = args["maxResults"]?.GetValue<int>() ?? 50,
         };
-        PreviewMatchesResult result = await _server.PreviewMatchesAsync(parameters, cancellationToken);
+        PreviewMatchesResult result = await _workbench.PreviewMatchesAsync(parameters, cancellationToken);
         if (result.Errors.Count == 0)
         {
             _previewed[PreviewKey(draft ?? new RuleDraftDto { Match = parameters.Pattern, Replace = parameters.Replace })] = 0;
@@ -263,7 +270,7 @@ internal sealed class McpTools : IDisposable
             };
         }
 
-        return await _server.InferRuleAsync(parameters, cancellationToken);
+        return await _drafter.InferRuleAsync(parameters, cancellationToken);
     }
 
     private async Task<object> CreateAsync(JsonObject args, CancellationToken cancellationToken)
@@ -287,13 +294,13 @@ internal sealed class McpTools : IDisposable
         }
 
         string? projectPath = args["projectPath"]?.GetValue<string>() is { } p ? Path.GetFullPath(p, _directory) : null;
-        RunExamplesResult examples = await _server.RunExamplesAsync(new RunExamplesParams { Rule = draft, ProjectPath = projectPath }, cancellationToken);
+        RunExamplesResult examples = await _workbench.RunExamplesAsync(new RunExamplesParams { Rule = draft, ProjectPath = projectPath }, cancellationToken);
         if (examples.Status != "passed")
         {
             return new ToolFailure("The rule's examples don't pass, so it wasn't written: " + string.Join(" ", examples.Reasons), examples);
         }
 
-        CreateRuleResult created = await _server.CreateRuleAsync(
+        CreateRuleResult created = await _workbench.CreateRuleAsync(
             new CreateRuleParams { Draft = draft, Layer = RuleLayers.ToName(layer), ProjectPath = projectPath, DryRun = args["dryRun"]?.GetValue<bool>() == true },
             cancellationToken);
         bool store = RuleLayers.IsStore(layer);
@@ -313,8 +320,8 @@ internal sealed class McpTools : IDisposable
     private async Task<object> FixAllAsync(JsonObject args, CancellationToken cancellationToken)
     {
         bool dryRun = args["dryRun"]?.GetValue<bool>() ?? true;
-        LoadedWorkspace workspace = await _server.WorkspaceAsync(cancellationToken);
-        IReadOnlyList<FileFix> fixes = await SolutionFixer.FixAsync(workspace, _server.CurrentSolution, args["rule"]?.GetValue<string>(), cancellationToken);
+        LoadedWorkspace workspace = await _session.WorkspaceAsync(cancellationToken);
+        IReadOnlyList<FileFix> fixes = await SolutionFixer.FixAsync(workspace, _session.Current.Solution, args["rule"]?.GetValue<string>(), cancellationToken);
         if (!dryRun)
         {
             SolutionFixer.Write(fixes);

@@ -270,7 +270,7 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         using StoreHome store = new();
         using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
         await using HookPipeServer pipe = new(tools, repo.Root);
-        await tools.Server.WorkspaceAsync(Ct);
+        await tools.Session.WorkspaceAsync(Ct);
         JsonObject hook = new() { ["cwd"] = repo.Root, ["tool_name"] = "Edit", ["tool_input"] = new JsonObject { ["file_path"] = Validator } };
 
         JsonObject? byDefault = await HookCommand.RunAsync(Env(repo.Root, store.Home), "post-edit", hook, Ct);
@@ -297,7 +297,7 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
         JsonObject? loading = (await HookPipe.AskAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct)).Answer;
         watch.Stop();
-        await tools.Server.WorkspaceAsync(Ct);
+        await tools.Session.WorkspaceAsync(Ct);
         JsonObject? loaded = (await HookPipe.AskAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct)).Answer;
 
         loading!["ok"]!.GetValue<bool>().ShouldBeFalse(loading.ToJsonString());

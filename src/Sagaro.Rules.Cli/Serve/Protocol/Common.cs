@@ -26,3 +26,17 @@ internal sealed class PositionDto
 
     public int Character { get; set; }
 }
+
+/// <summary>The JSON-RPC error codes serve answers with.</summary>
+internal static class ErrorCodes
+{
+    public const int InvalidRequest = -32600;
+
+    public const int InvalidParams = -32602;
+
+    /// <summary>A draft that isn't valid (<c>data.errors</c> holds ProtocolError[]).</summary>
+    public const int InvalidDraft = -32001;
+
+    /// <summary>A request made before <c>initialize</c>, or when the workspace failed to load.</summary>
+    public const int WorkspaceNotLoaded = -32002;
+}

@@ -6,7 +6,7 @@ namespace Sagaro.Rules.Cli.Mcp;
 
 /// <summary>
 /// <c>sagaro-rules mcp</c>: a Model Context Protocol server over stdio (newline-delimited JSON-RPC 2.0) for Claude Code.
-/// It is a thin layer over serve's handlers (<see cref="McpTools"/>): the workspace loads once in the background and stays
+/// It is a thin layer over serve's features (<see cref="McpTools"/>): the workspace loads once in the background and stays
 /// warm, so tools answer in milliseconds after the first. Logs go to stderr; stdout carries only protocol messages.
 /// </summary>
 internal sealed class McpServer : IDisposable

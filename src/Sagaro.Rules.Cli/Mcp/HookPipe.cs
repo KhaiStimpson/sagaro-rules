@@ -105,7 +105,7 @@ internal static class HookPipe
                 try
                 {
                     JsonObject request = JsonNode.Parse(line ?? "{}") as JsonObject ?? [];
-                    if (request["ifReady"]?.GetValue<bool>() == true && !tools.Server.IsLoaded)
+                    if (request["ifReady"]?.GetValue<bool>() == true && !tools.Session.IsLoaded)
                     {
                         // A post-edit check shouldn't hold up an edit while the solution is still loading.
                         throw new InvalidOperationException("The workspace is still loading.");
