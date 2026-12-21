@@ -26,8 +26,8 @@ export type MockHostOptions = {
   latencyMs?: number;
   /** Per-method latency overrides. */
   latency?: Partial<Record<RequestMethod, number>>;
-  /** Methods that fail, with the error message the server would send. */
-  fail?: Partial<Record<RequestMethod, string>>;
+  /** Methods that fail, with the error the server would send (just its message, or with its data). */
+  fail?: Partial<Record<RequestMethod, string | { message: string; data: unknown }>>;
   suggestions?: Suggestion[];
   /** Log notifications such as openLocation to the console. */
   log?: boolean;
@@ -157,7 +157,11 @@ export function createMockHost(options: MockHostOptions = {}): MockHost {
         }
         const failure = opts.fail?.[request.method];
         if (failure) {
-          deliver({ type: "response", id: request.id, error: { code: -32000, message: failure } });
+          deliver({
+            type: "response",
+            id: request.id,
+            error: { code: -32000, ...(typeof failure === "string" ? { message: failure } : failure) },
+          });
           return;
         }
         deliver({ type: "response", id: request.id, result: answer(request) });

@@ -152,9 +152,8 @@ describe("panels", () => {
     panels.open({ view: "ruleEditor", mode: "edit", rulePath: "C:\\r\\.sagaro\\rules\\SR1.yaml" });
     panels.open({ view: "ruleEditor", mode: "edit", rulePath: "C:\\r\\.sagaro\\rules\\SR2.yaml" });
     panels.open({ view: "discovery" });
-    expect(panels.openCount).toBe(3);
+    expect(fake.createdPanels).toHaveLength(3);
     fake.createdPanels[2]?.dispose();
-    expect(panels.openCount).toBe(2);
     panels.open({ view: "discovery" });
     expect(fake.createdPanels).toHaveLength(4);
   });

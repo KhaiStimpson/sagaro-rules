@@ -24,14 +24,11 @@ public interface IBridgeHost
     /// <summary><c>setState</c>: keep it; it comes back as <c>InitialState.persisted</c>.</summary>
     void SetState(JToken? state);
 
-    /// <summary>A <c>createRule</c> succeeded: make the IDE pick the rule up (touch <paramref name="projectsToReload"/>).</summary>
-    void RuleCreated(IReadOnlyList<string> projectsToReload);
-
     /// <summary>
-    /// A <c>dismissSuggestion</c> created <c>.sagaro/dismissed.yaml</c>: touch <paramref name="projectsToReload"/> so the
-    /// analyzer sees the new file (only called when there is something to reload).
+    /// A <c>createRule</c> or <c>dismissSuggestion</c> wrote a file the analyzer hasn't seen: touch
+    /// <paramref name="projectFiles"/> so the IDE picks it up (only called when there is something to reload).
     /// </summary>
-    void DismissalFileCreated(IReadOnlyList<string> projectsToReload);
+    void ReloadProjects(IReadOnlyList<string> projectFiles);
 }
 
 /// <summary>
@@ -205,15 +202,12 @@ public sealed class BridgeRouter
         }
 
         JToken? result = await _server.RequestAsync(method, parameters, cancellationToken).ConfigureAwait(false);
-        if (method == ProtocolNames.CreateRule && result is JObject created && !IsDryRun(parameters))
-        {
-            _host.RuleCreated(ProjectsToReload(created));
-        }
+        bool writesFile = method == ProtocolNames.DismissSuggestion || (method == ProtocolNames.CreateRule && !IsDryRun(parameters));
 
-        // Older servers answer null; a dismissal into an existing dismissed.yaml has nothing to reload.
-        if (method == ProtocolNames.DismissSuggestion && result is JObject dismissed && ProjectsToReload(dismissed) is { Count: > 0 } projects)
+        // Older servers answer a dismissal with null; one into an existing dismissed.yaml has nothing to reload.
+        if (writesFile && result is JObject written && ProjectsToReload(written) is { Count: > 0 } projects)
         {
-            _host.DismissalFileCreated(projects);
+            _host.ReloadProjects(projects);
         }
 
         return result;
@@ -272,7 +266,7 @@ public sealed class BridgeRouter
 
                 break;
             case ProtocolNames.OpenLocation:
-                string? path = parameters?["path"]?.Type == JTokenType.String ? (string?)parameters["path"] : null;
+                string? path = parameters.StringOrNull("path");
                 if (!string.IsNullOrEmpty(path))
                 {
                     _host.OpenLocation(path!, LspRange.TryParse(parameters?["range"]));
@@ -280,11 +274,10 @@ public sealed class BridgeRouter
 
                 break;
             case ProtocolNames.ShowInfo:
-                string? text = parameters?["message"]?.Type == JTokenType.String ? (string?)parameters["message"] : null;
+                string? text = parameters.StringOrNull("message");
                 if (!string.IsNullOrEmpty(text))
                 {
-                    string kind = parameters?["kind"]?.Type == JTokenType.String ? (string)parameters["kind"]! : "info";
-                    _host.ShowInfo(text!, kind);
+                    _host.ShowInfo(text!, parameters.StringOrNull("kind") ?? "info");
                 }
 
                 break;

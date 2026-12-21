@@ -1,6 +1,14 @@
+import type * as vscode from "vscode";
 import type { DidChangeParams } from "../protocol";
 
 export const DID_CHANGE_DELAY_MS = 200;
+
+/** A C# file on disk: the documents the server hears about. */
+export function isCSharp(document: vscode.TextDocument): boolean {
+  return (
+    document.uri.scheme === "file" && (document.languageId === "csharp" || document.fileName.endsWith(".cs"))
+  );
+}
 
 type Notify = (method: "sagaro/didChange", params: DidChangeParams) => void;
 

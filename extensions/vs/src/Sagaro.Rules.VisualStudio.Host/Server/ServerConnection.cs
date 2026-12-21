@@ -41,9 +41,6 @@ public sealed class ServerConnection : IDisposable
     /// <summary>A server notification: method and params (raw JSON). Raised on a background thread.</summary>
     public event EventHandler<ServerNotificationEventArgs>? NotificationReceived;
 
-    /// <summary>Completes when the connection ends (the server exited or closed stdout).</summary>
-    public Task Completion => _rpc.Completion;
-
     public async Task<InitializeResult> InitializeAsync(InitializeParams parameters, CancellationToken cancellationToken)
     {
         InitializeResult? result = await _rpc

@@ -7,6 +7,7 @@ using Microsoft.Web.WebView2.Wpf;
 using Newtonsoft.Json.Linq;
 using Sagaro.Rules.VisualStudio.Host.Bridge;
 using Sagaro.Rules.VisualStudio.Host.Editor;
+using Sagaro.Rules.VisualStudio.Host.Projects;
 using Sagaro.Rules.VisualStudio.Host.Server;
 using Sagaro.Rules.VisualStudio.Host.Webview;
 using Sagaro.Rules.VisualStudio.Ide;
@@ -70,10 +71,10 @@ internal sealed class WebviewControl : UserControl, IBridgeHost, IDisposable
     public JObject GetInitialState() => InitialStateBuilder.Build(
         _package.RequestedView,
         _theme,
-        InitialStateBuilder.WorkspaceRootOf(_server.Workspace),
-        _server.ServerProjects ?? _projects, // the server's list (listProjects) once loaded, else the solution's
+        WorkspaceFolder.Of(_server.Workspace),
+        _server.Solution.Projects ?? _projects, // the server's list (listProjects) once loaded, else the solution's
         _server.Snapshot,
-        _server.PersistedState,
+        _server.Solution.Persisted,
         _server.Capabilities);
 
     public Task RestartServerAsync() => _server.RestartAsync();
@@ -87,13 +88,10 @@ internal sealed class WebviewControl : UserControl, IBridgeHost, IDisposable
         VsStatusBar.SetTextAsync("Sagaro Rules: " + message).FileAndForget("SagaroRules/ShowInfo");
     }
 
-    public void SetState(JToken? state) => _server.PersistedState = state;
+    public void SetState(JToken? state) => _server.Solution.Persisted = state;
 
-    public void RuleCreated(IReadOnlyList<string> projectsToReload) =>
-        _server.Touch.TouchAsync(projectsToReload).FileAndForget("SagaroRules/TouchProjects");
-
-    public void DismissalFileCreated(IReadOnlyList<string> projectsToReload) =>
-        _server.Touch.TouchAsync(projectsToReload).FileAndForget("SagaroRules/TouchProjects");
+    public void ReloadProjects(IReadOnlyList<string> projectFiles) =>
+        _server.Touch.TouchAsync(projectFiles).FileAndForget("SagaroRules/TouchProjects");
 
     public void Dispose()
     {

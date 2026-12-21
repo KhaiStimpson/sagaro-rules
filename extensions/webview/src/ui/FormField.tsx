@@ -10,17 +10,6 @@ export type FormFieldProps = {
   children: ComponentChildren;
 };
 
-/** Ids a control should list in aria-describedby for its FormField's hint and error. */
-export function describedBy(
-  id: string,
-  hasHint: boolean,
-  error?: string,
-  ...extra: string[]
-): string | undefined {
-  const ids = [...extra, hasHint ? `${id}-hint` : "", error ? `${id}-err` : ""].filter(Boolean);
-  return ids.length ? ids.join(" ") : undefined;
-}
-
 /** A visible label, the control, an optional hint and an inline error. */
 export function FormField({ id, label, hint, error, className, children }: FormFieldProps) {
   return (

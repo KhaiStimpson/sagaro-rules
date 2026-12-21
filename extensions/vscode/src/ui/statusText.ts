@@ -1,12 +1,9 @@
 import type { ServerSnapshot } from "../protocol";
+import { plural } from "./plural";
 
 export type RuleCounts = { rules: number; problems: number };
 
 export type StatusText = { text: string; tooltip: string; error: boolean };
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
 
 /**
  * The status bar item: "Sagaro Rules: loading 12/32 projects…", "Sagaro Rules: 3 rules", …

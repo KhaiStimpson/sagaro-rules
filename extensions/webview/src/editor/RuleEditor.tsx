@@ -2,25 +2,27 @@ import type { JSX } from "preact";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { useCapabilities } from "../app/capabilities";
 import { useHost } from "../app/hostContext";
-import { RpcError } from "../bridge/client";
 import type { RuleEditorView } from "../bridge/messages";
 import type { CreateRuleResult, RuleDraft } from "../protocol/types";
 import { isProjectLayer, SEVERITIES } from "../protocol/types";
 import { describeError } from "../ui/describeError";
 import { ErrorCallout } from "../ui/ErrorCallout";
-import { describedBy, FormField } from "../ui/FormField";
+import { FormField } from "../ui/FormField";
 import { layerFolder } from "../ui/layers";
 import { splitPath } from "../ui/paths";
+import { SEVERITY_TEXT } from "../ui/severities";
+import { TextField } from "../ui/TextField";
 import { InferencePanel } from "./InferencePanel";
 import { LayerPicker } from "./LayerPicker";
 import { LivePreview } from "./LivePreview";
-import type { RuleForm } from "./ruleForm";
+import type { Problems, RuleForm } from "./ruleForm";
 import {
   draftFromForm,
   formFromDraft,
   isSeverity,
   isStructuralRule,
   keptFields,
+  serverProblems,
   validateForm,
 } from "./ruleForm";
 import { StructuralRuleNote } from "./StructuralRuleNote";
@@ -36,8 +38,6 @@ export type RuleEditorProps = {
   backLabel?: string;
 };
 
-type Problems = Partial<Record<keyof RuleForm, string>>;
-
 type SaveState =
   | { status: "editing" }
   | { status: "saving" }
@@ -52,43 +52,6 @@ const FIELD_ORDER: readonly (keyof RuleForm)[] = [
   "title",
   "projectPath",
   "message",
-  "usings",
-  "helpUrl",
-];
-
-const SEVERITY_LABELS: Record<string, string> = {
-  error: "Error",
-  warning: "Warning",
-  info: "Info",
-  hidden: "Hidden",
-};
-
-/** Field problems a server error carries in `data.errors`, keyed by draft field. */
-function serverProblems(error: unknown): Problems {
-  if (!(error instanceof RpcError)) return {};
-  const data = error.data;
-  if (typeof data !== "object" || data === null || !("errors" in data) || !Array.isArray(data.errors))
-    return {};
-  const problems: Problems = {};
-  const items: unknown[] = data.errors;
-  for (const item of items) {
-    if (typeof item !== "object" || item === null) continue;
-    if (!("message" in item) || !("field" in item)) continue;
-    const { message, field } = item;
-    if (typeof message !== "string" || typeof field !== "string") continue;
-    const key = SERVER_FIELDS.find((k) => k === field);
-    if (key) problems[key] = message;
-  }
-  return problems;
-}
-
-/** Draft fields the server may report problems against that map 1:1 to form fields. */
-const SERVER_FIELDS: readonly (keyof RuleForm & keyof RuleDraft)[] = [
-  "id",
-  "title",
-  "message",
-  "match",
-  "replace",
   "usings",
   "helpUrl",
 ];
@@ -198,7 +161,12 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack, backLabel }:
   };
 
   const field = (key: keyof RuleForm) => `${id}-${key}`;
-  const invalid = (key: keyof RuleForm) => (problems[key] ? true : undefined);
+  const text = (key: keyof RuleForm) => ({
+    id: field(key),
+    value: form[key],
+    error: problems[key],
+    onInput: onText(key),
+  });
   const heading = editing ? `Edit ${form.id || "rule"}` : "New rule";
   const picker = (
     <LayerPicker
@@ -235,8 +203,8 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack, backLabel }:
           {structural ? <StructuralRuleNote kept={kept} /> : null}
           {structural ? null : (
             <>
-              <FormField
-                id={field("match")}
+              <TextField
+                {...text("match")}
                 label="Match pattern"
                 hint={
                   <>
@@ -244,21 +212,11 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack, backLabel }:
                     <code class="g-mono">$name:Type$</code>.
                   </>
                 }
-                error={problems.match}
-              >
-                <textarea
-                  id={field("match")}
-                  class="g-field g-mono code-input"
-                  rows={2}
-                  spellcheck={false}
-                  autocomplete="off"
-                  placeholder="e.g. string.IsNullOrWhiteSpace($value:string$)"
-                  value={form.match}
-                  onInput={onText("match")}
-                  aria-invalid={invalid("match")}
-                  aria-describedby={describedBy(field("match"), true, problems.match, `${id}-preview`)}
-                />
-              </FormField>
+                rows={2}
+                autocomplete="off"
+                placeholder="e.g. string.IsNullOrWhiteSpace($value:string$)"
+                describedBy={`${id}-preview`}
+              />
 
               <LivePreview
                 id={`${id}-preview`}
@@ -267,58 +225,33 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack, backLabel }:
                 projects={previewProjects}
               />
 
-              <FormField
-                id={field("replace")}
+              <TextField
+                {...text("replace")}
                 label="Replace with…"
                 hint="Type the replacement, reusing the placeholders. Leave it empty to only report matches (a ban rule)."
-                error={problems.replace}
-              >
-                <textarea
-                  id={field("replace")}
-                  class="g-field g-mono code-input"
-                  rows={2}
-                  spellcheck={false}
-                  autocomplete="off"
-                  placeholder="e.g. $value$.IsBlank()"
-                  value={form.replace}
-                  onInput={onText("replace")}
-                  aria-invalid={invalid("replace")}
-                  aria-describedby={describedBy(field("replace"), true, problems.replace)}
-                />
-              </FormField>
+                rows={2}
+                autocomplete="off"
+                placeholder="e.g. $value$.IsBlank()"
+              />
             </>
           )}
 
           <div class="field-row">
-            <FormField
-              id={field("id")}
+            <TextField
+              {...text("id")}
               label="Id"
               hint={editing ? "The id can't change." : "Leave empty for the next free id."}
-              error={problems.id}
               className="narrow"
-            >
-              <input
-                id={field("id")}
-                class="g-field g-mono"
-                value={form.id}
-                readOnly={editing}
-                placeholder="e.g. SR0004"
-                onInput={onText("id")}
-                aria-invalid={invalid("id")}
-                aria-describedby={describedBy(field("id"), true, problems.id)}
-              />
-            </FormField>
-            <FormField id={field("title")} label="Title" error={problems.title} className="grow">
-              <input
-                id={field("title")}
-                class="g-field"
-                value={form.title}
-                placeholder="e.g. Use IsBlank() instead of string.IsNullOrWhiteSpace"
-                onInput={onText("title")}
-                aria-invalid={invalid("title")}
-                aria-describedby={describedBy(field("title"), false, problems.title)}
-              />
-            </FormField>
+              mono
+              readOnly={editing}
+              placeholder="e.g. SR0004"
+            />
+            <TextField
+              {...text("title")}
+              label="Title"
+              className="grow"
+              placeholder="e.g. Use IsBlank() instead of string.IsNullOrWhiteSpace"
+            />
           </div>
 
           <div class="field-row">
@@ -334,7 +267,7 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack, backLabel }:
               >
                 {SEVERITIES.map((s) => (
                   <option key={s} value={s}>
-                    {SEVERITY_LABELS[s]}
+                    {SEVERITY_TEXT[s].label}
                   </option>
                 ))}
               </select>
@@ -343,118 +276,72 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack, backLabel }:
           </div>
           {capabilities.storeLayers ? picker : null}
 
-          <FormField
-            id={field("message")}
+          <TextField
+            {...text("message")}
             label="Message"
             hint="Shown on each diagnostic. Placeholders are filled with the matched code."
-            error={problems.message}
-          >
-            <input
-              id={field("message")}
-              class="g-field"
-              value={form.message}
-              placeholder="e.g. Use $value$.IsBlank()"
-              onInput={onText("message")}
-              aria-invalid={invalid("message")}
-              aria-describedby={describedBy(field("message"), true, problems.message)}
-            />
-          </FormField>
+            placeholder="e.g. Use $value$.IsBlank()"
+          />
 
-          <FormField
-            id={field("usings")}
+          <TextField
+            {...text("usings")}
             label="Usings"
             hint="Namespaces the replacement needs, one per line. Added only where missing."
-            error={problems.usings}
-          >
-            <textarea
-              id={field("usings")}
-              class="g-field g-mono code-input"
-              rows={1}
-              spellcheck={false}
-              placeholder="e.g. Contoso.Orders.Extensions"
-              value={form.usings}
-              onInput={onText("usings")}
-              aria-describedby={describedBy(field("usings"), true, problems.usings)}
-            />
-          </FormField>
+            rows={1}
+            placeholder="e.g. Contoso.Orders.Extensions"
+          />
 
           <div class="field-row">
-            <FormField id={field("bad")} label="Example of bad code" className="grow">
-              <textarea
-                id={field("bad")}
-                class="g-field g-mono code-input"
-                rows={2}
-                spellcheck={false}
-                placeholder="e.g. if (string.IsNullOrWhiteSpace(name)) return;"
-                value={form.bad}
-                onInput={onText("bad")}
-              />
-            </FormField>
-            <FormField id={field("good")} label="Example of good code" className="grow">
-              <textarea
-                id={field("good")}
-                class="g-field g-mono code-input"
-                rows={2}
-                spellcheck={false}
-                placeholder="e.g. if (name.IsBlank()) return;"
-                value={form.good}
-                onInput={onText("good")}
-              />
-            </FormField>
+            <TextField
+              {...text("bad")}
+              label="Example of bad code"
+              className="grow"
+              rows={2}
+              placeholder="e.g. if (string.IsNullOrWhiteSpace(name)) return;"
+            />
+            <TextField
+              {...text("good")}
+              label="Example of good code"
+              className="grow"
+              rows={2}
+              placeholder="e.g. if (name.IsBlank()) return;"
+            />
           </div>
 
           <details class="scope">
             <summary>Scope</summary>
             <p class="hint">File globs relative to the folder that holds .sagaro, one per line.</p>
             <div class="field-row">
-              <FormField id={field("include")} label="Include files" className="grow">
-                <textarea
-                  id={field("include")}
-                  class="g-field g-mono code-input"
-                  rows={2}
-                  spellcheck={false}
-                  placeholder="e.g. src/**"
-                  value={form.include}
-                  onInput={onText("include")}
-                />
-              </FormField>
-              <FormField id={field("exclude")} label="Exclude files" className="grow">
-                <textarea
-                  id={field("exclude")}
-                  class="g-field g-mono code-input"
-                  rows={2}
-                  spellcheck={false}
-                  placeholder="e.g. **/Generated/**"
-                  value={form.exclude}
-                  onInput={onText("exclude")}
-                />
-              </FormField>
-              <FormField id={field("projects")} label="Projects" className="grow">
-                <textarea
-                  id={field("projects")}
-                  class="g-field g-mono code-input"
-                  rows={2}
-                  spellcheck={false}
-                  placeholder="e.g. Contoso.Domain*"
-                  value={form.projects}
-                  onInput={onText("projects")}
-                />
-              </FormField>
+              <TextField
+                {...text("include")}
+                label="Include files"
+                className="grow"
+                rows={2}
+                placeholder="e.g. src/**"
+              />
+              <TextField
+                {...text("exclude")}
+                label="Exclude files"
+                className="grow"
+                rows={2}
+                placeholder="e.g. **/Generated/**"
+              />
+              <TextField
+                {...text("projects")}
+                label="Projects"
+                className="grow"
+                rows={2}
+                placeholder="e.g. Contoso.Domain*"
+              />
             </div>
           </details>
 
-          <FormField id={field("helpUrl")} label="Help link" error={problems.helpUrl}>
-            <input
-              id={field("helpUrl")}
-              class="g-field"
-              type="url"
-              value={form.helpUrl}
-              placeholder="e.g. https://wiki.example/rules/SR0004"
-              onInput={onText("helpUrl")}
-              aria-invalid={invalid("helpUrl")}
-              aria-describedby={describedBy(field("helpUrl"), false, problems.helpUrl)}
-            />
-          </FormField>
+          <TextField
+            {...text("helpUrl")}
+            label="Help link"
+            type="url"
+            placeholder="e.g. https://wiki.example/rules/SR0004"
+          />
 
           {save.status === "failed" ? (
             <ErrorCallout title={editing ? "Couldn't save the rule." : "Couldn't create the rule."}>
