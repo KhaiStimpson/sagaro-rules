@@ -51,7 +51,7 @@ public sealed class DiscoveryReportTests
     [Fact]
     public void Given_a_nullability_suggestion_When_rendered_as_markdown_Then_it_shows_the_attribute_to_copy()
     {
-        NullabilityGap gap = new("IsBlank", "value", "NotNullWhen", "[NotNullWhen(false)]");
+        NullabilityGap gap = new("IsBlank", "value", "[NotNullWhen(false)]");
         Suggestion suggestion = new("wrapper-nullability-1", SuggestionKind.WrapperNullability, "IsBlank() drops ...", "...", new SuggestionEvidence(1, 1, "1 attribute missing", []), null, [gap]);
 
         string markdown = DiscoveryReport.ToMarkdown([suggestion]);

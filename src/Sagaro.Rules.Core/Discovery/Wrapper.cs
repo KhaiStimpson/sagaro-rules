@@ -5,11 +5,6 @@ namespace Sagaro.Rules.Core.Discovery;
 /// <summary>A source extension method that is just a thin wrapper around another API.</summary>
 public sealed class Wrapper
 {
-    public Wrapper(IMethodSymbol wrapperMethod, IMethodSymbol wrapped, bool negated, string match, string replace)
-        : this(wrapperMethod, wrapped, negated, match, replace, [])
-    {
-    }
-
     public Wrapper(IMethodSymbol wrapperMethod, IMethodSymbol wrapped, bool negated, string match, string replace, IReadOnlyList<WrappedParameter> parameters)
     {
         WrapperMethod = wrapperMethod;

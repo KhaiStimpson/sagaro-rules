@@ -27,7 +27,7 @@ internal static class RoundTrip
 
     public static void ShouldCompile(this InferenceResult result)
     {
-        PatternCompileResult compiled = CompiledPattern.Compile(new Rule { Id = "SR0001", Match = result.Match.ShouldNotBeNull() });
+        PatternCompileResult compiled = CompiledPattern.Compile(new Rule { Id = "SR0001" }, result.Match.ShouldNotBeNull());
 
         compiled.Error.ShouldBeNull();
     }

@@ -11,13 +11,10 @@ public sealed class Glob
 {
     private readonly Regex _regex;
 
-    private Glob(string pattern, Regex regex)
+    private Glob(Regex regex)
     {
-        Pattern = pattern;
         _regex = regex;
     }
-
-    public string Pattern { get; }
 
     /// <summary>Parses <paramref name="pattern"/>; on failure <paramref name="error"/> says why in plain words.</summary>
     public static bool TryParse(string pattern, out Glob? glob, out string? error)
@@ -60,7 +57,7 @@ public sealed class Glob
         }
 
         regex.Append('$');
-        glob = new Glob(pattern, new Regex(regex.ToString(), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+        glob = new Glob(new Regex(regex.ToString(), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
         return true;
     }
 

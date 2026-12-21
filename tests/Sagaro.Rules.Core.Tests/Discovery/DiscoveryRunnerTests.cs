@@ -65,20 +65,4 @@ public sealed class DiscoveryRunnerTests
 
         suggestions.ShouldNotContain(s => s.Kind == SuggestionKind.Inconsistency);
     }
-
-    [Fact]
-    public async Task Given_plain_compilations_When_discovery_runs_Then_it_finds_the_same_suggestions_as_for_the_solution()
-    {
-        Solution solution = DiscoveryFixtures.Contoso().Build();
-        List<DiscoveryProject> projects = [];
-        foreach (Project project in solution.Projects)
-        {
-            projects.Add(DiscoveryProject.FromCompilation((await project.GetCompilationAsync(TestContext.Current.CancellationToken))!, project.FilePath));
-        }
-
-        IReadOnlyList<Suggestion> fromCompilations = await DiscoveryRunner.RunAsync(projects, new DiscoveryOptions(), TestContext.Current.CancellationToken);
-        IReadOnlyList<Suggestion> fromSolution = await DiscoveryRunner.RunAsync(solution, new DiscoveryOptions(), TestContext.Current.CancellationToken);
-
-        fromCompilations.Select(s => s.Id).ShouldBe(fromSolution.Select(s => s.Id));
-    }
 }

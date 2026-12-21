@@ -23,7 +23,7 @@ public sealed class CompiledPatternTests
     {
         Rule rule = new() { Id = "SR0001", Match = match };
 
-        PatternCompileResult result = CompiledPattern.Compile(rule);
+        PatternCompileResult result = CompiledPattern.Compile(rule, rule.Match);
 
         CompiledPattern pattern = result.Pattern.ShouldNotBeNull();
         pattern.Kind.ShouldBe(kind);
@@ -35,7 +35,7 @@ public sealed class CompiledPatternTests
     {
         Rule rule = new() { Id = "SR0001", Match = "string.IsNullOrWhiteSpace($value:string$)" };
 
-        CompiledPattern pattern = CompiledPattern.Compile(rule).Pattern.ShouldNotBeNull();
+        CompiledPattern pattern = CompiledPattern.Compile(rule, rule.Match).Pattern.ShouldNotBeNull();
 
         Placeholder placeholder = pattern.Placeholders["__sr_value"];
         placeholder.Name.ShouldBe("value");

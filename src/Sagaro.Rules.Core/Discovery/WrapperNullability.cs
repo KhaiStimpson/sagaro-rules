@@ -43,7 +43,7 @@ public static class WrapperNullability
                     && !Has(p.WrapperParameter.GetAttributes(), name)
                     && Render(attribute, name, wrapper, target: null) is { } text)
                 {
-                    gaps.Add(new NullabilityGap(wrapperName, p.WrapperParameter.Name, ShortName(name), text));
+                    gaps.Add(new NullabilityGap(wrapperName, p.WrapperParameter.Name, text));
                 }
             }
         }
@@ -56,7 +56,7 @@ public static class WrapperNullability
                     && !Has(wrapper.WrapperMethod.GetReturnTypeAttributes(), name)
                     && Render(attribute, name, wrapper, target: "return") is { } text)
                 {
-                    gaps.Add(new NullabilityGap(wrapperName, null, ShortName(name), text));
+                    gaps.Add(new NullabilityGap(wrapperName, null, text));
                 }
             }
         }

@@ -5,11 +5,6 @@ namespace Sagaro.Rules.Core.Rules;
 /// <summary>The effective rules after layering, plus every problem found on the way.</summary>
 public sealed class RuleLoadResult
 {
-    public RuleLoadResult(ImmutableArray<Rule> rules, ImmutableArray<RuleLoadError> errors)
-        : this(rules, errors, ImmutableArray<RuleShadowing>.Empty, ImmutableArray<Rule>.Empty)
-    {
-    }
-
     public RuleLoadResult(ImmutableArray<Rule> rules, ImmutableArray<RuleLoadError> errors, ImmutableArray<RuleShadowing> shadowed, ImmutableArray<Rule> all)
     {
         Rules = rules;

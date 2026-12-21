@@ -63,7 +63,7 @@ public sealed class RuleLoaderTests
         AdditionalText ruleText = new InMemoryAdditionalText(rule.Path, rule.ToYaml());
         AdditionalText other = new InMemoryAdditionalText(TestPaths.ProjectDirectory + "appsettings.json", "{}");
 
-        RuleLoadResult result = RuleLoader.Load([ruleText, other], CancellationToken.None);
+        RuleLoadResult result = RuleLoader.Load([ruleText, other], options: null, CancellationToken.None);
 
         result.Rules.ShouldHaveSingleItem().Id.ShouldBe("SR0042");
     }

@@ -29,10 +29,6 @@ public static class RuleLoader
     public static bool IsYaml(string path) =>
         path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The rule files among a project's AdditionalFiles, in order (no metadata: layers come from the paths).</summary>
-    public static ImmutableArray<RuleFile> ReadRuleFiles(ImmutableArray<AdditionalText> files, CancellationToken cancellationToken) =>
-        ReadRuleFiles(files, options: null, cancellationToken);
-
     /// <summary>
     /// The rule files among a project's AdditionalFiles, in order. A file with <c>SagaroLayer</c> metadata (the package
     /// and install-local add it; see <see cref="SagaroFileMetadata"/>) is a rule file at that layer wherever it is;
@@ -58,10 +54,6 @@ public static class RuleLoader
 
         return ruleFiles.ToImmutable();
     }
-
-    /// <summary>Loads rules from a project's AdditionalFiles; anything that isn't a rule file is skipped.</summary>
-    public static RuleLoadResult Load(ImmutableArray<AdditionalText> files, CancellationToken cancellationToken) =>
-        Load(ReadRuleFiles(files, cancellationToken));
 
     /// <summary>Loads rules from a project's AdditionalFiles with their metadata; anything that isn't a rule file is skipped.</summary>
     public static RuleLoadResult Load(ImmutableArray<AdditionalText> files, AnalyzerConfigOptionsProvider? options, CancellationToken cancellationToken) =>

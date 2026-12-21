@@ -17,7 +17,6 @@ public static class RuleIds
 
     /// <summary>New repo and project rules take ids from <c>SR0001</c>-<c>SR3999</c>.</summary>
     public const int RepoPoolLast = 3999;
-    public const string RepoPoolLastId = "SR3999";
 
     /// <summary>New store rules (<c>~/.sagaro</c>) take ids from <c>SR4000</c>-<c>SR4999</c>, so they never collide with new repo rules.</summary>
     public const int StorePoolFirst = 4000;

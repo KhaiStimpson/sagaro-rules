@@ -33,19 +33,17 @@ public static class DiscoveryRunner
             }
         }
 
-        DiscoveryOptions merged = WithFiles(options, additional);
-        return await RunAsync(projects, merged, cancellationToken).ConfigureAwait(false);
+        return Run(projects, WithFiles(options, additional), cancellationToken);
     }
 
-    /// <summary>Runs every heuristic over already-compiled projects.</summary>
-    public static Task<IReadOnlyList<Suggestion>> RunAsync(IReadOnlyList<DiscoveryProject> projects, DiscoveryOptions options, CancellationToken cancellationToken)
+    private static List<Suggestion> Run(List<DiscoveryProject> projects, DiscoveryOptions options, CancellationToken cancellationToken)
     {
         List<DiscoveryProject> ordered = projects.OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
         IEnumerable<Suggestion> all = UnusedWrapperDiscovery.Find(ordered, options, cancellationToken)
             .Concat(InconsistencyDiscovery.Find(ordered, options, cancellationToken))
             .Concat(LayerLeakDiscovery.Find(ordered, options, cancellationToken));
 
-        IReadOnlyList<Suggestion> result = all
+        return all
             .Where(s => !options.DismissedIds.Contains(s.Id))
             .Where(s => !IsCoveredLayerLeak(s, options))
             .GroupBy(s => s.Id, StringComparer.Ordinal)
@@ -54,7 +52,6 @@ public static class DiscoveryRunner
             .ThenByDescending(s => s.Evidence.Count)
             .ThenBy(s => s.Id, StringComparer.Ordinal)
             .ToList();
-        return Task.FromResult(result);
     }
 
     private static DiscoveryOptions WithFiles(DiscoveryOptions options, Dictionary<string, string> files)

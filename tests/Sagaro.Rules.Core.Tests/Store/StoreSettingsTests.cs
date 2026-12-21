@@ -16,8 +16,8 @@ public sealed class StoreSettingsTests
         settings.PostEdit.ShouldBeTrue();
         settings.SilencingAsk.ShouldBeTrue();
         settings.Mcp.ShouldBeTrue();
-        settings.FromReviews.ShouldBeTrue();
-        settings.RuleFromCorrection.ShouldBeTrue();
+        settings.Get("claude.fromReviews").ShouldBe("on");
+        settings.Get("claude.ruleFromCorrection").ShouldBe("on");
         settings.NewRuleLayer.ShouldBe(RuleLayer.UserRepo);
         settings.OfferPromote.ShouldBeTrue();
         settings.Problems.ShouldBeEmpty();
@@ -47,8 +47,8 @@ public sealed class StoreSettingsTests
         settings.PostEdit.ShouldBeFalse();
         settings.SilencingAsk.ShouldBeFalse();
         settings.Mcp.ShouldBeFalse();
-        settings.FromReviews.ShouldBeFalse();
-        settings.RuleFromCorrection.ShouldBeFalse();
+        settings.Get("claude.fromReviews").ShouldBe("off");
+        settings.Get("claude.ruleFromCorrection").ShouldBe("off");
         settings.OfferPromote.ShouldBeFalse();
     }
 

@@ -86,10 +86,6 @@ public static class DismissalFile
     public static string Dismiss(string? existingText, DismissedSuggestion entry) =>
         Render(Parse(existingText ?? "").Where(e => e.Id != entry.Id).Append(entry));
 
-    /// <summary>Dismissed ids from a project's AdditionalFiles (how the analyzer sees the file).</summary>
-    public static ImmutableHashSet<string> LoadIds(ImmutableArray<AdditionalText> files, CancellationToken cancellationToken) =>
-        LoadIds(files, options: null, cancellationToken);
-
     /// <summary>Dismissed ids from a project's AdditionalFiles, the store's <c>dismissed.yaml</c> (<c>SagaroKind=dismissed</c>) included.</summary>
     public static ImmutableHashSet<string> LoadIds(ImmutableArray<AdditionalText> files, AnalyzerConfigOptionsProvider? options, CancellationToken cancellationToken)
     {

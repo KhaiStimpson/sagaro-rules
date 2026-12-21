@@ -77,13 +77,6 @@ public sealed class RuleBuilder
         return this;
     }
 
-    /// <summary>Leaves <c>match</c> out (e.g. for a require or forbid rule).</summary>
-    public RuleBuilder WithoutMatch()
-    {
-        _match = null;
-        return this;
-    }
-
     public RuleBuilder ReplacingWith(string replace)
     {
         _replace = replace;
