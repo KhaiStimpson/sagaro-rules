@@ -1,0 +1,235 @@
+AmbiguityDto
+  message: String
+  options: List<AmbiguityOption>
+AmbiguityOption
+  draft: RuleDraftDto
+  label: String
+  placeholders: List<InferredPlaceholder>
+CreateRuleParams
+  draft: RuleDraftDto
+  dryRun: Boolean?
+  layer: String
+  projectPath: String?
+CreateRuleResult
+  content: String
+  id: String
+  path: String
+  projectsToReload: List<String>
+DidChangeParams
+  path: String
+  text: String?
+DidChangeWatchedFilesParams
+  changes: List<FileChange>
+DiscoverParams
+  includeDismissed: Boolean?
+  kinds: List<String>?
+DiscoverResult
+  suggestions: List<SuggestionDto>
+DismissSuggestionParams
+  id: String
+  reason: String?
+DismissSuggestionResult
+  projectsToReload: List<String>
+DraftOption
+  draft: RuleDraftDto
+  label: String
+EvidenceDto
+  path: String
+  range: RangeDto
+  text: String?
+FileChange
+  path: String
+  type: String
+GeneralizeSelectionParams
+  path: String
+  range: RangeDto
+GeneralizeSelectionResult
+  alternatives: List<DraftOption>
+  display: String
+  draft: RuleDraftDto?
+  errors: List<ProtocolError>
+InferRuleParams
+  after: String
+  before: String
+  context: InferenceContextDto?
+InferRuleResult
+  ambiguities: List<AmbiguityDto>
+  draft: RuleDraftDto
+  errors: List<ProtocolError>
+  notes: List<String>?
+  placeholders: List<InferredPlaceholder>
+InferenceContextDto
+  path: String
+  position: PositionDto
+InferredPlaceholder
+  after: List<TextSpanDto>
+  before: List<TextSpanDto>
+  name: String
+  text: String
+  type: String?
+InitializeParams
+  clientName: String
+  protocolVersion: Int32
+  warmUp: Boolean?
+  watchFiles: Boolean
+  workspace: String
+InitializeResult
+  capabilities: ServerCapabilities
+  msBuildVersion: String
+  protocolVersion: Int32
+  roslynVersion: String
+  serverVersion: String
+ListProjectsResult
+  projects: List<ProjectInfoDto>
+ListRulesResult
+  errors: List<RuleFileError>
+  rules: List<RuleSummary>
+PositionDto
+  character: Int32
+  line: Int32
+PreviewMatch
+  bindings: Dictionary<String, String>?
+  lineText: String
+  path: String
+  project: String
+  range: RangeDto
+  replacement: String?
+  text: String
+PreviewMatchesParams
+  maxResults: Int32?
+  pattern: String?
+  projectPath: String?
+  projects: List<String>?
+  replace: String?
+  rule: RuleDraftDto?
+PreviewMatchesResult
+  elapsedMs: Int64
+  errors: List<ProtocolError>
+  fileCount: Int32
+  matches: List<PreviewMatch>
+  projectCount: Int32
+  solutionVersion: Int32
+  totalMatches: Int32
+  truncated: Boolean
+ProgressParams
+  done: Int32?
+  message: String
+  stage: String
+  total: Int32?
+ProjectInfoDto
+  name: String
+  path: String
+ProtocolError
+  field: String?
+  message: String
+  span: TextSpanDto?
+RangeDto
+  end: PositionDto
+  start: PositionDto
+ReadRuleParams
+  path: String
+ReadRuleResult
+  draft: RuleDraftDto
+  errors: List<ProtocolError>
+  layer: String
+  projectPath: String?
+RuleDraftDto
+  enabled: Boolean?
+  examples: RuleExamplesDto?
+  forbid: RuleForbidDto?
+  helpUrl: String?
+  id: String?
+  match: String?
+  message: String?
+  replace: String?
+  require: RuleRequireDto?
+  scope: RuleScopeDto?
+  severity: String?
+  title: String?
+  usings: List<String>?
+RuleExamplesDto
+  bad: String?
+  good: String?
+RuleFileError
+  line: Int32?
+  message: String
+  path: String
+  severity: String?
+RuleForbidDto
+  namespaces: List<String>
+RuleRequireDto
+  anyAttribute: List<String>?
+  derivesFrom: String?
+  on: String
+  withAttribute: String?
+RuleScopeDto
+  exclude: List<String>?
+  include: List<String>?
+  projects: List<String>?
+RuleSummary
+  enabled: Boolean
+  id: String
+  kind: String?
+  layer: String
+  overriddenBy: List<String>?
+  path: String
+  projects: List<String>?
+  severity: String
+  shadowedBy: String?
+  title: String
+RulesChangedParams
+  paths: List<String>
+RunExamplesParams
+  projectPath: String?
+  rule: RuleDraftDto
+RunExamplesResult
+  errors: List<ProtocolError>
+  project: String
+  reasons: List<String>
+  status: String
+ServerCapabilities
+  layers: List<String>?
+  methods: List<String>
+  notifications: List<String>
+  previewRuleDrafts: Boolean
+  storeLayers: Boolean
+SolutionChangedParams
+  paths: List<String>
+  reason: String
+  version: Int32
+StoreInfoDto
+  home: String
+  repoKey: String
+  repoRoot: String
+SuggestionDto
+  count: Int32
+  dismissed: Boolean?
+  draft: RuleDraftDto
+  evidence: List<EvidenceDto>
+  explanation: String
+  id: String
+  kind: String
+  title: String
+TextSpanDto
+  length: Int32
+  start: Int32
+ValidateRuleParams
+  rule: RuleDraftDto
+ValidateRuleResult
+  content: String
+  errors: List<ProtocolError>
+  valid: Boolean
+  warnings: List<ProtocolError>
+WorkspaceDiagnosticDto
+  kind: String
+  message: String
+  path: String?
+WorkspaceLoadedParams
+  diagnostics: List<WorkspaceDiagnosticDto>
+  documentCount: Int32
+  error: String?
+  loadMs: Int64
+  projectCount: Int32
+  projectsNotLoaded: List<String>?
+  store: StoreInfoDto?
+  workspace: String

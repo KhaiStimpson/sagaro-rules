@@ -57,8 +57,8 @@ public sealed class RepoKeyTests
     {
         string key = RepoKey.ForLocalPath(@"C:\Src\Shop\");
 
-        key.ShouldStartWith("local/");
-        key.Length.ShouldBe("local/".Length + 16);
+        // A literal on purpose: a different hash orphans the user's store folder for that repo.
+        key.ShouldBe("local/eb6d15b92855f1f4");
         RepoKey.ForLocalPath("c:/src/shop").ShouldBe(key);
         RepoKey.IsValid(key).ShouldBeTrue();
     }

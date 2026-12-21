@@ -23,7 +23,8 @@ public sealed class BaselineFingerprintTests
         IReadOnlyList<FingerprintedFinding> result = await FingerprintAsync("class C { System.DateTime M() => System.DateTime.Now; }");
 
         BaselineEntry entry = result.ShouldHaveSingleItem().Entry;
-        entry.Fingerprint.ShouldBe(BaselineFingerprint.Compute("SR0001", "src/Test/Code.cs", "C.M", "System . DateTime . Now", 0));
+        // A literal on purpose: a different hash orphans every baseline file users have committed.
+        entry.Fingerprint.ShouldBe("1ce84bceb803f187e49b9c198f8b4a6e");
         entry.Snippet.ShouldBe("System.DateTime.Now");
         entry.File.ShouldBe("src/Test/Code.cs");
     }
