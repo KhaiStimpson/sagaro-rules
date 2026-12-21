@@ -46,13 +46,13 @@ internal static class CliApp
         {
             foreach (ParseError error in parsed.Errors)
             {
-                await env.Error.WriteLineAsync(error.Message).ConfigureAwait(false);
+                await env.Error.WriteLineAsync(error.Message);
             }
 
-            await env.Error.WriteLineAsync("Run sagaro-rules --help for usage.").ConfigureAwait(false);
+            await env.Error.WriteLineAsync("Run sagaro-rules --help for usage.");
             return ExitCodes.UsageError;
         }
 
-        return await parsed.InvokeAsync(new InvocationConfiguration { Output = env.Output, Error = env.Error }, cancellationToken).ConfigureAwait(false);
+        return await parsed.InvokeAsync(new InvocationConfiguration { Output = env.Output, Error = env.Error }, cancellationToken);
     }
 }

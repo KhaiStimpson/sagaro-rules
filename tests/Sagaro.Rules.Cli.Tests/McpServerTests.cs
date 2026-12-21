@@ -48,6 +48,9 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
     [InlineData("""{"jsonrpc":"2.0","id":"a"}""", """{"jsonrpc":"2.0","id":"a","error":{"code":-32601,"message":"Method not found: "}}""")]
     [InlineData("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nope"}}""", """{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"There's no tool 'nope'."}}""")]
     [InlineData("""{"jsonrpc":"2.0","id":1,""", """{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}""")]
+    [InlineData("""{"jsonrpc":"2.0","id":1,"id":2,"method":"ping"}""", """{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}""")]
+    [InlineData("""{"jsonrpc":"2.0","id":1,"method":5}""", """{"jsonrpc":"2.0","id":1,"error":{"code":-32600,"message":"Invalid request"}}""")]
+    [InlineData("""{"jsonrpc":"2.0","method":{}}""", """{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid request"}}""")]
     [InlineData("""[1]""", """{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid request"}}""")]
     [InlineData("""{"jsonrpc":"2.0","id":1,"method":"ping"}""", """{"jsonrpc":"2.0","id":1,"result":{}}""")]
     [InlineData("""{"jsonrpc":"2.0","id":1,"method":"resources/list"}""", """{"jsonrpc":"2.0","id":1,"result":{"resources":[]}}""")]
@@ -241,11 +244,24 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         using McpTools tools = new(Env(shop.Repo.Root, shop.Store.Home), shop.Repo.Root);
         await using HookPipeServer pipe = new(tools, shop.Repo.Root);
 
-        JsonObject? answer = await HookPipe.CheckAsync(pipe.Root, new JsonObject { ["files"] = new JsonArray(shop.Repo.PathOf("src/Shop.Web/Logging.cs")) }, TimeSpan.FromMinutes(2), Ct);
+        JsonObject? answer = (await HookPipe.AskAsync(pipe.Root, new JsonObject { ["files"] = new JsonArray(shop.Repo.PathOf("src/Shop.Web/Logging.cs")) }, TimeSpan.FromMinutes(2), Ct)).Answer;
 
         answer!["ok"]!.GetValue<bool>().ShouldBeTrue(answer.ToJsonString());
         answer["report"]!["findings"]!.AsArray().Select(f => f!["ruleId"]!.GetValue<string>()).ShouldBe(["SR4001", "SR4002"]);
-        (await HookPipe.CheckAsync(Path.Combine(pipe.Root, "nowhere"), [], TimeSpan.FromSeconds(1), Ct)).ShouldBeNull();
+        (await HookPipe.AskAsync(Path.Combine(pipe.Root, "nowhere"), [], TimeSpan.FromSeconds(1), Ct)).Status.ShouldBe(PipeStatus.NoServer);
+    }
+
+    [Fact]
+    public async Task Given_a_stopped_server_When_another_serves_the_same_repo_Then_the_new_one_gets_the_requests()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "sagaro-pipe-" + Guid.NewGuid().ToString("N"));
+        using McpTools tools = new(Env(shop.Repo.Root, shop.Store.Home), shop.Repo.Root);
+        await new HookPipeServer(tools, root).DisposeAsync();
+        await using HookPipeServer pipe = new(tools, root);
+
+        PipeReply reply = await HookPipe.AskAsync(pipe.Root, new JsonObject { ["files"] = new JsonArray(1) }, TimeSpan.FromSeconds(10), Ct);
+
+        reply.Status.ShouldBe(PipeStatus.Answered);
     }
 
     [Fact]
@@ -255,7 +271,7 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         using StoreHome store = new();
         using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
         await using HookPipeServer pipe = new(tools, repo.Root);
-        await tools.Server.WorkspaceAsync(Ct);
+        await tools.Session.WorkspaceAsync(Ct);
         JsonObject hook = new() { ["cwd"] = repo.Root, ["tool_name"] = "Edit", ["tool_input"] = new JsonObject { ["file_path"] = Validator } };
 
         JsonObject? byDefault = await HookCommand.RunAsync(Env(repo.Root, store.Home), "post-edit", hook, Ct);
@@ -280,10 +296,10 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         JsonObject request() => new() { ["files"] = new JsonArray(repo.PathOf("src/Shop.Web/Logging.cs")), ["ifReady"] = true };
 
         System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
-        JsonObject? loading = await HookPipe.CheckAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct);
+        JsonObject? loading = (await HookPipe.AskAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct)).Answer;
         watch.Stop();
-        await tools.Server.WorkspaceAsync(Ct);
-        JsonObject? loaded = await HookPipe.CheckAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct);
+        await tools.Session.WorkspaceAsync(Ct);
+        JsonObject? loaded = (await HookPipe.AskAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct)).Answer;
 
         loading!["ok"]!.GetValue<bool>().ShouldBeFalse(loading.ToJsonString());
         watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5));
@@ -301,7 +317,7 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
         await using HookPipeServer pipe = new(tools, repo.Root);
 
-        JsonObject? answer = await HookPipe.CheckAsync(pipe.Root, new JsonObject { ["changedSince"] = "origin/main" }, TimeSpan.FromSeconds(60), Ct);
+        JsonObject? answer = (await HookPipe.AskAsync(pipe.Root, new JsonObject { ["changedSince"] = "origin/main" }, TimeSpan.FromSeconds(60), Ct)).Answer;
 
         answer.ShouldNotBeNull();
         answer["report"]!["findings"]!.AsArray().Select(f => f!["ruleId"]!.GetValue<string>()).ShouldBe(["SR0002"]);
@@ -365,10 +381,7 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         ["examples"] = new JsonObject { ["bad"] = bad, ["good"] = good },
     };
 
-    /// <summary>
-    /// The hooks' pipe for a repo, as <c>sagaro-rules mcp</c> serves it, until disposed. One per repo copy: a stopped
-    /// server's last pipe stays open until it is collected, and would swallow the requests meant for the next one.
-    /// </summary>
+    /// <summary>The hooks' pipe for a repo, as <c>sagaro-rules mcp</c> serves it, until disposed.</summary>
     private sealed class HookPipeServer : IAsyncDisposable
     {
         private readonly CancellationTokenSource _stop = new();

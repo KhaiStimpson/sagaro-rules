@@ -47,13 +47,13 @@ internal static class PreviewEngine
                     continue;
                 }
 
-                SourceText text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
+                SourceText text = await document.GetTextAsync(cancellationToken);
                 if (keyName is not null && !Contains(text, keyName))
                 {
                     continue;
                 }
 
-                SemanticModel? model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+                SemanticModel? model = await document.GetSemanticModelAsync(cancellationToken);
                 if (model is null)
                 {
                     continue;

@@ -60,7 +60,7 @@ internal sealed class Utf8BomSkippingStream(Stream inner) : Stream
             int read = 0;
             while (read < _prefix.Length)
             {
-                int n = await inner.ReadAsync(_prefix.AsMemory(read), cancellationToken).ConfigureAwait(false);
+                int n = await inner.ReadAsync(_prefix.AsMemory(read), cancellationToken);
                 if (n == 0)
                 {
                     break;
@@ -73,7 +73,7 @@ internal sealed class Utf8BomSkippingStream(Stream inner) : Stream
         }
 
         int taken = TakePrefix(buffer.Span);
-        return taken > 0 || buffer.IsEmpty ? taken : await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        return taken > 0 || buffer.IsEmpty ? taken : await inner.ReadAsync(buffer, cancellationToken);
     }
 
     public override void Flush()

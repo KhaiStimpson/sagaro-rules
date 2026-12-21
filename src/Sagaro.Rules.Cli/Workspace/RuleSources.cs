@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Sagaro.Rules.Cli.Store;
+using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Rules;
 
@@ -68,6 +69,10 @@ internal sealed class RuleSources
         return new RuleSources(store, repo);
     }
 
+    /// <summary>A rule file's path as people read it: relative to <paramref name="root"/>, or <c>user store: ...</c>.</summary>
+    public string Display(string root, string path, RuleLayer layer) =>
+        RuleLayers.IsStore(layer) ? Store!.Display(path) : RepoPath.Relative(root, path);
+
     /// <summary>Every rule file <paramref name="project"/> loads, each with its layer: the store's, then the repo's.</summary>
     public IReadOnlyList<RuleFile> FilesFor(Project project)
     {
@@ -85,12 +90,6 @@ internal sealed class RuleSources
     /// <summary>The compiled rules for <paramref name="project"/> (cached on the files' content and layers).</summary>
     public CompiledRuleSet For(Project project) => CompiledRuleSetCache.GetOrCreate(FilesFor(project));
 
-    /// <summary>The compiled rules for <paramref name="project"/> plus one in-memory rule file (a draft being previewed).</summary>
-    public CompiledRuleSet WithDraft(Project project, RuleFile draft) =>
-        CompiledRuleSet.Create(FilesFor(project).Where(f => !string.Equals(f.Path, draft.Path, StringComparison.OrdinalIgnoreCase)).Append(draft));
-
-    /// <summary>The store's baseline and dismissal files for this repo, if any (merged with the repo's own).</summary>
-    public string? StoreBaselineFolder => Store is not null && Repo is not null ? Store.Layout.BaselineFolder(Repo.Key) : null;
-
+    /// <summary>The store's dismissal file for this repo, if any (merged with the repo's own).</summary>
     public string? StoreDismissedFile => Store is not null && Repo is not null ? Store.Layout.DismissedFile(Repo.Key) : null;
 }

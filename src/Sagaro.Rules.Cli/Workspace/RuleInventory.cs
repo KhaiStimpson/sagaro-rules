@@ -1,4 +1,3 @@
-using Sagaro.Rules.Cli.Authoring;
 using Sagaro.Rules.Cli.Store;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Rules;
@@ -10,33 +9,23 @@ namespace Sagaro.Rules.Cli.Workspace;
 /// the solution (so it is fast enough for <c>list</c>, <c>export</c> and Claude's session hook). Project layers are found
 /// by their folders: a <c>.sagaro/rules/</c> below the root, or a user project folder in the store.
 /// </summary>
-internal sealed class RuleInventory
+internal sealed class RuleInventory(string root, RepoIdentity? repo, UserStore? store, IReadOnlyList<InventoryRule> rules, IReadOnlyList<RuleShadowing> shadowed, IReadOnlyList<RuleLoadError> errors)
 {
-    private RuleInventory(string root, RepoIdentity? repo, UserStore? store, IReadOnlyList<InventoryRule> rules, IReadOnlyList<RuleShadowing> shadowed, IReadOnlyList<RuleLoadError> errors)
-    {
-        Root = root;
-        Repo = repo;
-        Store = store;
-        Rules = rules;
-        Shadowed = shadowed;
-        Errors = errors;
-    }
-
     /// <summary>The Sagaro root (or git root, or the folder scanned).</summary>
-    public string Root { get; }
+    public string Root { get; } = root;
 
-    public RepoIdentity? Repo { get; }
+    public RepoIdentity? Repo { get; } = repo;
 
-    public UserStore? Store { get; }
+    public UserStore? Store { get; } = store;
 
     /// <summary>Every rule file that parsed, sorted by id then layer.</summary>
-    public IReadOnlyList<InventoryRule> Rules { get; }
+    public IReadOnlyList<InventoryRule> Rules { get; } = rules;
 
     /// <summary>Store rules an in-repo rule hides (same id, or the same rule), once each.</summary>
-    public IReadOnlyList<RuleShadowing> Shadowed { get; }
+    public IReadOnlyList<RuleShadowing> Shadowed { get; } = shadowed;
 
     /// <summary>Rule file problems (SR9999), once each.</summary>
-    public IReadOnlyList<RuleLoadError> Errors { get; }
+    public IReadOnlyList<RuleLoadError> Errors { get; } = errors;
 
     /// <summary>The rules that run somewhere in the repo.</summary>
     public IEnumerable<InventoryRule> Active => Rules.Where(r => r.Status == InventoryStatus.Active);
@@ -57,7 +46,7 @@ internal sealed class RuleInventory
         string rootFull = root.TrimEnd(Path.DirectorySeparatorChar);
         List<RuleFile> repoWide = [.. ProjectRules.Read([rootFull]).Select(f => new RuleFile(f.Path, f.Text, RuleLayer.Repo))];
         Dictionary<string, List<RuleFile>> byProject = new(StringComparer.OrdinalIgnoreCase);
-        foreach (string folder in RuleCreator.FoldersWithRules(root, depth: 6).Where(f => !string.Equals(f, rootFull, StringComparison.OrdinalIgnoreCase)))
+        foreach (string folder in ProjectRules.FoldersWithRules(root, depth: 6).Where(f => !string.Equals(f, rootFull, StringComparison.OrdinalIgnoreCase)))
         {
             byProject[folder] = [.. ProjectRules.Read([folder]).Select(f => new RuleFile(f.Path, f.Text, RuleLayer.Project))];
         }
@@ -141,13 +130,13 @@ internal sealed class RuleInventory
     /// <summary>Where a rule file is, as people read it: repo-relative, or <c>user store: repos/.../x.yaml</c>.</summary>
     public string Display(Rule rule) =>
         rule.IsFromStore && Store is not null
-            ? "user store: " + Path.GetRelativePath(Store.Home, rule.Path).Replace('\\', '/')
+            ? Store.Display(rule.Path)
             : RepoPath.Relative(Root, rule.Path);
 
     /// <summary>Any rule file's path as people read it (store files as <c>user store: ...</c>).</summary>
     public string DisplayPath(string path) =>
         Store is not null && Path.GetFullPath(path).StartsWith(Store.Home + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-            ? "user store: " + Path.GetRelativePath(Store.Home, path).Replace('\\', '/')
+            ? Store.Display(path)
             : RepoPath.Relative(Root, path);
 
     /// <summary>The project a project-layer rule applies to (its folder relative to the root), or "all projects".</summary>

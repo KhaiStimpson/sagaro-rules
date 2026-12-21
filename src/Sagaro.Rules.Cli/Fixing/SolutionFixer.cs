@@ -13,14 +13,11 @@ internal static class SolutionFixer
 {
     private const int MaxPasses = 5;
 
-    public static Task<IReadOnlyList<FileFix>> FixAsync(LoadedWorkspace workspace, string? ruleId, CancellationToken cancellationToken) =>
-        FixAsync(workspace, workspace.Solution, ruleId, cancellationToken);
-
-    /// <summary>As above, on <paramref name="solution"/> (a newer snapshot of the workspace, e.g. the MCP server's).</summary>
+    /// <summary>The fixes <paramref name="solution"/> (a snapshot of the workspace) needs; writes nothing.</summary>
     public static async Task<IReadOnlyList<FileFix>> FixAsync(LoadedWorkspace workspace, Solution solution, string? ruleId, CancellationToken cancellationToken)
     {
         List<FileFix> fixes = [];
-        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(workspace.ProjectsIn(solution), workspace.Rules.For, cancellationToken).ConfigureAwait(false))
+        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(workspace.ProjectsIn(solution), workspace.Rules.For, cancellationToken))
         {
             List<RuleFinding> fixable = [.. scanned.Findings.Where(f => IsWanted(f, ruleId))];
             if (fixable.Count == 0)
@@ -33,13 +30,13 @@ internal static class SolutionFixer
             Dictionary<string, int> before = Count(fixable);
             for (int pass = 0; pass < MaxPasses && fixable.Count > 0; pass++)
             {
-                document = await RuleFixer.ApplyAsync(document, fixable, cancellationToken).ConfigureAwait(false);
-                SemanticModel model = (await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false))!;
+                document = await RuleFixer.ApplyAsync(document, fixable, cancellationToken);
+                SemanticModel model = (await document.GetSemanticModelAsync(cancellationToken))!;
                 fixable = [.. RuleEvaluator.Analyze(rules, model.SyntaxTree, model, scanned.Project.AssemblyName, document.FilePath, cancellationToken).Where(f => IsWanted(f, ruleId))];
             }
 
-            SourceText oldText = await scanned.Document.GetTextAsync(cancellationToken).ConfigureAwait(false);
-            SourceText newText = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
+            SourceText oldText = await scanned.Document.GetTextAsync(cancellationToken);
+            SourceText newText = await document.GetTextAsync(cancellationToken);
             if (oldText.ContentEquals(newText))
             {
                 continue;
@@ -61,6 +58,19 @@ internal static class SolutionFixer
             File.WriteAllText(fix.Path, fix.NewText.ToString(), fix.OldText.Encoding ?? new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         }
     }
+
+    /// <summary>What <c>fix-all --format json</c> and the MCP <c>fix_all</c> tool answer; each file's diff only for a dry run.</summary>
+    public static object ToJson(string root, IReadOnlyList<FileFix> fixes, bool dryRun) => new
+    {
+        dryRun,
+        fixes = fixes.Sum(f => f.Total),
+        files = fixes.Select(f => new
+        {
+            path = RepoPath.Relative(root, f.Path),
+            byRule = f.FixedByRule,
+            diff = dryRun ? UnifiedDiff.Create(RepoPath.Relative(root, f.Path), f.OldText.ToString(), f.NewText.ToString()) : null,
+        }),
+    };
 
     private static bool IsWanted(RuleFinding finding, string? ruleId) =>
         finding.Replacement is not null && (ruleId is null || string.Equals(finding.Rule.Id, ruleId, StringComparison.OrdinalIgnoreCase));

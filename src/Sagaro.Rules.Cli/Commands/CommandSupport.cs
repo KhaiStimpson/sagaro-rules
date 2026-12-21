@@ -34,35 +34,27 @@ internal static class CommandSupport
 
     public static RuleLayer ParseLayer(string? name) => RuleLayers.TryParse(name, out RuleLayer layer) ? layer : RuleLayer.Repo;
 
-    /// <summary>A path as people read it: repo-relative for repo files, <c>user store: repos/.../x.yaml</c> for store files.</summary>
-    public static string Describe(LoadedWorkspace workspace, string path, RuleLayer layer) =>
-        RuleLayers.IsStore(layer) ? "user store: " + StoreRelative(workspace, path) : RepoPath.Relative(workspace.Root, path);
-
-    /// <summary>A store file's path relative to the store folder (forward slashes).</summary>
-    public static string StoreRelative(LoadedWorkspace workspace, string path) =>
-        workspace.Rules.Store is { } store ? Path.GetRelativePath(store.Home, path).Replace('\\', '/') : path;
-
     /// <summary>Loads the workspace, writing progress and partial-load warnings to stderr; null (with the message written) on failure.</summary>
     public static async Task<(LoadedWorkspace? Workspace, int ExitCode)> LoadAsync(CliEnvironment env, string? path, CancellationToken cancellationToken)
     {
         TargetResolution target = TargetResolver.Resolve(path, env.CurrentDirectory);
         if (target.Path is null)
         {
-            await env.Error.WriteLineAsync(target.Error).ConfigureAwait(false);
+            await env.Error.WriteLineAsync(target.Error);
             return (null, ExitCodes.UsageError);
         }
 
-        await env.Error.WriteLineAsync($"Loading {Path.GetFileName(target.Path)}...").ConfigureAwait(false);
-        WorkspaceLoadResult result = await WorkspaceLoader.LoadPathAsync(target.Path, progress: null, cancellationToken).ConfigureAwait(false);
+        await env.Error.WriteLineAsync($"Loading {Path.GetFileName(target.Path)}...");
+        WorkspaceLoadResult result = await WorkspaceLoader.LoadPathAsync(target.Path, progress: null, cancellationToken);
         if (result.Workspace is not { } workspace)
         {
-            await env.Error.WriteLineAsync(result.Error).ConfigureAwait(false);
+            await env.Error.WriteLineAsync(result.Error);
             return (null, result.ExitCode);
         }
 
         if (WorkspaceLoader.DescribeNotLoaded(workspace) is { } notLoaded)
         {
-            await env.Error.WriteLineAsync("Warning: " + notLoaded).ConfigureAwait(false);
+            await env.Error.WriteLineAsync("Warning: " + notLoaded);
         }
 
         workspace.Rules = RuleSources.For(env.Store, workspace.Root);

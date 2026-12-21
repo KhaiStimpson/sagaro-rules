@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.MSBuild;
@@ -21,13 +20,12 @@ internal static class WorkspaceLoader
             return WorkspaceLoadResult.Failure(target.Error!, ExitCodes.UsageError);
         }
 
-        return await LoadPathAsync(path, progress, cancellationToken).ConfigureAwait(false);
+        return await LoadPathAsync(path, progress, cancellationToken);
     }
 
     public static async Task<WorkspaceLoadResult> LoadPathAsync(string path, IProgress<string>? progress, CancellationToken cancellationToken)
     {
         MSBuildSetup.EnsureRegistered();
-        Stopwatch watch = Stopwatch.StartNew();
         MSBuildWorkspace workspace = MSBuildWorkspace.Create();
         workspace.SkipUnrecognizedProjects = true;
         List<WorkspaceDiagnostic> diagnostics = [];
@@ -46,12 +44,12 @@ internal static class WorkspaceLoader
         {
             if (path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
             {
-                Project project = await workspace.OpenProjectAsync(path, progress: loadProgress, cancellationToken: cancellationToken).ConfigureAwait(false);
+                Project project = await workspace.OpenProjectAsync(path, progress: loadProgress, cancellationToken: cancellationToken);
                 solution = project.Solution;
             }
             else
             {
-                solution = await workspace.OpenSolutionAsync(path, progress: loadProgress, cancellationToken: cancellationToken).ConfigureAwait(false);
+                solution = await workspace.OpenSolutionAsync(path, progress: loadProgress, cancellationToken: cancellationToken);
             }
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or ArgumentException or InvalidDataException or UnauthorizedAccessException)
@@ -77,7 +75,7 @@ internal static class WorkspaceLoader
         string directory = Path.GetDirectoryName(path)!;
         string root = (path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) ? SagaroRoot.ForProject(directory) : SagaroRoot.Find(directory)) ?? directory;
         List<string> messages = [.. diagnostics.Select(d => (d.Kind == WorkspaceDiagnosticKind.Failure ? "error: " : "warning: ") + d.Message).Distinct(StringComparer.Ordinal)];
-        return WorkspaceLoadResult.Success(new LoadedWorkspace(workspace, solution, path, root, analyzerOnly, messages, notLoaded, watch.Elapsed));
+        return WorkspaceLoadResult.Success(new LoadedWorkspace(workspace, solution, path, root, analyzerOnly, messages, notLoaded));
     }
 
     /// <summary>"3 projects didn't load fully (not restored or not built): A, B and C. Run dotnet restore (or dotnet build), then try again."</summary>

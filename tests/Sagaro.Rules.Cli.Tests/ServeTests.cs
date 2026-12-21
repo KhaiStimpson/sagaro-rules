@@ -1,5 +1,5 @@
 using Newtonsoft.Json.Linq;
-using Sagaro.Rules.Cli.Serve;
+using Sagaro.Rules.Cli.Serve.Protocol;
 using Sagaro.Rules.Cli.Tests.Infrastructure;
 using StreamJsonRpc;
 
@@ -113,7 +113,7 @@ public sealed class ServeTests
         RemoteInvocationException error = await Should.ThrowAsync<RemoteInvocationException>(() =>
             serve.RequestAsync("createRule", new { draft = new { title = "Broken", match = "string.IsNullOrWhiteSpace($value$)", replace = "$other$.IsBlank()" }, layer = "repo", projectPath = (string?)null }));
 
-        error.ErrorCode.ShouldBe(SagaroServer.InvalidDraftCode);
+        error.ErrorCode.ShouldBe(ErrorCodes.InvalidDraft);
         error.Message.ShouldStartWith("'replace' uses $other$, but 'match' doesn't bind it");
         JToken data = (JToken)error.ErrorData!;
         data["errors"]![0]!["field"]!.Value<string>().ShouldBe("replace");

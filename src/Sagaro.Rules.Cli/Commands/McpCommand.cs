@@ -16,20 +16,20 @@ internal static class McpCommand
         {
             if (env.ProtocolInput is null || env.ProtocolOutput is null)
             {
-                await env.Error.WriteLineAsync("mcp needs stdin and stdout.").ConfigureAwait(false);
+                await env.Error.WriteLineAsync("mcp needs stdin and stdout.");
                 return ExitCodes.UsageError;
             }
 
             string directory = Directory(parse.GetValue(workspace), env.CurrentDirectory);
-            await env.Error.WriteLineAsync($"sagaro-rules mcp {McpServer.Version}: {directory}").ConfigureAwait(false);
+            await env.Error.WriteLineAsync($"sagaro-rules mcp {ToolVersion.Current}: {directory}");
             using McpTools tools = new(env, directory);
             using CancellationTokenSource lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             string root = RepoIdentity.Resolve(directory).Root;
             Task pipe = HookPipe.ServeAsync(HookPipe.NameFor(root), tools, env.Error, lifetime.Token);
             using McpServer server = new(tools, env.Error);
-            await server.RunAsync(env.ProtocolInput, env.ProtocolOutput, cancellationToken).ConfigureAwait(false);
-            await lifetime.CancelAsync().ConfigureAwait(false);
-            await pipe.ConfigureAwait(false);
+            await server.RunAsync(env.ProtocolInput, env.ProtocolOutput, cancellationToken);
+            await lifetime.CancelAsync();
+            await pipe;
             return ExitCodes.Ok;
         });
         return command;

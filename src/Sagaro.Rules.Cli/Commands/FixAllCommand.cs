@@ -24,7 +24,7 @@ internal static class FixAllCommand
 
     private static async Task<int> RunAsync(CliEnvironment env, string? path, string? ruleId, bool dryRun, string format, CancellationToken cancellationToken)
     {
-        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, path, cancellationToken).ConfigureAwait(false);
+        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, path, cancellationToken);
         if (workspace is null)
         {
             return exitCode;
@@ -32,7 +32,7 @@ internal static class FixAllCommand
 
         using (workspace)
         {
-            IReadOnlyList<FileFix> fixes = await SolutionFixer.FixAsync(workspace, ruleId, cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<FileFix> fixes = await SolutionFixer.FixAsync(workspace, workspace.Solution, ruleId, cancellationToken);
             if (!dryRun)
             {
                 SolutionFixer.Write(fixes);
@@ -40,39 +40,34 @@ internal static class FixAllCommand
 
             if (format == "json")
             {
-                CliJson.Write(env.Output, new
-                {
-                    dryRun,
-                    fixes = fixes.Sum(f => f.Total),
-                    files = fixes.Select(f => new { path = RepoPath.Relative(workspace.Root, f.Path), byRule = f.FixedByRule, diff = dryRun ? UnifiedDiff.Create(RepoPath.Relative(workspace.Root, f.Path), f.OldText.ToString(), f.NewText.ToString()) : null }),
-                });
+                CliJson.Write(env.Output, SolutionFixer.ToJson(workspace.Root, fixes, dryRun));
                 return ExitCodes.Ok;
             }
 
-            await env.Output.WriteLineAsync(Headline(fixes, ruleId, dryRun)).ConfigureAwait(false);
+            await env.Output.WriteLineAsync(Headline(fixes, ruleId, dryRun));
             if (fixes.Count == 0)
             {
                 return ExitCodes.Ok;
             }
 
-            await env.Output.WriteLineAsync().ConfigureAwait(false);
+            await env.Output.WriteLineAsync();
             foreach (IGrouping<string, KeyValuePair<string, int>> byRule in fixes.SelectMany(f => f.FixedByRule).GroupBy(kv => kv.Key, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal))
             {
-                await env.Output.WriteLineAsync($"  {byRule.Key}: {Plural(byRule.Sum(kv => kv.Value), "fix", "fixes")}").ConfigureAwait(false);
+                await env.Output.WriteLineAsync($"  {byRule.Key}: {Plural(byRule.Sum(kv => kv.Value), "fix", "fixes")}");
             }
 
-            await env.Output.WriteLineAsync().ConfigureAwait(false);
+            await env.Output.WriteLineAsync();
             foreach (FileFix fix in fixes)
             {
                 string relative = RepoPath.Relative(workspace.Root, fix.Path);
                 if (dryRun)
                 {
-                    await env.Output.WriteAsync(UnifiedDiff.Create(relative, fix.OldText.ToString(), fix.NewText.ToString())).ConfigureAwait(false);
+                    await env.Output.WriteAsync(UnifiedDiff.Create(relative, fix.OldText.ToString(), fix.NewText.ToString()));
                 }
                 else
                 {
                     string rules = string.Join(", ", fix.FixedByRule.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key} x{kv.Value}"));
-                    await env.Output.WriteLineAsync($"  {relative}  ({rules})").ConfigureAwait(false);
+                    await env.Output.WriteLineAsync($"  {relative}  ({rules})");
                 }
             }
 

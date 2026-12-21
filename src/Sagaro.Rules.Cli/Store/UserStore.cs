@@ -11,14 +11,15 @@ namespace Sagaro.Rules.Cli.Store;
 /// and keeps <c>repos.yaml</c> and the MSBuild link files up to date. Every command gets one from
 /// <see cref="CliEnvironment.Store"/>, or null when the store is switched off.
 /// </summary>
-internal sealed class UserStore
+internal sealed class UserStore(string home)
 {
-    public UserStore(string home)
-    {
-        Layout = new StoreLayout(home);
-    }
+    /// <summary>"The store is ...": the ways to switch it off, for commands that need it.</summary>
+    public const string SwitchedOff = "switched off (--no-store, SAGARO_NO_STORE or store.enabled: false)";
 
-    public StoreLayout Layout { get; }
+    /// <summary>What <c>--store</c> says when the store is off.</summary>
+    public const string OptionNeedsStore = "--store needs the user rule store, and it is " + SwitchedOff + ".";
+
+    public StoreLayout Layout { get; } = new(home);
 
     public string Home => Layout.Home;
 
@@ -34,6 +35,9 @@ internal sealed class UserStore
     /// <summary>The settings for a repo: <c>config.yaml</c> with <c>repos/&lt;key&gt;/config.yaml</c> on top.</summary>
     public StoreSettings SettingsFor(string? key) =>
         key is null ? UserSettings : StoreSettings.Merge(UserSettings, StoreSettings.Parse(ReadOrNull(Layout.RepoConfigFile(key))));
+
+    /// <summary>A store file as people read it: <c>user store: repos/.../x.yaml</c>.</summary>
+    public string Display(string path) => "user store: " + Path.GetRelativePath(Home, path).Replace('\\', '/');
 
     public RepoIndex ReadIndex() => RepoIndex.Parse(ReadOrNull(Layout.IndexFile));
 

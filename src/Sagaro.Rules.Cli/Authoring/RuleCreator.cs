@@ -27,44 +27,78 @@ internal static class RuleCreator
     /// </summary>
     public static RuleCreation Create(RuleDraftDto draft, RuleLayer layer, string? projectPath, string root, IReadOnlyList<Project> projects, bool dryRun, string? headerComment = null, RuleSources? sources = null)
     {
-        if (RuleLayers.IsProjectLayer(layer) && string.IsNullOrWhiteSpace(projectPath))
+        (string? folder, string? refusal) = TargetFolder(layer, projectPath, root, sources);
+        if (folder is null)
         {
-            return RuleCreation.Failure("A project rule needs its project. Pick the project (its .csproj) the rule is for.");
+            return RuleCreation.Failure(refusal!);
         }
 
-        bool store = RuleLayers.IsStore(layer);
-        if (store && (sources?.Store is null || sources.Repo is null))
+        string? wantedId = string.IsNullOrWhiteSpace(draft.Id) ? null : RuleIds.Normalize(draft.Id);
+        if (wantedId is not null && !RuleIds.IsInPool(wantedId))
         {
-            return RuleCreation.Failure("The user rule store is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false), so a store rule can't be written. Pick the repo or project layer.");
+            return RuleCreation.Failure($"'{draft.Id}' can't be a rule id. Use {RuleIds.PoolFirstId} to {RuleIds.PoolLastId}, or leave it empty for the next free one.");
+        }
+
+        IReadOnlyList<KnownRule> known = KnownRules(layer == RuleLayer.Project ? projectPath : null, root, projects, sources);
+        RuleFile? existing = wantedId is null ? null : FileToEdit(wantedId, folder, layer, known);
+        string id = wantedId ?? RuleFilePlacement.NextFreeId(TakenIds(folder, layer, known, sources), layer);
+        string path = existing?.Path ?? Path.Combine(folder, RuleFilePlacement.FileName(id, string.IsNullOrWhiteSpace(draft.Title) ? id : draft.Title!));
+        string content = ProtocolMapper.ToYaml(draft, id, headerComment ?? (existing is null ? "# Created by Sagaro Rules" : null));
+        if (!dryRun)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, content);
+            if (sources is { Store: { } store, Repo: { } repo })
+            {
+                store.Remember(repo);
+            }
+        }
+
+        RuleLayer actualLayer = existing?.Layer ?? layer;
+        string? actualProject = actualLayer == RuleLayer.Project && existing is not null
+            ? projects.FirstOrDefault(p => p.FilePath is not null && IsIn(existing.Path, SagaroRoot.RulesFolder(Path.GetDirectoryName(p.FilePath)!)))?.FilePath ?? projectPath
+            : projectPath;
+        return RuleCreation.Success(id, path, content, ProjectsToReload(draft, actualLayer, actualProject, root, projects), actualLayer);
+    }
+
+    /// <summary>The folder a new rule at <paramref name="layer"/> goes in, or why it can't go there.</summary>
+    private static (string? Folder, string? Refusal) TargetFolder(RuleLayer layer, string? projectPath, string root, RuleSources? sources)
+    {
+        if (RuleLayers.IsProjectLayer(layer) && string.IsNullOrWhiteSpace(projectPath))
+        {
+            return (null, "A project rule needs its project. Pick the project (its .csproj) the rule is for.");
+        }
+
+        if (!RuleLayers.IsStore(layer))
+        {
+            return (SagaroRoot.RulesFolder(layer == RuleLayer.Project ? DirectoryOf(projectPath!) : root), null);
+        }
+
+        if (sources is not { Store: { } store, Repo: not null })
+        {
+            return (null, $"The user rule store is {UserStore.SwitchedOff}, so a store rule can't be written. Pick the repo or project layer.");
         }
 
         // The user repo and project layers live under the repo's key: never under a guess (git didn't answer in time).
-        if (store && layer != RuleLayer.Global && sources!.KnownRepo() is { KeyKnown: false })
+        if (layer != RuleLayer.Global && sources.KnownRepo() is { KeyKnown: false })
         {
-            return RuleCreation.Failure(RepoIdentity.UnknownKeyMessage);
+            return (null, RepoIdentity.UnknownKeyMessage);
         }
 
-        string? projectDirectory = projectPath is null ? null : Path.GetDirectoryName(Path.GetFullPath(projectPath));
-        string folder;
-        if (store)
-        {
-            string? projectFolder = null;
-            if (layer == RuleLayer.UserProject && (projectFolder = StoreLayout.ProjectFolderKey(sources!.Repo!.Root, projectDirectory!)) is null)
-            {
-                return RuleCreation.Failure($"{Path.GetFileName(projectPath)} isn't in the repo at {sources.Repo.Root}, so it has no user project layer.");
-            }
+        RepoIdentity repo = sources.Repo;
+        string? projectFolder = layer == RuleLayer.UserProject ? StoreLayout.ProjectFolderKey(repo.Root, DirectoryOf(projectPath!)) : null;
+        return layer == RuleLayer.UserProject && projectFolder is null
+            ? (null, $"{Path.GetFileName(projectPath)} isn't in the repo at {repo.Root}, so it has no user project layer.")
+            : (store.Layout.RulesFolder(layer, repo.Key, projectFolder), null);
+    }
 
-            folder = sources!.Store!.Layout.RulesFolder(layer, sources.Repo!.Key, projectFolder);
-        }
-        else
-        {
-            folder = layer == RuleLayer.Project ? Path.Combine(projectDirectory!, ".sagaro", "rules") : Path.Combine(root, ".sagaro", "rules");
-        }
-
+    /// <summary>Every rule file whose id a new rule must not take, with the layer it is at: the repo's, then the store's for it.</summary>
+    private static List<KnownRule> KnownRules(string? projectPath, string root, IReadOnlyList<Project> projects, RuleSources? sources)
+    {
         HashSet<string> baseDirectories = new(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) };
-        if (layer == RuleLayer.Project)
+        if (projectPath is not null)
         {
-            baseDirectories.Add(projectDirectory!);
+            baseDirectories.Add(DirectoryOf(projectPath));
         }
 
         foreach (Project project in projects)
@@ -74,67 +108,39 @@ internal static class RuleCreator
 
         if (projects.Count == 0)
         {
-            baseDirectories.UnionWith(FoldersWithRules(root, depth: 6));
+            baseDirectories.UnionWith(ProjectRules.FoldersWithRules(root, depth: 6));
         }
 
-        // Every rule file whose id a new rule must not take, with the layer it is at.
-        List<RuleFile> known = [.. ProjectRules.Read(baseDirectories).Select(f => new RuleFile(f.Path, f.Text, IsIn(f.Path, Path.Combine(root, ".sagaro", "rules")) ? RuleLayer.Repo : RuleLayer.Project))];
-        List<string> taken = [.. RuleFilePlacement.FilesOnDisk(folder).Select(f => Path.GetFileName(f))];
-        if (sources?.Store is { } userStore && sources.Repo is { } repo)
+        List<RuleFile> files = [.. ProjectRules.Read(baseDirectories).Select(f => new RuleFile(f.Path, f.Text, IsIn(f.Path, SagaroRoot.RulesFolder(root)) ? RuleLayer.Repo : RuleLayer.Project))];
+        if (sources is { Store: { } store, Repo: { } repo })
         {
-            known.AddRange(userStore.AllRuleFilesFor(repo).Select(f => f.File));
-            if (layer == RuleLayer.Global)
-            {
-                taken.AddRange(userStore.AllStoreIds());
-            }
+            files.AddRange(store.AllRuleFilesFor(repo).Select(f => f.File));
         }
 
-        string? existingPath = null;
-        RuleLayer? existingLayer = null;
-        string? wantedId = string.IsNullOrWhiteSpace(draft.Id) ? null : RuleIds.Normalize(draft.Id);
-        foreach (RuleFile file in known)
-        {
-            taken.Add(Path.GetFileName(file.Path));
-            if (RuleParser.Parse(file.Path, file.Text).Rule is { } rule)
-            {
-                string id = RuleIds.Normalize(rule.Id);
-                taken.Add(id);
-                // Editing: the file in the target folder, else (as before the store) any rule file in the repo for a
-                // repo or project draft. A store file is only edited at its own layer: a repo rule with a store rule's
-                // id (enabled: false for a global rule, say) is a new file that overrides it, never the store file.
-                bool editable = IsIn(file.Path, folder) || (!store && file.Layer is not RuleLayer.Global and not RuleLayer.UserRepo and not RuleLayer.UserProject);
-                if (id == wantedId && editable && (existingPath is null || IsIn(file.Path, folder)))
-                {
-                    existingPath = file.Path;
-                    existingLayer = file.Layer;
-                }
-            }
-        }
-
-        if (wantedId is not null && !RuleIds.IsInPool(wantedId))
-        {
-            return RuleCreation.Failure($"'{draft.Id}' can't be a rule id. Use {RuleIds.PoolFirstId} to {RuleIds.PoolLastId}, or leave it empty for the next free one.");
-        }
-
-        string ruleId = wantedId ?? RuleFilePlacement.NextFreeId(taken, layer);
-        string path = existingPath ?? Path.Combine(folder, RuleFilePlacement.FileName(ruleId, string.IsNullOrWhiteSpace(draft.Title) ? ruleId : draft.Title!));
-        string content = ProtocolMapper.ToYaml(draft, ruleId, headerComment ?? (existingPath is null ? "# Created by Sagaro Rules" : null));
-        if (!dryRun)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, content);
-            if (sources?.Store is { } written && sources.Repo is { } writtenRepo)
-            {
-                written.Remember(writtenRepo);
-            }
-        }
-
-        RuleLayer actualLayer = existingLayer ?? layer;
-        string? actualProject = actualLayer == RuleLayer.Project && existingPath is not null
-            ? projects.FirstOrDefault(p => p.FilePath is not null && IsIn(existingPath, Path.Combine(Path.GetDirectoryName(p.FilePath)!, ".sagaro", "rules")))?.FilePath ?? projectPath
-            : projectPath;
-        return RuleCreation.Success(ruleId, path, content, ProjectsToReload(draft, actualLayer, actualProject, root, projects), actualLayer);
+        return [.. files.Select(f => new KnownRule(f, RuleParser.Parse(f.Path, f.Text).Rule is { } rule ? RuleIds.Normalize(rule.Id) : null))];
     }
+
+    /// <summary>
+    /// The file a draft with the id of an existing rule overwrites: the one in the target folder, else (as before the
+    /// store) any rule file in the repo for a repo or project draft. A store file is only edited at its own layer: a repo
+    /// rule with a store rule's id (<c>enabled: false</c> for a global rule, say) is a new file that overrides it, never
+    /// the store file.
+    /// </summary>
+    private static RuleFile? FileToEdit(string id, string folder, RuleLayer layer, IReadOnlyList<KnownRule> known)
+    {
+        List<RuleFile> sameId = [.. known.Where(k => k.Id == id).Select(k => k.File)];
+        return sameId.LastOrDefault(f => IsIn(f.Path, folder))
+            ?? (RuleLayers.IsStore(layer) ? null : sameId.FirstOrDefault(f => !RuleLayers.IsStore(f.Layer!.Value)));
+    }
+
+    /// <summary>Ids (and file names that start with one) that are in use, in broken files too; a global rule's must be free in the whole store.</summary>
+    private static IEnumerable<string> TakenIds(string folder, RuleLayer layer, IReadOnlyList<KnownRule> known, RuleSources? sources) =>
+    [
+        .. RuleFilePlacement.FilesOnDisk(folder),
+        .. known.Select(k => k.File.Path),
+        .. known.Select(k => k.Id).OfType<string>(),
+        .. layer == RuleLayer.Global && sources?.Store is { } store ? store.AllStoreIds() : [],
+    ];
 
     /// <summary>The csproj files whose rules change: the project itself, or every project the repo rule reaches (and its scope allows).</summary>
     private static IReadOnlyList<string> ProjectsToReload(RuleDraftDto draft, RuleLayer layer, string? projectPath, string root, IReadOnlyList<Project> projects)
@@ -175,44 +181,11 @@ internal static class RuleCreator
             .Order(StringComparer.OrdinalIgnoreCase)];
     }
 
-    /// <summary>Folders under <paramref name="root"/> holding <c>.sagaro/rules</c> (when no workspace is loaded), skipping build output.</summary>
-    internal static IEnumerable<string> FoldersWithRules(string root, int depth)
-    {
-        if (Directory.Exists(Path.Combine(root, ".sagaro", "rules")))
-        {
-            yield return Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
-        }
-
-        if (depth == 0)
-        {
-            yield break;
-        }
-
-        IEnumerable<string> children;
-        try
-        {
-            children = Directory.GetDirectories(root);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            yield break;
-        }
-
-        foreach (string child in children)
-        {
-            string name = Path.GetFileName(child);
-            if (name is "bin" or "obj" or "node_modules" or ".git" or ".vs" or ".sagaro")
-            {
-                continue;
-            }
-
-            foreach (string folder in FoldersWithRules(child, depth - 1))
-            {
-                yield return folder;
-            }
-        }
-    }
+    private static string DirectoryOf(string projectPath) => Path.GetDirectoryName(Path.GetFullPath(projectPath))!;
 
     private static bool IsIn(string file, string folder) =>
         Path.GetFullPath(file).StartsWith(Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A rule file and its id (null when the file has none, or can't be read).</summary>
+    private sealed record KnownRule(RuleFile File, string? Id);
 }

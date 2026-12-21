@@ -46,7 +46,7 @@ internal static class PrScanCommand
     {
         if ((request.Input is null) == (request.GitHub is null))
         {
-            await env.Error.WriteLineAsync("Give either --input comments.json or --github owner/repo.").ConfigureAwait(false);
+            await env.Error.WriteLineAsync("Give either --input comments.json or --github owner/repo.");
             return ExitCodes.UsageError;
         }
 
@@ -57,38 +57,38 @@ internal static class PrScanCommand
             string full = Path.Combine(env.CurrentDirectory, inputPath);
             if (!File.Exists(full))
             {
-                await env.Error.WriteLineAsync($"{full} doesn't exist.").ConfigureAwait(false);
+                await env.Error.WriteLineAsync($"{full} doesn't exist.");
                 return ExitCodes.UsageError;
             }
 
-            json = await File.ReadAllTextAsync(full, cancellationToken).ConfigureAwait(false);
+            json = await File.ReadAllTextAsync(full, cancellationToken);
         }
         else
         {
             DateTimeOffset since = request.Since ?? DateTimeOffset.UtcNow.AddDays(-90);
-            await env.Error.WriteLineAsync($"Fetching review comments of {request.GitHub} PRs merged since {since:yyyy-MM-dd}...").ConfigureAwait(false);
+            await env.Error.WriteLineAsync($"Fetching review comments of {request.GitHub} PRs merged since {since:yyyy-MM-dd}...");
             try
             {
                 using HttpClient http = GitHubReviewComments.CreateClient(Environment.GetEnvironmentVariable("GITHUB_TOKEN"));
-                JsonArray fetched = await new GitHubReviewComments(http).FetchAsync(request.GitHub!, since, cancellationToken).ConfigureAwait(false);
+                JsonArray fetched = await new GitHubReviewComments(http).FetchAsync(request.GitHub!, since, cancellationToken);
                 json = GitHubReviewComments.Serialize(fetched);
             }
             catch (HttpRequestException e)
             {
-                await env.Error.WriteLineAsync($"Couldn't fetch from GitHub: {e.Message}").ConfigureAwait(false);
+                await env.Error.WriteLineAsync($"Couldn't fetch from GitHub: {e.Message}");
                 return ExitCodes.LoadFailed;
             }
 
             if (request.Save is { } savePath)
             {
-                await File.WriteAllTextAsync(Path.Combine(env.CurrentDirectory, savePath), json, cancellationToken).ConfigureAwait(false);
+                await File.WriteAllTextAsync(Path.Combine(env.CurrentDirectory, savePath), json, cancellationToken);
             }
         }
 
         (IReadOnlyList<ReviewComment>? comments, string? error) = PrScanner.Parse(json);
         if (comments is null)
         {
-            await env.Error.WriteLineAsync(error).ConfigureAwait(false);
+            await env.Error.WriteLineAsync(error);
             return ExitCodes.UsageError;
         }
 
@@ -97,7 +97,7 @@ internal static class PrScanCommand
         List<SuggestionCluster> shown = [.. result.Clusters.Where(c => c.Count >= request.MinCount)];
         if (request.Create is { } n)
         {
-            return await CreateAsync(env, shown, n, repository, request.Layer).ConfigureAwait(false);
+            return await CreateAsync(env, shown, n, repository, request.Layer);
         }
 
         if (request.Format == "json")
@@ -122,7 +122,7 @@ internal static class PrScanCommand
             return ExitCodes.Ok;
         }
 
-        await WriteTextAsync(env, result, shown, request.MinCount).ConfigureAwait(false);
+        await WriteTextAsync(env, result, shown, request.MinCount);
         return ExitCodes.Ok;
     }
 
@@ -135,27 +135,27 @@ internal static class PrScanCommand
             1 => "1 fix keeps coming back",
             _ => $"{shown.Count} fixes keep coming back",
         };
-        await o.WriteLineAsync(string.Format(CultureInfo.InvariantCulture, "{0} ({1} review comments, {2} with suggestions).", headline, result.Comments, result.CommentsWithSuggestions)).ConfigureAwait(false);
+        await o.WriteLineAsync(string.Format(CultureInfo.InvariantCulture, "{0} ({1} review comments, {2} with suggestions).", headline, result.Comments, result.CommentsWithSuggestions));
         for (int i = 0; i < shown.Count; i++)
         {
             SuggestionCluster cluster = shown[i];
-            await o.WriteLineAsync().ConfigureAwait(false);
-            await o.WriteLineAsync($"{i + 1}. {cluster.Summary}. Create a rule?  sagaro-rules pr-scan ... --create {i + 1}").ConfigureAwait(false);
-            await o.WriteLineAsync($"   {cluster.Draft.Match}  ->  {cluster.Draft.Replace}").ConfigureAwait(false);
-            await o.WriteLineAsync($"   Reviewers: {string.Join(", ", cluster.Reviewers)}. PRs: {string.Join(", ", cluster.Suggestions.Select(s => "#" + s.PullRequest).Distinct())}.").ConfigureAwait(false);
+            await o.WriteLineAsync();
+            await o.WriteLineAsync($"{i + 1}. {cluster.Summary}. Create a rule?  sagaro-rules pr-scan ... --create {i + 1}");
+            await o.WriteLineAsync($"   {cluster.Draft.Match}  ->  {cluster.Draft.Replace}");
+            await o.WriteLineAsync($"   Reviewers: {string.Join(", ", cluster.Reviewers)}. PRs: {string.Join(", ", cluster.Suggestions.Select(s => "#" + s.PullRequest).Distinct())}.");
             foreach (string line in RuleFileWriter.Render(DiscoveryReport.PreviewRuleId, cluster.Draft).TrimEnd('\n').Split('\n'))
             {
-                await o.WriteLineAsync("   | " + line).ConfigureAwait(false);
+                await o.WriteLineAsync("   | " + line);
             }
         }
 
         if (result.Skipped.Count > 0)
         {
-            await o.WriteLineAsync().ConfigureAwait(false);
-            await o.WriteLineAsync($"{result.Skipped.Count} suggestions couldn't become rules:").ConfigureAwait(false);
+            await o.WriteLineAsync();
+            await o.WriteLineAsync($"{result.Skipped.Count} suggestions couldn't become rules:");
             foreach (string skipped in result.Skipped)
             {
-                await o.WriteLineAsync("  " + skipped).ConfigureAwait(false);
+                await o.WriteLineAsync("  " + skipped);
             }
         }
     }
@@ -164,7 +164,7 @@ internal static class PrScanCommand
     {
         if (number < 1 || number > shown.Count)
         {
-            await env.Error.WriteLineAsync(shown.Count == 0 ? "There are no clusters to create a rule from." : $"Pick a cluster from 1 to {shown.Count}.").ConfigureAwait(false);
+            await env.Error.WriteLineAsync(shown.Count == 0 ? "There are no clusters to create a rule from." : $"Pick a cluster from 1 to {shown.Count}.");
             return ExitCodes.UsageError;
         }
 
@@ -176,13 +176,13 @@ internal static class PrScanCommand
         RuleCreation created = RuleCreator.Create(draft, layer, null, root, [], dryRun: false, sources);
         if (created.Error is not null)
         {
-            await env.Error.WriteLineAsync(created.Error).ConfigureAwait(false);
+            await env.Error.WriteLineAsync(created.Error);
             return ExitCodes.UsageError;
         }
 
-        string where = RuleLayers.IsStore(layer) ? "user store: " + Path.GetRelativePath(sources.Store!.Home, created.Path).Replace('\\', '/') : RepoPath.Relative(root, created.Path);
+        string where = sources.Display(root, created.Path, layer);
         string next = RuleLayers.IsStore(layer) ? "Run sagaro-rules test to check it; sagaro-rules promote " + created.Id + " moves it into the repo." : "Run sagaro-rules test to check it, then open a PR.";
-        await env.Output.WriteLineAsync($"Created {created.Id} in {where}. {next}").ConfigureAwait(false);
+        await env.Output.WriteLineAsync($"Created {created.Id} in {where}. {next}");
         return ExitCodes.Ok;
     }
 

@@ -33,7 +33,7 @@ internal static class AdoptCommand
     {
         if (env.Store is not { } store)
         {
-            env.Error.WriteLine("adopt copies rules into the user store, and the store is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false).");
+            env.Error.WriteLine($"adopt copies rules into the user store, and the store is {UserStore.SwitchedOff}.");
             return ExitCodes.UsageError;
         }
 
@@ -88,7 +88,7 @@ internal static class AdoptCommand
             string newId = keepIds ? RuleIds.Normalize(source.Id) : RuleFilePlacement.NextFreeId(taken, layer);
             if (keepIds && idsInFolder.TryGetValue(newId, out string? clash))
             {
-                env.Error.WriteLine($"Your store's {RuleLayers.ToLabel(layer)} layer already has a different rule {newId} (user store: {Path.GetRelativePath(store.Home, clash).Replace('\\', '/')}). Nothing was adopted. Drop --keep-ids to take a new store id, or remove that file first.");
+                env.Error.WriteLine($"Your store's {RuleLayers.ToLabel(layer)} layer already has a different rule {newId} ({store.Display(clash)}). Nothing was adopted. Drop --keep-ids to take a new store id, or remove that file first.");
                 return ExitCodes.UsageError;
             }
 
@@ -101,7 +101,7 @@ internal static class AdoptCommand
         {
             Directory.CreateDirectory(folder);
             File.WriteAllText(file, RuleFileWriter.Render(copy, $"# Adopted from {inventory.Repo.Key} {source.Id} ({RepoPath.Relative(inventory.Root, source.Path)})"));
-            env.Output.WriteLine($"  {source.Id} -> {copy.Id}  {copy.Title}  (user store: {Path.GetRelativePath(store.Home, file).Replace('\\', '/')})");
+            env.Output.WriteLine($"  {source.Id} -> {copy.Id}  {copy.Title}  ({store.Display(file)})");
         }
 
         int adopted = planned.Count;

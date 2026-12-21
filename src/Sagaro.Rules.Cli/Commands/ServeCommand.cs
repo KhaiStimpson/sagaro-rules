@@ -13,11 +13,11 @@ internal static class ServeCommand
         {
             if (env.ProtocolInput is null || env.ProtocolOutput is null)
             {
-                await env.Error.WriteLineAsync("serve needs stdin and stdout.").ConfigureAwait(false);
+                await env.Error.WriteLineAsync("serve needs stdin and stdout.");
                 return ExitCodes.UsageError;
             }
 
-            return await SagaroServer.RunAsync(env.ProtocolInput, env.ProtocolOutput, env.Error, env.Store, cancellationToken).ConfigureAwait(false);
+            return await SagaroServer.RunAsync(env.ProtocolInput, env.ProtocolOutput, env.Error, env.Store, cancellationToken);
         });
         return command;
     }

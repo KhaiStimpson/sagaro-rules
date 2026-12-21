@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Globalization;
 using Sagaro.Rules.Cli.Testing;
 using Sagaro.Rules.Cli.Workspace;
+using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Cli.Commands;
 
@@ -21,7 +22,7 @@ internal static class TestCommand
 
     public static async Task<int> RunAsync(CliEnvironment env, string? path, string format, CancellationToken cancellationToken)
     {
-        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, path, cancellationToken).ConfigureAwait(false);
+        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, path, cancellationToken);
         if (workspace is null)
         {
             return exitCode;
@@ -29,7 +30,7 @@ internal static class TestCommand
 
         using (workspace)
         {
-            RuleTestReport report = await RuleTestRunner.RunAsync(workspace.Projects, workspace.Rules, cancellationToken).ConfigureAwait(false);
+            RuleTestReport report = await RuleTestRunner.RunAsync(workspace.Projects, workspace.Rules, cancellationToken);
             if (format == "json")
             {
                 WriteJson(env, report, workspace.Root);
@@ -73,7 +74,7 @@ internal static class TestCommand
             o.WriteLine();
             int files = report.Problems.Select(p => p.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count();
             o.WriteLine(files == 1 ? "1 rule file has problems:" : $"{files} rule files have problems:");
-            foreach (RuleProblem problem in report.Problems)
+            foreach (RuleLoadError problem in report.Problems)
             {
                 string severity = problem.IsWarning ? env.Paint("warning", ConsoleColor.Yellow) : env.Paint("error", ConsoleColor.Red);
                 o.WriteLine($"  {RepoPath.Relative(root, problem.Path)}({problem.Line}): {severity}: {problem.Message}");

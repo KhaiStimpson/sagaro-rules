@@ -65,7 +65,7 @@ public sealed class InstallLocalCommandTests
         CliResult older = await SagaroCli.RunWithStoreAsync(repo, store.Home, "list");
 
         current.Error.ShouldNotContain("install-local");
-        older.Error.ShouldContain("is version 0.0.1, and this sagaro-rules is " + InstallLocalCommand.CliVersion);
+        older.Error.ShouldContain("is version 0.0.1, and this sagaro-rules is " + ToolVersion.Current);
         older.Error.ShouldContain("Run sagaro-rules install-local to update it.");
     }
 

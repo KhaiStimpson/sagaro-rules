@@ -3,6 +3,7 @@ using Sagaro.Rules.Cli.Workspace;
 using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Examples;
 using Sagaro.Rules.Core.Rules;
+using Sagaro.Rules.Core.Scoping;
 
 namespace Sagaro.Rules.Cli.Testing;
 
@@ -16,18 +17,18 @@ internal static class RuleTestRunner
     public static async Task<RuleTestReport> RunAsync(IReadOnlyList<Project> projects, RuleSources sources, CancellationToken cancellationToken)
     {
         Dictionary<string, (Rule Rule, Project Project, bool InScope)> rules = new(StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, RuleProblem> problems = new(StringComparer.Ordinal);
+        Dictionary<string, RuleLoadError> problems = new(StringComparer.Ordinal);
         foreach (Project project in projects)
         {
             RuleLoadResult loaded = sources.Load(project);
             foreach (RuleLoadError error in CompiledRuleSet.Create(loaded).Errors)
             {
-                problems.TryAdd(error.Path + "|" + error.Line + "|" + error.Message, new RuleProblem(error.Path, error.Line, error.IsWarning, error.Message));
+                problems.TryAdd(error.Key, error);
             }
 
             foreach (Rule rule in loaded.Rules)
             {
-                bool inScope = CompiledScopeAppliesTo(rule, project);
+                bool inScope = AppliesTo(rule, project);
                 if (!rules.TryGetValue(rule.Path, out (Rule Rule, Project Project, bool InScope) existing) || (!existing.InScope && inScope))
                 {
                     rules[rule.Path] = (rule, project, inScope);
@@ -39,7 +40,7 @@ internal static class RuleTestRunner
         foreach ((Rule rule, Project project, _) in rules.Values.OrderBy(r => r.Rule.Id, StringComparer.Ordinal).ThenBy(r => r.Rule.Path, StringComparer.OrdinalIgnoreCase))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            outcomes.Add(await RunRuleAsync(rule, project, cancellationToken).ConfigureAwait(false));
+            outcomes.Add(await RunRuleAsync(rule, project, cancellationToken));
         }
 
         return new RuleTestReport(outcomes, [.. problems.Values.OrderBy(p => p.Path, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Line)]);
@@ -48,7 +49,7 @@ internal static class RuleTestRunner
     /// <summary>Runs one rule's examples against <paramref name="project"/> (references first, then with its source too).</summary>
     public static async Task<RuleTestOutcome> RunRuleAsync(Rule rule, Project project, CancellationToken cancellationToken)
     {
-        Compilation? compilation = await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false);
+        Compilation? compilation = await project.GetCompilationAsync(cancellationToken);
         if (compilation is null)
         {
             return RuleTestOutcome.From(RuleExampleRunner.Run(rule, [], null, cancellationToken), project.Name);
@@ -67,7 +68,7 @@ internal static class RuleTestRunner
             bool isGlobalUsings = path.EndsWith(".GlobalUsings.g.cs", StringComparison.OrdinalIgnoreCase);
             if (isGlobalUsings || !SolutionScan.IsGenerated(path))
             {
-                string text = (await document.GetTextAsync(cancellationToken).ConfigureAwait(false)).ToString();
+                string text = (await document.GetTextAsync(cancellationToken)).ToString();
                 (isGlobalUsings ? globalUsings : sources).Add(text);
             }
         }
@@ -82,6 +83,12 @@ internal static class RuleTestRunner
         return RuleTestOutcome.From(withSource.Failures.Length < result.Failures.Length ? withSource : result, project.Name);
     }
 
-    private static bool CompiledScopeAppliesTo(Rule rule, Project project) =>
-        Sagaro.Rules.Core.Scoping.CompiledScope.Create(rule).AppliesToProject(project.AssemblyName);
+    /// <summary>The project to run <paramref name="rule"/>'s examples against: <paramref name="projectFile"/> when it is loaded, else the first one the rule applies to, else any.</summary>
+    public static Project? ProjectFor(Rule rule, IReadOnlyList<Project> projects, string? projectFile) =>
+        projects.FirstOrDefault(p => projectFile is not null && string.Equals(p.FilePath, projectFile, StringComparison.OrdinalIgnoreCase))
+        ?? projects.FirstOrDefault(p => AppliesTo(rule, p))
+        ?? (projects.Count > 0 ? projects[0] : null);
+
+    private static bool AppliesTo(Rule rule, Project project) =>
+        CompiledScope.Create(rule).AppliesToProject(project.AssemblyName);
 }

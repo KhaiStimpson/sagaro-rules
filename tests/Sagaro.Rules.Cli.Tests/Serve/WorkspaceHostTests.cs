@@ -86,6 +86,6 @@ public sealed class WorkspaceHostTests : IDisposable
         Solution solution = workspace.CurrentSolution
             .AddProject(ProjectInfo.Create(id, VersionStamp.Default, "App", "App", LanguageNames.CSharp, filePath: Path.Combine(_folder, "App.csproj")))
             .AddDocument(DocumentId.CreateNewId(id), "A.cs", SourceText.From("class A { }"), filePath: FileA);
-        return new LoadedWorkspace(workspace, solution, _folder, _folder, [], [], [], TimeSpan.Zero);
+        return new LoadedWorkspace(workspace, solution, _folder, _folder, [], [], []);
     }
 }

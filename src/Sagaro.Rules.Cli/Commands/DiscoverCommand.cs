@@ -46,11 +46,11 @@ internal static class DiscoverCommand
     {
         if (choice.Dismiss is not null && choice.Accept is not null)
         {
-            await env.Error.WriteLineAsync("Use --dismiss or --accept, not both.").ConfigureAwait(false);
+            await env.Error.WriteLineAsync("Use --dismiss or --accept, not both.");
             return ExitCodes.UsageError;
         }
 
-        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, path, cancellationToken).ConfigureAwait(false);
+        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, path, cancellationToken);
         if (workspace is null)
         {
             return exitCode;
@@ -59,15 +59,15 @@ internal static class DiscoverCommand
         using (workspace)
         {
             bool all = choice.IncludeDismissed || choice.Dismiss is not null || choice.Accept is not null;
-            IReadOnlyList<Suggestion> suggestions = await DiscoveryService.RunAsync(workspace, workspace.Solution, all, cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<Suggestion> suggestions = await DiscoveryService.RunAsync(workspace, workspace.Solution, all, cancellationToken);
             if (choice.Dismiss is { } dismissId)
             {
-                return await DismissAsync(env, workspace, suggestions, dismissId, choice.Reason, choice.Store).ConfigureAwait(false);
+                return await DismissAsync(env, workspace, suggestions, dismissId, choice.Reason, choice.Store);
             }
 
             if (choice.Accept is { } acceptId)
             {
-                return await AcceptAsync(env, workspace, suggestions, acceptId, choice.Layer).ConfigureAwait(false);
+                return await AcceptAsync(env, workspace, suggestions, acceptId, choice.Layer);
             }
 
             IReadOnlySet<string> dismissed = DiscoveryService.Dismissed(workspace);
@@ -77,13 +77,13 @@ internal static class DiscoverCommand
                     CliJson.Write(env.Output, new DiscoverResult { Suggestions = [.. suggestions.Select(s => ProtocolMapper.FromSuggestion(s, dismissed.Contains(s.Id))).OfType<SuggestionDto>()] });
                     break;
                 case "markdown":
-                    await env.Output.WriteAsync(DiscoveryReport.ToMarkdown(suggestions, workspace.Root)).ConfigureAwait(false);
+                    await env.Output.WriteAsync(DiscoveryReport.ToMarkdown(suggestions, workspace.Root));
                     break;
                 default:
-                    await env.Output.WriteAsync(DiscoveryReport.ToText(suggestions, workspace.Root)).ConfigureAwait(false);
+                    await env.Output.WriteAsync(DiscoveryReport.ToText(suggestions, workspace.Root));
                     if (suggestions.Count > 0)
                     {
-                        await env.Output.WriteLineAsync("\nAccept one with: sagaro-rules discover --accept <id> [--layer project|user-repo|global]. Hide one with: sagaro-rules discover --dismiss <id> --reason \"...\".").ConfigureAwait(false);
+                        await env.Output.WriteLineAsync("\nAccept one with: sagaro-rules discover --accept <id> [--layer project|user-repo|global]. Hide one with: sagaro-rules discover --dismiss <id> --reason \"...\".");
                     }
 
                     break;
@@ -97,24 +97,24 @@ internal static class DiscoverCommand
     {
         if (store && workspace.Rules.Store is null)
         {
-            await env.Error.WriteLineAsync("--store needs the user rule store, and it is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false).").ConfigureAwait(false);
+            await env.Error.WriteLineAsync(UserStore.OptionNeedsStore);
             return ExitCodes.UsageError;
         }
 
         if (suggestions.FirstOrDefault(s => s.Id == id) is not { } suggestion)
         {
-            await env.Error.WriteLineAsync($"There's no suggestion with id {id}. Run sagaro-rules discover to list them.").ConfigureAwait(false);
+            await env.Error.WriteLineAsync($"There's no suggestion with id {id}. Run sagaro-rules discover to list them.");
             return ExitCodes.UsageError;
         }
 
         if (store && workspace.Rules.KnownRepo() is { KeyKnown: false })
         {
-            await env.Error.WriteLineAsync(RepoIdentity.UnknownKeyMessage).ConfigureAwait(false);
+            await env.Error.WriteLineAsync(RepoIdentity.UnknownKeyMessage);
             return ExitCodes.Failed;
         }
 
-        string file = store ? DiscoveryService.DismissInStore(workspace, suggestion, reason) : DiscoveryService.Dismiss(workspace.Root, suggestion, reason);
-        await env.Output.WriteLineAsync($"Dismissed \"{suggestion.Title}\": discover won't suggest it again ({(store ? "user store: " + CommandSupport.StoreRelative(workspace, file) : RepoPath.Relative(workspace.Root, file))}).").ConfigureAwait(false);
+        string file = DiscoveryService.Dismiss(workspace, suggestion, reason, inStore: store);
+        await env.Output.WriteLineAsync($"Dismissed \"{suggestion.Title}\": discover won't suggest it again ({(store ? workspace.Rules.Store!.Display(file) : RepoPath.Relative(workspace.Root, file))}).");
         return ExitCodes.Ok;
     }
 
@@ -122,13 +122,13 @@ internal static class DiscoverCommand
     {
         if (suggestions.FirstOrDefault(s => s.Id == id) is not { } suggestion)
         {
-            await env.Error.WriteLineAsync($"There's no suggestion with id {id}. Run sagaro-rules discover to list them.").ConfigureAwait(false);
+            await env.Error.WriteLineAsync($"There's no suggestion with id {id}. Run sagaro-rules discover to list them.");
             return ExitCodes.UsageError;
         }
 
         if (suggestion.Draft is not { } draft)
         {
-            await env.Error.WriteLineAsync($"\"{suggestion.Title}\" is a code change, not a rule: {suggestion.Explanation}").ConfigureAwait(false);
+            await env.Error.WriteLineAsync($"\"{suggestion.Title}\" is a code change, not a rule: {suggestion.Explanation}");
             return ExitCodes.UsageError;
         }
 
@@ -136,11 +136,11 @@ internal static class DiscoverCommand
         RuleCreation created = RuleCreator.Create(draft, layer, project?.FilePath, workspace.Root, workspace.Projects, dryRun: false, workspace.Rules);
         if (created.Error is not null)
         {
-            await env.Error.WriteLineAsync(created.Error).ConfigureAwait(false);
+            await env.Error.WriteLineAsync(created.Error);
             return ExitCodes.UsageError;
         }
 
-        await env.Output.WriteLineAsync($"Created {created.Id} in {CommandSupport.Describe(workspace, created.Path, created.Layer)}. Run sagaro-rules test to check it.").ConfigureAwait(false);
+        await env.Output.WriteLineAsync($"Created {created.Id} in {workspace.Rules.Display(workspace.Root, created.Path, created.Layer)}. Run sagaro-rules test to check it.");
         return ExitCodes.Ok;
     }
 

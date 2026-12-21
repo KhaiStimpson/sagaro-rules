@@ -33,7 +33,7 @@ internal sealed class GitHubReviewComments(HttpClient http)
         JsonArray all = [];
         for (int page = 1; ; page++)
         {
-            JsonArray pulls = await GetArrayAsync($"repos/{ownerRepo}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page={page}", cancellationToken).ConfigureAwait(false);
+            JsonArray pulls = await GetArrayAsync($"repos/{ownerRepo}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page={page}", cancellationToken);
             if (pulls.Count == 0)
             {
                 break;
@@ -55,7 +55,7 @@ internal sealed class GitHubReviewComments(HttpClient http)
 
                 for (int commentPage = 1; ; commentPage++)
                 {
-                    JsonArray comments = await GetArrayAsync($"repos/{ownerRepo}/pulls/{number}/comments?per_page=100&page={commentPage}", cancellationToken).ConfigureAwait(false);
+                    JsonArray comments = await GetArrayAsync($"repos/{ownerRepo}/pulls/{number}/comments?per_page=100&page={commentPage}", cancellationToken);
                     foreach (JsonNode? comment in comments)
                     {
                         all.Add(comment?.DeepClone());
@@ -79,8 +79,8 @@ internal sealed class GitHubReviewComments(HttpClient http)
 
     private async Task<JsonArray> GetArrayAsync(string url, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await http.GetAsync(new Uri(url, UriKind.Relative), cancellationToken).ConfigureAwait(false);
-        string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        using HttpResponseMessage response = await http.GetAsync(new Uri(url, UriKind.Relative), cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             throw new HttpRequestException($"GitHub answered {(int)response.StatusCode} for {url}: {body}");

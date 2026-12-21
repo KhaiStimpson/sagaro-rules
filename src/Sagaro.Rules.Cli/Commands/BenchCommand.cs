@@ -32,7 +32,7 @@ internal static class BenchCommand
     private static async Task<int> RunAsync(CliEnvironment env, string? path, string? rulesFolder, int iterations, string format, CancellationToken cancellationToken)
     {
         Stopwatch load = Stopwatch.StartNew();
-        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, path, cancellationToken).ConfigureAwait(false);
+        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, path, cancellationToken);
         if (workspace is null)
         {
             return exitCode;
@@ -45,7 +45,7 @@ internal static class BenchCommand
             IReadOnlyList<RuleFile> files = rulesFolder is null
                 ? [.. projects.SelectMany(ProjectRules.FilesFor).DistinctBy(f => f.Path, StringComparer.OrdinalIgnoreCase)]
                 : [.. Directory.GetFiles(Path.Combine(env.CurrentDirectory, rulesFolder), "*.yaml").Order(StringComparer.Ordinal)
-                    .Select(f => new RuleFile(Path.Combine(workspace.Root, ".sagaro", "rules", Path.GetFileName(f)), File.ReadAllText(f)))];
+                    .Select(f => new RuleFile(Path.Combine(SagaroRoot.RulesFolder(workspace.Root), Path.GetFileName(f)), File.ReadAllText(f)))];
 
             Stopwatch cold = Stopwatch.StartNew();
             CompiledRuleSet ruleSet = CompiledRuleSet.Create(files);
@@ -57,7 +57,7 @@ internal static class BenchCommand
             Stopwatch compile = Stopwatch.StartNew();
             foreach (Project project in projects)
             {
-                await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false);
+                await project.GetCompilationAsync(cancellationToken);
             }
 
             compile.Stop();
@@ -68,7 +68,7 @@ internal static class BenchCommand
             {
                 foreach (Document document in project.Documents)
                 {
-                    if (document.FilePath is { } p && !SolutionScan.IsGenerated(p) && seen.Add(p) && await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is { } model)
+                    if (document.FilePath is { } p && !SolutionScan.IsGenerated(p) && seen.Add(p) && await document.GetSemanticModelAsync(cancellationToken) is { } model)
                     {
                         documents.Add((document, project, model));
                     }

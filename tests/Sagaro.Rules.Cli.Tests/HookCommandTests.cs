@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text.Json.Nodes;
 using Sagaro.Rules.Cli.Commands;
+using Sagaro.Rules.Cli.Hooks;
 using Sagaro.Rules.Cli.Mcp;
 using Sagaro.Rules.Cli.Store;
 using Sagaro.Rules.Cli.Tests.Infrastructure;
@@ -28,7 +29,7 @@ public sealed class HookCommandTests
     {
         JsonObject hook = new() { ["tool_name"] = tool, ["tool_input"] = new JsonObject { ["command"] = command } };
 
-        HookCommand.IsPullRequestCreation(hook).ShouldBe(expected);
+        PrePrHook.IsPullRequestCreation(hook).ShouldBe(expected);
     }
 
     [Theory]
@@ -46,7 +47,7 @@ public sealed class HookCommandTests
     [InlineData("App.csproj", "<NoWarn>SR0003</NoWarn>", "<NoWarn>SR0003</NoWarn><Foo/>")]
     public void Given_an_edit_When_checked_for_silencing_Then_only_what_it_newly_silences_is_named(string file, string before, string after, params string[] expected)
     {
-        HookCommand.Silencers(Path.Combine(Path.GetTempPath(), file), before, after).ShouldBe(expected);
+        SilencingDetector.Silencers(Path.Combine(Path.GetTempPath(), file), before, after).ShouldBe(expected);
     }
 
     [Fact]
@@ -108,7 +109,7 @@ public sealed class HookCommandTests
     [Fact]
     public void Given_the_pre_pr_deadline_When_compared_with_the_hook_timeout_Then_it_leaves_time_to_start_and_answer()
     {
-        (TimeSpan.FromSeconds(HookCommand.PrePrHookTimeoutSeconds) - HookCommand.PrePrDeadline).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromSeconds(20));
+        (TimeSpan.FromSeconds(PrePrHook.HookTimeoutSeconds) - PrePrHook.Deadline).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromSeconds(20));
     }
 
     [Theory]

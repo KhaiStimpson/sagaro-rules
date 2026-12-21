@@ -1,14 +1,9 @@
-using System.Collections.Immutable;
 using System.CommandLine;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.Text;
-using Sagaro.Rules.Cli.Baselines;
+using Sagaro.Rules.Cli.Checking;
 using Sagaro.Rules.Cli.Git;
 using Sagaro.Rules.Cli.Workspace;
 using Sagaro.Rules.Core.Authoring;
-using Sagaro.Rules.Core.Baselines;
-using Sagaro.Rules.Core.Evaluation;
-using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Cli.Commands;
 
@@ -45,17 +40,17 @@ internal static class CheckCommand
     {
         if (request.Files.Length > 0 && request.ChangedSince is not null)
         {
-            await env.Error.WriteLineAsync("Use --files or --changed-since, not both.").ConfigureAwait(false);
+            await env.Error.WriteLineAsync("Use --files or --changed-since, not both.");
             return ExitCodes.UsageError;
         }
 
         ChangedLines? changes = null;
         if (request.ChangedSince is { } reference)
         {
-            (changes, string? error) = await ChangedLines.SinceAsync(env.CurrentDirectory, reference, cancellationToken).ConfigureAwait(false);
+            (changes, string? error) = await ChangedLines.SinceAsync(env.CurrentDirectory, reference, cancellationToken);
             if (changes is null)
             {
-                await env.Error.WriteLineAsync(error).ConfigureAwait(false);
+                await env.Error.WriteLineAsync(error);
                 return ExitCodes.UsageError;
             }
         }
@@ -64,7 +59,7 @@ internal static class CheckCommand
             changes = ChangedLines.WholeFiles(request.Files.Select(f => Path.GetFullPath(f, env.CurrentDirectory)));
         }
 
-        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, request.Path, cancellationToken).ConfigureAwait(false);
+        (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, request.Path, cancellationToken);
         if (workspace is null)
         {
             return exitCode;
@@ -72,7 +67,7 @@ internal static class CheckCommand
 
         using (workspace)
         {
-            CheckReport report = await CheckAsync(workspace, workspace.Solution, changes, request.WholeFiles || request.Files.Length > 0, cancellationToken).ConfigureAwait(false);
+            CheckReport report = await SolutionCheck.RunAsync(workspace, workspace.Solution, changes, request.WholeFiles || request.Files.Length > 0, cancellationToken);
             int failing = report.Findings.Count(f => Fails(f.Severity, request.FailOn));
             if (request.Format == "json")
             {
@@ -104,67 +99,24 @@ internal static class CheckCommand
 
             foreach (string warning in report.Warnings)
             {
-                await env.Error.WriteLineAsync("Warning: " + warning).ConfigureAwait(false);
+                await env.Error.WriteLineAsync("Warning: " + warning);
             }
 
-            await env.Output.WriteLineAsync(Headline(report, changes is not null, request.ChangedSince)).ConfigureAwait(false);
+            await env.Output.WriteLineAsync(Headline(report, changes is not null, request.ChangedSince));
             if (report.Findings.Count > 0)
             {
-                await env.Output.WriteLineAsync().ConfigureAwait(false);
+                await env.Output.WriteLineAsync();
             }
 
             foreach (CheckFinding f in report.Findings)
             {
                 ConsoleColor color = f.Severity switch { "error" => ConsoleColor.Red, "warning" => ConsoleColor.Yellow, _ => ConsoleColor.Gray };
                 string from = RuleLayers.IsStore(f.Layer) ? " [user store]" : "";
-                await env.Output.WriteLineAsync($"{RepoPath.Relative(workspace.Root, f.Path)}({f.Line},{f.Column}): {env.Paint(f.Severity, color)} {f.RuleId}: {f.Message}{from}").ConfigureAwait(false);
+                await env.Output.WriteLineAsync($"{RepoPath.Relative(workspace.Root, f.Path)}({f.Line},{f.Column}): {env.Paint(f.Severity, color)} {f.RuleId}: {f.Message}{from}");
             }
 
             return failing > 0 ? ExitCodes.Failed : ExitCodes.Ok;
         }
-    }
-
-    /// <summary>The findings in <paramref name="solution"/> (only changed lines or files when <paramref name="changes"/> is given), baselines applied.</summary>
-    public static async Task<CheckReport> CheckAsync(LoadedWorkspace workspace, Solution solution, ChangedLines? changes, bool wholeFiles, CancellationToken cancellationToken)
-    {
-        BaselineSet baselines = BaselineService.Load(workspace);
-        List<CheckFinding> findings = [];
-        HashSet<string> warnings = new(StringComparer.Ordinal);
-        int baselined = 0;
-        int files = 0;
-        IReadOnlyList<Project> projects = workspace.ProjectsIn(solution);
-        foreach (Project project in projects)
-        {
-            foreach (RuleShadowing shadowing in workspace.Rules.Load(project).Shadowed.Where(s => s.Kind == RuleShadowKind.SameId))
-            {
-                warnings.Add($"{shadowing.By.Id} in {RepoPath.Relative(workspace.Root, shadowing.By.Path)} shadows your store rule {shadowing.Shadowed.FileName}, so the store rule never runs in this repo. Give one of them another id.");
-            }
-        }
-
-        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(projects, workspace.Rules.For, cancellationToken, include: changes is null ? null : changes.Contains).ConfigureAwait(false))
-        {
-            files++;
-            ImmutableHashSet<RuleFinding> hidden = baselines.Baselined(scanned.Findings, scanned.Document.FilePath);
-            foreach (RuleFinding finding in scanned.Findings)
-            {
-                if (hidden.Contains(finding))
-                {
-                    baselined++;
-                    continue;
-                }
-
-                LinePosition start = finding.Location.GetLineSpan().StartLinePosition;
-                string path = scanned.Document.FilePath!;
-                if (changes is not null && !wholeFiles && !changes.Contains(path, start.Line + 1))
-                {
-                    continue;
-                }
-
-                findings.Add(new CheckFinding(path, start.Line + 1, start.Character + 1, Severity(finding.Rule), finding.Rule.Id, finding.DisplayMessage, finding.Rule.Layer, finding.Rule.Path, finding.Replacement));
-            }
-        }
-
-        return new CheckReport([.. findings.OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ThenBy(f => f.Line).ThenBy(f => f.Column)], files, baselined, [.. warnings.Order(StringComparer.Ordinal)]);
     }
 
     public static bool Fails(string severity, string failOn) => failOn switch
@@ -173,14 +125,6 @@ internal static class CheckCommand
         "any" or "info" => true,
         "warning" => severity is "error" or "warning",
         _ => severity == "error",
-    };
-
-    private static string Severity(Rule rule) => rule.DiagnosticSeverity switch
-    {
-        DiagnosticSeverity.Error => "error",
-        DiagnosticSeverity.Info => "info",
-        DiagnosticSeverity.Hidden => "hidden",
-        _ => "warning",
     };
 
     private static string Headline(CheckReport report, bool limited, string? changedSince)
@@ -203,7 +147,3 @@ internal static class CheckCommand
 
     private sealed record Request(string? Path, string[] Files, string? ChangedSince, bool WholeFiles, string FailOn, string Format);
 }
-
-internal sealed record CheckFinding(string Path, int Line, int Column, string Severity, string RuleId, string Message, RuleLayer Layer, string RuleFile, string? Replacement);
-
-internal sealed record CheckReport(IReadOnlyList<CheckFinding> Findings, int FilesChecked, int Baselined, IReadOnlyList<string> Warnings);

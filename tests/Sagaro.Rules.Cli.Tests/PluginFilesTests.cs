@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Sagaro.Rules.Cli.Hooks;
 
 namespace Sagaro.Rules.Cli.Tests;
 
@@ -39,8 +40,8 @@ public sealed partial class PluginFilesTests
             .Select(h => h!["timeout"]!.GetValue<int>())];
 
         timeouts.ShouldNotBeEmpty();
-        timeouts.ShouldAllBe(t => t == Sagaro.Rules.Cli.Commands.HookCommand.PrePrHookTimeoutSeconds);
-        Sagaro.Rules.Cli.Commands.HookCommand.PrePrDeadline.ShouldBeLessThan(TimeSpan.FromSeconds(Sagaro.Rules.Cli.Commands.HookCommand.PrePrHookTimeoutSeconds));
+        timeouts.ShouldAllBe(t => t == PrePrHook.HookTimeoutSeconds);
+        PrePrHook.Deadline.ShouldBeLessThan(TimeSpan.FromSeconds(PrePrHook.HookTimeoutSeconds));
     }
 
     [Fact]

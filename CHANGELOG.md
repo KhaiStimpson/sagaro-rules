@@ -10,6 +10,7 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 - Editing a rule in VS Code no longer loses `require`, `forbid` or `enabled` when its tab is hidden and shown again, and opening the editor for something new no longer shows the previous draft.
 - Dismissing a suggestion no longer multiplies the backslashes in `dismissed.yaml`.
 - `serve` and `mcp` use the reloaded projects after a project file changes, and reload again when one changes during a reload.
+- `mcp` answers a request whose `method` isn't a string, or that has a key twice, with an error, instead of no answer and a crash when its input ends.
 - MCP `fix_all` keeps a file's byte order mark.
 - `check --changed-since` and the pre-PR check see files with spaces in their path, and work with git's `diff.mnemonicPrefix`.
 - PR bot: ignores `/rule` inside nested code fences, replies when GitHub times out, no longer counts disabled rules as covering a request, and deletes its branch when a pull request can't be opened.

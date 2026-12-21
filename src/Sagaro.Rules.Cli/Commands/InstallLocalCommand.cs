@@ -1,5 +1,4 @@
 using System.CommandLine;
-using System.Reflection;
 using System.Xml;
 using System.Xml.Linq;
 using Sagaro.Rules.Cli.LocalBuild;
@@ -19,10 +18,6 @@ internal static class InstallLocalCommand
 
     /// <summary>In the installed folder: the sagaro-rules version that installed it (see <see cref="StaleWarning"/>).</summary>
     public const string VersionFileName = "version.txt";
-
-    /// <summary>This sagaro-rules' version, without the commit (<c>1.2.0</c>, <c>1.2.0-preview.1</c>).</summary>
-    public static string CliVersion { get; } =
-        typeof(InstallLocalCommand).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
 
     public static Command CreateInstall(CliEnvironment env)
     {
@@ -116,9 +111,9 @@ internal static class InstallLocalCommand
         }
 
         string? installed = UserStore.ReadOrNull(Path.Combine(local, VersionFileName))?.Trim();
-        return installed == CliVersion
+        return installed == ToolVersion.Current
             ? null
-            : $"The analyzer that install-local put in {local} is {(installed is { Length: > 0 } ? "version " + installed : "from an older sagaro-rules")}, and this sagaro-rules is {CliVersion}, so local builds may report rules differently. Run sagaro-rules install-local to update it.";
+            : $"The analyzer that install-local put in {local} is {(installed is { Length: > 0 } ? "version " + installed : "from an older sagaro-rules")}, and this sagaro-rules is {ToolVersion.Current}, so local builds may report rules differently. Run sagaro-rules install-local to update it.";
     }
 
     private static Option<string?> ImportBeforeOption() => new("--import-before-dir")
@@ -131,7 +126,7 @@ internal static class InstallLocalCommand
     {
         if (env.Store is not { } store)
         {
-            env.Error.WriteLine("install-local adds the user rule store to local builds, and the store is switched off (--no-store, SAGARO_NO_STORE or store.enabled: false).");
+            env.Error.WriteLine($"install-local adds the user rule store to local builds, and the store is {UserStore.SwitchedOff}.");
             return ExitCodes.UsageError;
         }
 
@@ -146,7 +141,7 @@ internal static class InstallLocalCommand
         try
         {
             CopyFolder(source, local);
-            File.WriteAllText(Path.Combine(local, VersionFileName), CliVersion + "\n");
+            File.WriteAllText(Path.Combine(local, VersionFileName), ToolVersion.Current + "\n");
         }
         catch (IOException e)
         {

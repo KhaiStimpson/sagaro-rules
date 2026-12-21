@@ -12,11 +12,7 @@ namespace Sagaro.Rules.Cli.Baselines;
 /// </summary>
 internal static class BaselineService
 {
-    /// <summary>Every effective rule (by id) and its current violations.</summary>
-    public static Task<IReadOnlyDictionary<string, RuleViolations>> CollectAsync(LoadedWorkspace workspace, Solution solution, CancellationToken cancellationToken) =>
-        CollectAsync(workspace, solution, rule => TargetFor(workspace, rule, forceStore: false).Root, cancellationToken);
-
-    /// <summary>As above, with each rule's entries relative to <paramref name="rootFor"/> (the folder its baseline is relative to).</summary>
+    /// <summary>Every effective rule (by id) and its current violations, each rule's entries relative to <paramref name="rootFor"/> (the folder its baseline is relative to).</summary>
     public static async Task<IReadOnlyDictionary<string, RuleViolations>> CollectAsync(LoadedWorkspace workspace, Solution solution, Func<Rule, string> rootFor, CancellationToken cancellationToken)
     {
         Dictionary<string, RuleViolations> byRule = new(StringComparer.OrdinalIgnoreCase);
@@ -29,7 +25,7 @@ internal static class BaselineService
             }
         }
 
-        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(projects, workspace.Rules.For, cancellationToken).ConfigureAwait(false))
+        await foreach (DocumentFindings scanned in SolutionScan.RunAsync(projects, workspace.Rules.For, cancellationToken))
         {
             if (scanned.Findings.IsEmpty)
             {
@@ -49,8 +45,6 @@ internal static class BaselineService
         return byRule;
     }
 
-    public static string PathFor(string root, string ruleId) => BaselineFile.PathFor(root, ruleId);
-
     /// <summary>
     /// Where a rule's baseline goes: the store's <c>repos/&lt;key&gt;/baseline/</c> for a store rule (or any rule with
     /// <paramref name="forceStore"/>), relative to the repo root; else the repo's <c>.sagaro/baseline/</c>.
@@ -62,13 +56,13 @@ internal static class BaselineService
             return new BaselineTarget(repo.Root, store.Layout.BaselineFile(repo.Key, RuleIds.Normalize(rule.Id)), InStore: true);
         }
 
-        return new BaselineTarget(workspace.Root, PathFor(workspace.Root, RuleIds.Normalize(rule.Id)), InStore: false);
+        return new BaselineTarget(workspace.Root, BaselineFile.PathFor(workspace.Root, rule.Id), InStore: false);
     }
 
     /// <summary>Every baseline file (repo and store), by rule id; a rule can have one of each.</summary>
     public static IReadOnlyList<(string RuleId, BaselineTarget Target)> AllBaselines(LoadedWorkspace workspace)
     {
-        List<(string, BaselineTarget)> all = [.. RuleIdsWithBaselines(workspace.Root).Select(id => (id, new BaselineTarget(workspace.Root, PathFor(workspace.Root, id), InStore: false)))];
+        List<(string, BaselineTarget)> all = [.. RuleIdsWithBaselines(workspace.Root).Select(id => (id, new BaselineTarget(workspace.Root, BaselineFile.PathFor(workspace.Root, id), InStore: false)))];
         if (workspace.Rules.Store is { } store && workspace.Rules.Repo is { } repo && Directory.Exists(store.Layout.BaselineFolder(repo.Key)))
         {
             all.AddRange(Directory.GetFiles(store.Layout.BaselineFolder(repo.Key), "*.json")
@@ -105,19 +99,6 @@ internal static class BaselineService
         return target.File;
     }
 
-    /// <summary>The baseline on disk for <paramref name="ruleId"/>, null when there is none, or the parse error.</summary>
-    public static (Baseline? Baseline, string? Error) Read(string root, string ruleId)
-    {
-        string path = PathFor(root, ruleId);
-        if (!File.Exists(path))
-        {
-            return (null, null);
-        }
-
-        BaselineParseResult parsed = BaselineFile.Parse(File.ReadAllText(path), ruleId);
-        return (parsed.Baseline, parsed.Error is null ? null : $"{path}: {parsed.Error}");
-    }
-
     /// <summary>Every baseline file at the root, by rule id.</summary>
     public static IReadOnlyList<string> RuleIdsWithBaselines(string root)
     {
@@ -125,14 +106,6 @@ internal static class BaselineService
         return Directory.Exists(folder)
             ? [.. Directory.GetFiles(folder, "*.json").Select(f => RuleIds.Normalize(Path.GetFileNameWithoutExtension(f))).Order(StringComparer.Ordinal)]
             : [];
-    }
-
-    public static string Write(string root, Baseline baseline)
-    {
-        string path = PathFor(root, baseline.RuleId);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, BaselineFile.Render(baseline));
-        return path;
     }
 }
 
