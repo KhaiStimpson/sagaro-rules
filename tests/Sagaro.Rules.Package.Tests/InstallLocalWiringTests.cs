@@ -161,7 +161,7 @@ public sealed class InstallLocalWiringTests
         string otherStore = repo.FullPath("other-home");
         string otherImportBefore = repo.FullPath("other-importbefore");
         Directory.CreateDirectory(otherStore);
-        ProcessResult second = await DotNet.RunAsync(repo.FullPath(repo.RepoFolder), new Dictionary<string, string?> { ["SAGARO_HOME"] = otherStore }, RepoPaths.Cli, "install-local", "--import-before-dir", otherImportBefore);
+        ProcessResult second = await ChildProcess.DotNetAsync(repo.FullPath(repo.RepoFolder), new Dictionary<string, string?> { ["SAGARO_HOME"] = otherStore }, RepoPaths.Cli, "install-local", "--import-before-dir", otherImportBefore);
         second.ExitCode.ShouldBe(0, second.Output);
         repo.WithProperty($"-p:CustomAfterMicrosoftCommonProps={Path.Combine(otherImportBefore, "Sagaro.Rules.Store.props")}");
 
@@ -194,7 +194,7 @@ public sealed class InstallLocalWiringTests
     {
         repo.WithStore();
         string importBefore = Path.Combine(repo.StoreHome, "..", "ImportBefore");
-        ProcessResult installed = DotNet.RunAsync(
+        ProcessResult installed = ChildProcess.DotNetAsync(
             repo.FullPath(repo.RepoFolder),
             new Dictionary<string, string?> { ["SAGARO_HOME"] = repo.StoreHome },
             RepoPaths.Cli, "install-local", "--import-before-dir", importBefore).GetAwaiter().GetResult();

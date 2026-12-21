@@ -19,8 +19,6 @@ namespace Sagaro.Rules.Testing;
 /// </summary>
 public sealed class TestHost
 {
-    private static readonly ImmutableArray<MetadataReference> References = TestReferences.Framework;
-
     private readonly Dictionary<string, Dictionary<string, string>> _metadata = new(StringComparer.OrdinalIgnoreCase);
 
     public TestHost()
@@ -32,7 +30,7 @@ public sealed class TestHost
             filePath: TestPaths.ProjectFile,
             compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable),
             parseOptions: new CSharpParseOptions(LanguageVersion.Latest),
-            metadataReferences: References));
+            metadataReferences: TestReferences.Framework));
     }
 
     /// <summary>The project as it is now (after any fixes applied).</summary>

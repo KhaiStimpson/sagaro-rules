@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Text;
 using System.Text.Json;
 using Sagaro.Rules.Samples.Tests;
 
@@ -16,8 +14,6 @@ public sealed record SampleDiagnostic(string Id, string Level, string File, int 
 /// </summary>
 public sealed class BookingsBuild
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
-
     private readonly Lazy<Task<BuildOutcome>> _outcome = new(BuildAsync);
 
     public static string SampleRoot { get; } = RepoFiles.PathOf("samples/Bookings");
@@ -31,7 +27,8 @@ public sealed class BookingsBuild
             File.Delete(stale);
         }
 
-        (int exitCode, string output) = await RunDotNetAsync(SampleRoot, "build", "Bookings.slnx", "-p:BookingsVerify=true", "--no-incremental");
+        // The pinned diagnostics are the repo's rules only; the child process never sees the developer's own user store.
+        (int exitCode, string output) = await ChildProcess.DotNetAsync(SampleRoot, "build", "Bookings.slnx", "-p:BookingsVerify=true", "--no-incremental");
         List<SampleDiagnostic> diagnostics = [];
         foreach (string sarif in Directory.GetFiles(SampleRoot, "sagaro.sarif", SearchOption.AllDirectories))
         {
@@ -58,70 +55,6 @@ public sealed class BookingsBuild
             int line = location.GetProperty("region").GetProperty("startLine").GetInt32();
             string level = result.TryGetProperty("level", out JsonElement l) ? l.GetString() ?? "warning" : "warning";
             yield return new SampleDiagnostic(id, level, file, line);
-        }
-    }
-
-    private static async Task<(int ExitCode, string Output)> RunDotNetAsync(string workingDirectory, params string[] arguments)
-    {
-        string executable = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } host ? host : "dotnet";
-        ProcessStartInfo startInfo = new(executable)
-        {
-            WorkingDirectory = workingDirectory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (string argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        // `dotnet test` runs inside MSBuild; its MSBUILD* variables would leak into the child build.
-        foreach (string key in startInfo.Environment.Keys.Where(k => k.StartsWith("MSBUILD", StringComparison.OrdinalIgnoreCase)).ToList())
-        {
-            startInfo.Environment.Remove(key);
-        }
-
-        startInfo.Environment["DOTNET_NOLOGO"] = "1";
-
-        // The pinned diagnostics are the repo's rules only: never the developer's own user store (~/.sagaro).
-        startInfo.Environment["SAGARO_NO_STORE"] = "1";
-        startInfo.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
-
-        StringBuilder output = new();
-        Lock gate = new();
-        using Process process = new() { StartInfo = startInfo };
-        process.OutputDataReceived += (_, e) => Append(e.Data);
-        process.ErrorDataReceived += (_, e) => Append(e.Data);
-        process.Start();
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-
-        using CancellationTokenSource timeout = new(Timeout);
-        try
-        {
-            await process.WaitForExitAsync(timeout.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            process.Kill(entireProcessTree: true);
-            throw new TimeoutException($"dotnet {string.Join(' ', arguments)} took longer than {Timeout}.\n{output}");
-        }
-
-        process.WaitForExit();
-        return (process.ExitCode, output.ToString());
-
-        void Append(string? line)
-        {
-            if (line is null)
-            {
-                return;
-            }
-
-            lock (gate)
-            {
-                output.AppendLine(line);
-            }
         }
     }
 }

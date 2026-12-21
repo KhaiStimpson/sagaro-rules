@@ -49,7 +49,7 @@ public sealed class TestSolution
                 filePath: project.ProjectFile,
                 compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable),
                 parseOptions: new CSharpParseOptions(LanguageVersion.Latest),
-                metadataReferences: [.. TestAssemblies.Framework, .. project.AssemblyReferences],
+                metadataReferences: [.. TestReferences.Framework, .. project.AssemblyReferences],
                 projectReferences: project.ProjectReferences.Select(r => new ProjectReference(ids[r]))));
 
             foreach ((string name, string code) in project.Sources)

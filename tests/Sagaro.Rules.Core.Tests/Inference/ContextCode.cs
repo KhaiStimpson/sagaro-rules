@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Sagaro.Rules.Core.Inference;
@@ -57,13 +56,6 @@ internal sealed class ContextCode
         }
         """;
 
-    private static readonly ImmutableArray<MetadataReference> References =
-        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-            .Split(Path.PathSeparator)
-            .Where(p => Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal) || Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll")
-            .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
-            .ToImmutableArray();
-
     private ContextCode(SyntaxTree tree, SemanticModel model, int position)
     {
         Tree = tree;
@@ -88,7 +80,7 @@ internal sealed class ContextCode
         CSharpCompilation compilation = CSharpCompilation.Create(
             "Context",
             [tree],
-            References,
+            TestReferences.Framework,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         return new ContextCode(tree, compilation.GetSemanticModel(tree), source.IndexOf(Marker, StringComparison.Ordinal) + Marker.Length);
     }
