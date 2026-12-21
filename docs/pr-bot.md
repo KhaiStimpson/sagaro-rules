@@ -52,7 +52,7 @@ The reply says which it picked and what else was on the line. Types declared els
 Before opening a PR the bot reads `.sagaro/rules/` at the tip of the base branch:
 
 - If a rule there already has the same `match` (ignoring placeholder names, types and whitespace), and for a replace rule the same `replace`, it replies with that rule instead of opening a PR.
-- The new id is the lowest free one (`RuleFileWriter.NextFreeId`), also skipping ids on open `sagaro-rules/SRxxxx-*` branches, so two rule PRs in flight don't collide.
+- The new id is the lowest free one (`RuleFilePlacement.NextFreeId`), also skipping ids on open `sagaro-rules/SRxxxx-*` branches, so two rule PRs in flight don't collide.
 - The rule file must load and compile (`CompiledRuleSet`) before anything is pushed; if it doesn't, the reply says why and no branch is created.
 
 ## Endpoints

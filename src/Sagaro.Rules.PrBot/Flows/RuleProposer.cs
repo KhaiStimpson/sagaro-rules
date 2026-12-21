@@ -46,8 +46,8 @@ public sealed partial class RuleProposer(IGitHubApi github, IOptions<PrBotOption
         GitHubResult<IReadOnlyList<GitRef>> botBranches = await github.ListBranchesAsync(repo, prefix, cancellationToken);
         IEnumerable<string> claimed = entries.Select(e => e.Name)
             .Concat(botBranches.IsSuccess ? botBranches.Value.Select(b => b.Name[prefix.Length..]) : []);
-        string id = RuleFileWriter.NextFreeId(claimed);
-        string fileName = RuleFileWriter.FileName(id, proposal.Draft.Title);
+        string id = RuleFilePlacement.NextFreeId(claimed, RuleLayer.Repo);
+        string fileName = RuleFilePlacement.FileName(id, proposal.Draft.Title);
         string path = folder + "/" + fileName;
         string branch = prefix + Path.GetFileNameWithoutExtension(fileName);
         string yaml = Render(id, path, proposal.Draft, proposal.Examples);

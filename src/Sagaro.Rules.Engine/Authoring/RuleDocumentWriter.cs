@@ -10,13 +10,13 @@ internal static class RuleDocumentWriter
 {
     public static Solution AddRule(Project project, RuleDraft draft, RuleLayer layer)
     {
-        string folder = RuleFileWriter.RulesFolder(project.FilePath, project.Solution.FilePath, layer);
+        string folder = RuleFilePlacement.RulesFolder(project.FilePath, project.Solution.FilePath, layer);
         IEnumerable<string> known = project.Solution.Projects
             .SelectMany(p => p.AdditionalDocuments)
             .Select(d => d.FilePath ?? d.Name)
-            .Concat(RuleFileWriter.FilesOnDisk(folder));
-        string id = RuleFileWriter.NextFreeId(known);
-        string fileName = RuleFileWriter.FileName(id, draft.Title);
+            .Concat(RuleFilePlacement.FilesOnDisk(folder));
+        string id = RuleFilePlacement.NextFreeId(known, layer);
+        string fileName = RuleFilePlacement.FileName(id, draft.Title);
         string path = Path.Combine(folder, fileName);
 
         SourceText text = SourceText.From(RuleFileWriter.Render(id, draft), Encoding.UTF8);

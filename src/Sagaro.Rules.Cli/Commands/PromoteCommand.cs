@@ -71,11 +71,11 @@ internal static class PromoteCommand
 
         string repoRoot = SagaroRoot.Find(start) ?? inventory.Repo!.Root;
         string folder = target == RuleLayer.Project ? Path.Combine(Path.GetDirectoryName(projectFile!)!, ".sagaro", "rules") : Path.Combine(repoRoot, ".sagaro", "rules");
-        string newId = RuleFileWriter.NextFreeId(inventory.Rules.Select(r => r.Rule.Id).Concat(RuleFileWriter.FilesOnDisk(folder)), RuleLayer.Repo);
+        string newId = RuleFilePlacement.NextFreeId(inventory.Rules.Select(r => r.Rule.Id).Concat(RuleFilePlacement.FilesOnDisk(folder)), RuleLayer.Repo);
         Rule promoted = RuleParser.Parse(rule.Path, File.ReadAllText(rule.Path)).Rule!;
         promoted.Id = newId;
         string content = RuleFileWriter.Render(promoted, $"# Promoted from the user store ({wanted}, {RuleLayers.ToLabel(rule.Layer)})");
-        string newPath = Path.Combine(folder, RuleFileWriter.FileName(newId, promoted.Title.Length > 0 ? promoted.Title : newId));
+        string newPath = Path.Combine(folder, RuleFilePlacement.FileName(newId, promoted.Title.Length > 0 ? promoted.Title : newId));
 
         // The examples run as the repo rule they're about to become, against the project they'll apply to.
         (LoadedWorkspace? workspace, int exitCode) = await CommandSupport.LoadAsync(env, request.Path, cancellationToken).ConfigureAwait(false);

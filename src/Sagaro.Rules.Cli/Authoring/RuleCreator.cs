@@ -79,7 +79,7 @@ internal static class RuleCreator
 
         // Every rule file whose id a new rule must not take, with the layer it is at.
         List<RuleFile> known = [.. ProjectRules.Read(baseDirectories).Select(f => new RuleFile(f.Path, f.Text, IsIn(f.Path, Path.Combine(root, ".sagaro", "rules")) ? RuleLayer.Repo : RuleLayer.Project))];
-        List<string> taken = [.. RuleFileWriter.FilesOnDisk(folder).Select(f => Path.GetFileName(f))];
+        List<string> taken = [.. RuleFilePlacement.FilesOnDisk(folder).Select(f => Path.GetFileName(f))];
         if (sources?.Store is { } userStore && sources.Repo is { } repo)
         {
             known.AddRange(userStore.AllRuleFilesFor(repo).Select(f => f.File));
@@ -116,8 +116,8 @@ internal static class RuleCreator
             return RuleCreation.Failure($"'{draft.Id}' can't be a rule id. Use {RuleIds.PoolFirstId} to {RuleIds.PoolLastId}, or leave it empty for the next free one.");
         }
 
-        string ruleId = wantedId ?? RuleFileWriter.NextFreeId(taken, layer);
-        string path = existingPath ?? Path.Combine(folder, RuleFileWriter.FileName(ruleId, string.IsNullOrWhiteSpace(draft.Title) ? ruleId : draft.Title!));
+        string ruleId = wantedId ?? RuleFilePlacement.NextFreeId(taken, layer);
+        string path = existingPath ?? Path.Combine(folder, RuleFilePlacement.FileName(ruleId, string.IsNullOrWhiteSpace(draft.Title) ? ruleId : draft.Title!));
         string content = ProtocolMapper.ToYaml(draft, ruleId, headerComment ?? (existingPath is null ? "# Created by Sagaro Rules" : null));
         if (!dryRun)
         {

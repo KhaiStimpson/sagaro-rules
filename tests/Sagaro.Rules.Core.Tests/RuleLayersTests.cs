@@ -36,7 +36,7 @@ public sealed class RuleLayersTests
     [InlineData(RuleLayer.UserRepo, "SR4001")]
     public void Given_used_ids_When_picking_the_next_id_for_a_layer_Then_it_comes_from_that_layers_range(RuleLayer layer, string expected)
     {
-        RuleFileWriter.NextFreeId(["SR0001-a.yaml", "SR0002", "SR4000-b.yaml"], layer).ShouldBe(expected);
+        RuleFilePlacement.NextFreeId(["SR0001-a.yaml", "SR0002", "SR4000-b.yaml"], layer).ShouldBe(expected);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class RuleLayersTests
     {
         IEnumerable<string> used = Enumerable.Range(1, 3999).Select(RuleIds.Format);
 
-        RuleFileWriter.NextFreeId(used, RuleLayer.Repo).ShouldBe("SR3999");
+        RuleFilePlacement.NextFreeId(used, RuleLayer.Repo).ShouldBe("SR3999");
     }
 
     [Theory]
