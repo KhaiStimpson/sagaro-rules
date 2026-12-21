@@ -94,7 +94,7 @@ internal sealed class WiringRepo : IDisposable
         Directory.Delete(Path.Combine(root, ".git"), recursive: true);
         await GitAsync(root, "init", "--quiet");
         await GitAsync(root, "remote", "add", "origin", originUrl);
-        ProcessResult listed = await DotNet.RunAsync(root, new Dictionary<string, string?> { ["SAGARO_HOME"] = StoreHome }, RepoPaths.Cli, "list");
+        ProcessResult listed = await ChildProcess.DotNetAsync(root, new Dictionary<string, string?> { ["SAGARO_HOME"] = StoreHome }, RepoPaths.Cli, "list");
         listed.ExitCode.ShouldBe(0, listed.Output);
         File.Exists(FullPath(LinkFile)).ShouldBeTrue(listed.Output);
         return this;
@@ -154,7 +154,7 @@ internal sealed class WiringRepo : IDisposable
     public async Task<WiringEvaluation> EvaluateAsync(string relativeProjectPath)
     {
         string project = Path.Combine(_directory.Path, relativeProjectPath);
-        ProcessResult result = await DotNet.RunAsync(
+        ProcessResult result = await ChildProcess.DotNetAsync(
             Path.GetDirectoryName(project)!,
             _environment,
             ["msbuild", project, "-nologo", "-nodeReuse:false",
@@ -182,7 +182,7 @@ internal sealed class WiringRepo : IDisposable
     public async Task<string> EvaluateRawAsync(string relativeProjectPath, params string[] arguments)
     {
         string project = Path.Combine(_directory.Path, relativeProjectPath);
-        ProcessResult result = await DotNet.RunAsync(Path.GetDirectoryName(project)!, _environment, ["msbuild", project, "-nologo", "-nodeReuse:false", .. arguments, .. _properties]);
+        ProcessResult result = await ChildProcess.DotNetAsync(Path.GetDirectoryName(project)!, _environment, ["msbuild", project, "-nologo", "-nodeReuse:false", .. arguments, .. _properties]);
         result.ExitCode.ShouldBe(0, result.Output);
         return result.Output;
     }
@@ -191,23 +191,15 @@ internal sealed class WiringRepo : IDisposable
     public Task<ProcessResult> BuildAsync(string relativeProjectPath)
     {
         string project = Path.Combine(_directory.Path, relativeProjectPath);
-        return DotNet.RunAsync(Path.GetDirectoryName(project)!, _environment, ["build", project, "-nologo", "-nodeReuse:false", "-p:UseSharedCompilation=false", .. _properties]);
+        return ChildProcess.DotNetAsync(Path.GetDirectoryName(project)!, _environment, ["build", project, "-nologo", "-nodeReuse:false", "-p:UseSharedCompilation=false", .. _properties]);
     }
 
     public void Dispose() => _directory.Dispose();
 
     private static async Task GitAsync(string directory, params string[] arguments)
     {
-        System.Diagnostics.ProcessStartInfo start = new("git") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        foreach (string argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        using System.Diagnostics.Process git = System.Diagnostics.Process.Start(start)!;
-        string output = await git.StandardOutput.ReadToEndAsync() + await git.StandardError.ReadToEndAsync();
-        await git.WaitForExitAsync();
-        git.ExitCode.ShouldBe(0, $"git {string.Join(' ', arguments)}: {output}");
+        ProcessResult git = await ChildProcess.GitAsync(directory, arguments);
+        git.ExitCode.ShouldBe(0, git.Output);
     }
 
     private static IEnumerable<(string Identity, string Value)> Metadata(JsonElement root, string type, string name) =>

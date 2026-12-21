@@ -11,13 +11,14 @@ public sealed class TargetResolverTests : IDisposable
 
     private void Touch(string name) => File.WriteAllText(Path.Combine(_folder, name), "");
 
-    [Fact]
-    public void Given_a_folder_with_one_solution_and_a_project_When_resolving_Then_the_solution_wins()
+    [Theory]
+    [InlineData(null, "App.slnx", "App.slnx", "App.csproj")]
+    [InlineData(".", "App.csproj", "App.csproj")]
+    public void Given_a_folder_When_resolving_Then_its_solution_wins_over_its_project(string? input, string expected, params string[] files)
     {
-        Touch("App.slnx");
-        Touch("App.csproj");
+        Array.ForEach(files, Touch);
 
-        TargetResolver.Resolve(null, _folder).Path.ShouldBe(Path.Combine(_folder, "App.slnx"));
+        TargetResolver.Resolve(input, _folder).Path.ShouldBe(Path.Combine(_folder, expected));
     }
 
     [Fact]
@@ -27,14 +28,6 @@ public sealed class TargetResolverTests : IDisposable
         Touch("B.slnx");
 
         TargetResolver.Resolve(null, _folder).Error!.ShouldContain("holds 2 solutions (A.sln, B.slnx). Say which one");
-    }
-
-    [Fact]
-    public void Given_a_folder_with_only_a_project_When_resolving_Then_the_project_is_used()
-    {
-        Touch("App.csproj");
-
-        TargetResolver.Resolve(".", _folder).Path.ShouldBe(Path.Combine(_folder, "App.csproj"));
     }
 
     [Fact]

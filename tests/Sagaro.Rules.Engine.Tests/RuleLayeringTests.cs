@@ -21,11 +21,9 @@ public sealed class RuleLayeringTests
     [Fact]
     public async Task Given_a_rule_with_an_id_beyond_SR0999_When_code_matches_Then_it_is_reported_with_that_id()
     {
-        TestHost host = new TestHost()
-            .WithRule(A.Rule().WithId("SR4999").Matching("System.DateTime.Now"))
-            .WithSource("Code.cs", "public class C { public System.DateTime M() => System.DateTime.Now; }");
+        RuleBuilder rule = A.Rule().WithId("SR4999").Matching("System.DateTime.Now");
 
-        Diagnostic diagnostic = (await host.DiagnosticsAsync(new SagaroRulesAnalyzer())).ShouldHaveSingleItem();
+        Diagnostic diagnostic = (await TestHost.DiagnoseAsync(rule, "public class C { public System.DateTime M() => System.DateTime.Now; }")).ShouldHaveSingleItem();
 
         diagnostic.Id.ShouldBe("SR4999");
     }

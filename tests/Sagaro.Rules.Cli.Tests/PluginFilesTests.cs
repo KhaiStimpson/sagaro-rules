@@ -6,7 +6,7 @@ namespace Sagaro.Rules.Cli.Tests;
 /// <summary>The Claude Code plugin (extensions/claude) and the repo's marketplace entry agree with the CLI they bundle.</summary>
 public sealed partial class PluginFilesTests
 {
-    private static readonly string Repo = FindRepo();
+    private static readonly string Repo = RepoFiles.Root;
     private static readonly string Plugin = Path.Combine(Repo, "extensions", "claude");
 
     [Fact]
@@ -90,19 +90,6 @@ public sealed partial class PluginFilesTests
     }
 
     private static JsonNode Read(string path) => JsonNode.Parse(File.ReadAllText(path))!;
-
-    private static string FindRepo()
-    {
-        for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "SagaroRules.sln")))
-            {
-                return dir.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("No SagaroRules.sln above the test output.");
-    }
 
     [GeneratedRegex(@"^dotnet ""\$\{CLAUDE_PLUGIN_ROOT\}/server/sagaro-rules\.dll"" hook ([a-z-]+)$")]
     private static partial Regex HookCommandRegex();

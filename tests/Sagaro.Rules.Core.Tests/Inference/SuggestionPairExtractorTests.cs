@@ -22,38 +22,30 @@ public sealed class SuggestionPairExtractorTests
         }
         """;
 
-    [Fact]
-    public void Given_a_suggestion_on_one_line_When_extracted_Then_the_pair_is_trimmed_to_the_differing_expression()
+    [Theory]
+    [InlineData("\n", 9, 9, "        if (customer.Name.IsBlank()) return false;\n", "string.IsNullOrWhiteSpace(customer.Name)", "customer.Name.IsBlank()")]
+    [InlineData("\n", 10, 10, "        if (items.Any()) return true;", "items.Count() > 0", "items.Any()")]
+    [InlineData("\r\n", 10, 10, "        if (items.Any()) return true;\r\n", "items.Count() > 0", "items.Any()")]
+    [InlineData("\n", 11, 12, "        ArgumentNullException.ThrowIfNull(customer);", "if (customer == null)\n            throw new ArgumentNullException(nameof(customer));", "ArgumentNullException.ThrowIfNull(customer);")]
+    public void Given_a_suggestion_on_lines_of_a_file_When_extracted_Then_the_pair_is_the_smallest_whole_code_that_differs(
+        string newLine, int startLine, int endLine, string suggestion, string before, string after)
     {
-        SuggestionPairResult result = SuggestionPairExtractor.FromFile(File, 9, 9, "        if (customer.Name.IsBlank()) return false;\n");
+        SuggestionPairResult result = SuggestionPairExtractor.FromFile(File.Replace("\n", newLine, StringComparison.Ordinal), startLine, endLine, suggestion);
 
         result.Status.ShouldBe(SuggestionPairStatus.Success);
-        (result.Before, result.After).ShouldBe(("string.IsNullOrWhiteSpace(customer.Name)", "customer.Name.IsBlank()"));
+        (result.Before, result.After).ShouldBe((before, after));
     }
 
-    [Fact]
-    public void Given_a_suggestion_that_keeps_the_receiver_When_extracted_Then_the_whole_expression_is_kept()
+    [Theory]
+    [InlineData("if (string.IsNullOrWhiteSpace(order.Title))", "if (order.Title.IsBlank())", "string.IsNullOrWhiteSpace(order.Title)", "order.Title.IsBlank()")]
+    [InlineData("await Task.Delay(100);", "await Task.Delay(200);", "Task.Delay(100)", "Task.Delay(200)")]
+    [InlineData("Log(message);", "Log(message, level);", "Log(message)", "Log(message, level)")]
+    public void Given_lines_without_the_file_When_extracted_Then_the_pair_is_still_trimmed(string beforeLines, string afterLines, string before, string after)
     {
-        SuggestionPairResult result = SuggestionPairExtractor.FromFile(File, 10, 10, "        if (items.Any()) return true;");
+        SuggestionPairResult result = SuggestionPairExtractor.FromSnippets(beforeLines, afterLines);
 
-        (result.Before, result.After).ShouldBe(("items.Count() > 0", "items.Any()"));
-    }
-
-    [Fact]
-    public void Given_a_suggestion_over_two_lines_When_extracted_Then_the_pair_is_the_differing_statement()
-    {
-        SuggestionPairResult result = SuggestionPairExtractor.FromFile(File, 11, 12, "        ArgumentNullException.ThrowIfNull(customer);");
-
-        result.Before.ShouldBe("if (customer == null)\n            throw new ArgumentNullException(nameof(customer));");
-        result.After.ShouldBe("ArgumentNullException.ThrowIfNull(customer);");
-    }
-
-    [Fact]
-    public void Given_a_file_with_windows_line_endings_When_extracted_Then_lines_are_counted_the_same()
-    {
-        SuggestionPairResult result = SuggestionPairExtractor.FromFile(File.Replace("\n", "\r\n", StringComparison.Ordinal), 10, 10, "        if (items.Any()) return true;\r\n");
-
-        (result.Before, result.After).ShouldBe(("items.Count() > 0", "items.Any()"));
+        result.Status.ShouldBe(SuggestionPairStatus.Success);
+        (result.Before, result.After).ShouldBe((before, after));
     }
 
     [Fact]
@@ -70,30 +62,6 @@ public sealed class SuggestionPairExtractorTests
         SuggestionPairResult result = SuggestionPairExtractor.FromFile(File, 40, 41, "x");
 
         result.Status.ShouldBe(SuggestionPairStatus.Invalid);
-        result.Error.ShouldNotBeNull();
-    }
-
-    [Fact]
-    public void Given_partial_lines_without_the_file_When_extracted_Then_the_pair_is_still_trimmed()
-    {
-        SuggestionPairResult result = SuggestionPairExtractor.FromSnippets("if (string.IsNullOrWhiteSpace(order.Title))", "if (order.Title.IsBlank())");
-
-        (result.Before, result.After).ShouldBe(("string.IsNullOrWhiteSpace(order.Title)", "order.Title.IsBlank()"));
-    }
-
-    [Fact]
-    public void Given_a_changed_literal_argument_When_extracted_Then_the_pair_is_the_enclosing_call()
-    {
-        SuggestionPairResult result = SuggestionPairExtractor.FromSnippets("await Task.Delay(100);", "await Task.Delay(200);");
-
-        (result.Before, result.After).ShouldBe(("Task.Delay(100)", "Task.Delay(200)"));
-    }
-
-    [Fact]
-    public void Given_an_added_argument_When_extracted_Then_the_pair_is_the_enclosing_call()
-    {
-        SuggestionPairResult result = SuggestionPairExtractor.FromSnippets("Log(message);", "Log(message, level);");
-
-        (result.Before, result.After).ShouldBe(("Log(message)", "Log(message, level)"));
+        result.Error.ShouldBe("Lines 40-41 are not in the file, which has 15 lines.");
     }
 }

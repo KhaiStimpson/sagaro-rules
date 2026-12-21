@@ -7,58 +7,38 @@ public sealed class RuleScopeTests
 {
     private const string UsesNow = "public class C { public System.DateTime M() => System.DateTime.Now; }";
 
-    private static TestHost HostWith(RuleBuilder rule) => new TestHost()
+    /// <summary>The rule's diagnostics in a project with one match in Code.cs and one in Generated\Api.cs.</summary>
+    private static Task<ImmutableArray<Diagnostic>> DiagnoseTwoFilesAsync(RuleBuilder rule) => new TestHost()
         .WithRule(rule)
         .WithSource("Code.cs", UsesNow)
-        .WithSource(@"Generated\Api.cs", UsesNow.Replace("class C", "class G", StringComparison.Ordinal));
+        .WithSource(@"Generated\Api.cs", UsesNow.Replace("class C", "class G", StringComparison.Ordinal))
+        .DiagnosticsAsync(new SagaroRulesAnalyzer());
 
     [Fact]
     public async Task Given_a_project_rule_excluding_generated_code_When_both_files_match_Then_only_the_included_file_is_reported()
     {
-        TestHost host = HostWith(A.Rule().InProject().Excluding("Generated/**"));
-
-        ImmutableArray<Diagnostic> diagnostics = await host.DiagnosticsAsync(new SagaroRulesAnalyzer());
+        ImmutableArray<Diagnostic> diagnostics = await DiagnoseTwoFilesAsync(A.Rule().InProject().Excluding("Generated/**"));
 
         diagnostics.ShouldHaveSingleItem().Location.SourceTree!.FilePath.ShouldEndWith("Code.cs");
     }
 
-    [Fact]
-    public async Task Given_a_repo_rule_including_only_another_folder_When_code_matches_Then_nothing_is_reported()
+    [Theory]
+    [InlineData("tests/**", 0)]
+    [InlineData("src/Test/**", 2)]
+    public async Task Given_a_repo_rule_including_a_folder_When_both_files_match_Then_they_are_reported_only_if_inside_it(string include, int reported)
     {
-        TestHost host = HostWith(A.Rule().InRepo().Including("tests/**"));
+        ImmutableArray<Diagnostic> diagnostics = await DiagnoseTwoFilesAsync(A.Rule().InRepo().Including(include));
 
-        ImmutableArray<Diagnostic> diagnostics = await host.DiagnosticsAsync(new SagaroRulesAnalyzer());
-
-        diagnostics.ShouldBeEmpty();
+        diagnostics.Length.ShouldBe(reported);
     }
 
-    [Fact]
-    public async Task Given_a_repo_rule_including_the_project_folder_When_code_matches_Then_both_files_are_reported()
+    [Theory]
+    [InlineData("Contoso.Domain*", 0)]
+    [InlineData("Te?t", 2)]
+    public async Task Given_a_rule_for_named_projects_When_both_files_match_Then_they_are_reported_only_if_the_project_is_named(string project, int reported)
     {
-        TestHost host = HostWith(A.Rule().InRepo().Including("src/Test/**"));
+        ImmutableArray<Diagnostic> diagnostics = await DiagnoseTwoFilesAsync(A.Rule().InProjects(project));
 
-        ImmutableArray<Diagnostic> diagnostics = await host.DiagnosticsAsync(new SagaroRulesAnalyzer());
-
-        diagnostics.Length.ShouldBe(2);
-    }
-
-    [Fact]
-    public async Task Given_a_rule_for_other_projects_When_code_matches_Then_nothing_is_reported()
-    {
-        TestHost host = HostWith(A.Rule().InProjects("Contoso.Domain*"));
-
-        ImmutableArray<Diagnostic> diagnostics = await host.DiagnosticsAsync(new SagaroRulesAnalyzer());
-
-        diagnostics.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task Given_a_rule_for_this_project_When_code_matches_Then_it_is_reported()
-    {
-        TestHost host = HostWith(A.Rule().InProjects("Te?t"));
-
-        ImmutableArray<Diagnostic> diagnostics = await host.DiagnosticsAsync(new SagaroRulesAnalyzer());
-
-        diagnostics.Length.ShouldBe(2);
+        diagnostics.Length.ShouldBe(reported);
     }
 }

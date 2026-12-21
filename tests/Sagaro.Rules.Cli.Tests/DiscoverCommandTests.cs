@@ -4,7 +4,7 @@ using Sagaro.Rules.Cli.Tests.Infrastructure;
 namespace Sagaro.Rules.Cli.Tests;
 
 [Trait("Category", "Integration")]
-public sealed class DiscoverCommandTests
+public sealed class DiscoverCommandTests(SharedShop shop) : IClassFixture<SharedShop>
 {
     private static async Task<string> FirstSuggestionIdAsync(FixtureRepo repo)
     {
@@ -16,9 +16,7 @@ public sealed class DiscoverCommandTests
     [Fact]
     public async Task Given_a_dominant_form_When_discovering_Then_the_inconsistency_is_suggested()
     {
-        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
-
-        CliResult result = await SagaroCli.RunAsync(repo.Root, "discover");
+        CliResult result = await SagaroCli.RunAsync(shop.Repo.Root, "discover");
 
         result.ExitCode.ShouldBe(ExitCodes.Ok, result.ToString());
         result.Output.ShouldContain("string.Empty");
@@ -55,9 +53,7 @@ public sealed class DiscoverCommandTests
     [Fact]
     public async Task Given_an_unknown_id_When_dismissing_Then_it_is_a_usage_error()
     {
-        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
-
-        CliResult result = await SagaroCli.RunAsync(repo.Root, "discover", "--dismiss", "inconsistency-0000000000000000");
+        CliResult result = await SagaroCli.RunAsync(shop.Repo.Root, "discover", "--dismiss", "inconsistency-0000000000000000");
 
         result.ExitCode.ShouldBe(ExitCodes.UsageError);
         result.Error.ShouldContain("There's no suggestion with id inconsistency-0000000000000000.");

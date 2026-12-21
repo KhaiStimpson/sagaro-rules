@@ -1,5 +1,6 @@
 using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Matching;
+using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Core.Tests;
 
@@ -10,88 +11,32 @@ public sealed class CompiledRuleSetTests
     [Fact]
     public void Given_valid_rules_When_compiled_Then_each_is_in_the_set_with_its_pattern()
     {
-        CompiledRuleSet set = SetOf(A.Rule().WithId("SR0001"), A.Rule().WithId("SR0002").Matching("new System.Net.Http.HttpClient()"));
+        CompiledRuleSet set = SetOf(
+            A.Rule().WithId("SR0001"),
+            A.Rule().WithId("SR0002").Matching("new System.Net.Http.HttpClient()"),
+            A.Rule().WithId("SR0003").Matching("if ($x$ == null) throw new System.ArgumentNullException();"),
+            A.Rule().WithId("SR0004").Matching("[System.Obsolete]"));
 
         set.Errors.ShouldBeEmpty();
-        set.Rules.Select(r => r.Pattern!.Kind).ShouldBe([PatternRootKind.MemberAccess, PatternRootKind.ObjectCreation]);
+        set.Rules.Select(r => r.Pattern!.Kind).ShouldBe([PatternRootKind.MemberAccess, PatternRootKind.ObjectCreation, PatternRootKind.Statement, PatternRootKind.Attribute]);
     }
 
-    [Fact]
-    public void Given_a_match_that_is_not_valid_csharp_When_compiled_Then_the_error_has_the_parser_message_and_column()
+    [Theory]
+    [InlineData("match: string.IsNullOrWhiteSpace($value:string$", 2, "'match' isn't valid C#: ) expected (column 41). Write it as code you could paste into a method, with $name$ placeholders, e.g. string.IsNullOrWhiteSpace($value:string$).")]
+    [InlineData("title: Broken\nmatch: System.DateTime.Now +", 3, "'match' isn't valid C#: Expected expression (column 22). Write it as code you could paste into a method, with $name$ placeholders, e.g. string.IsNullOrWhiteSpace($value:string$).")]
+    [InlineData("match: $a$ + $b$", 2, "'match' ($a$ + $b$) is only placeholders and an operator, so it would match every AddExpression. Give it a fixed part: a method call, member access, 'new' expression, name or literal, e.g. $source$.Count() > 0.")]
+    [InlineData("match: $t$.Wait();\nreplace: $t$.GetAwaiter().GetResult()", 3, "'replace' must be one statement, like 'match' (end it with ';'), e.g. System.ArgumentNullException.ThrowIfNull($x$);")]
+    [InlineData("match: string.IsNullOrWhiteSpace($value:string$)\nreplace: $value$.IsBlank(", 3, "'replace' isn't valid C#: ) expected (column 17). Write the code that replaces each match, using the placeholders from 'match', e.g. $value$.IsBlank().")]
+    [InlineData("match: string.IsNullOrWhiteSpace($value:string$)\nreplace: $text$.IsBlank()", 3, "'replace' uses $text$, but 'match' doesn't bind it, so there's nothing to fill it with ('match' binds $value$). Use a placeholder from 'match', or add $text$ to 'match'.")]
+    [InlineData("match: System.DateTime.Now\nmessage: Don't call $what$", 3, "'message' uses $what$, but 'match' doesn't bind it, so there's nothing to fill it with ('match' has no placeholders). Use a placeholder from 'match', or add $what$ to 'match'.")]
+    public void Given_a_rule_that_cannot_compile_When_compiled_Then_the_error_says_why_and_points_at_the_line(string yaml, int line, string message)
     {
-        CompiledRuleSet set = SetOf(A.Rule().Matching("string.IsNullOrWhiteSpace($value:string$"));
+        CompiledRuleSet set = CompiledRuleSet.Create([new RuleFile(TestPaths.RepoRules + "SR0001-rule.yaml", $"id: SR0001\n{yaml}\n")]);
 
         set.Rules.ShouldBeEmpty();
-        set.Errors.ShouldHaveSingleItem().Message.ShouldStartWith("'match' isn't valid C#: ) expected (column 41).");
-    }
-
-    [Fact]
-    public void Given_a_match_that_is_not_valid_csharp_When_compiled_Then_the_error_points_at_the_match_line()
-    {
-        CompiledRuleSet set = SetOf(A.Rule().WithTitle("Broken").Matching("System.DateTime.Now +"));
-
-        set.Errors.ShouldHaveSingleItem().Line.ShouldBe(3);
-    }
-
-    [Fact]
-    public void Given_a_statement_match_When_compiled_Then_it_compiles_as_a_statement_pattern()
-    {
-        CompiledRuleSet set = SetOf(A.Rule().Matching("if ($x$ == null) throw new System.ArgumentNullException();"));
-
-        set.Errors.ShouldBeEmpty();
-        set.Rules.ShouldHaveSingleItem().Pattern!.Kind.ShouldBe(PatternRootKind.Statement);
-    }
-
-    [Fact]
-    public void Given_an_attribute_match_When_compiled_Then_it_compiles_as_an_attribute_pattern()
-    {
-        CompiledRuleSet set = SetOf(A.Rule().Matching("[System.Obsolete]"));
-
-        set.Errors.ShouldBeEmpty();
-        set.Rules.ShouldHaveSingleItem().Pattern!.Kind.ShouldBe(PatternRootKind.Attribute);
-    }
-
-    [Fact]
-    public void Given_a_statement_match_with_an_expression_replace_When_compiled_Then_it_says_the_replace_must_be_a_statement()
-    {
-        CompiledRuleSet set = SetOf(A.Rule().Matching("$t$.Wait();").ReplacingWith("$t$.GetAwaiter().GetResult()"));
-
-        set.Errors.ShouldHaveSingleItem().Message.ShouldStartWith("'replace' must be one statement, like 'match'");
-    }
-
-    [Fact]
-    public void Given_a_match_with_an_unsupported_root_When_compiled_Then_it_names_the_kind_and_what_is_supported()
-    {
-        CompiledRuleSet set = SetOf(A.Rule().Matching("$a$ + $b$"));
-
-        set.Errors.ShouldHaveSingleItem().Message.ShouldBe(
-            "'match' ($a$ + $b$) is only placeholders and an operator, so it would match every AddExpression. Give it a fixed part: a method call, member access, 'new' expression, name or literal, e.g. $source$.Count() > 0.");
-    }
-
-    [Fact]
-    public void Given_a_replace_that_uses_an_unbound_placeholder_When_compiled_Then_it_names_the_placeholder_and_the_bound_ones()
-    {
-        CompiledRuleSet set = SetOf(A.Rule().Matching("string.IsNullOrWhiteSpace($value:string$)").ReplacingWith("$text$.IsBlank()"));
-
-        set.Rules.ShouldBeEmpty();
-        set.Errors.ShouldHaveSingleItem().Message.ShouldBe(
-            "'replace' uses $text$, but 'match' doesn't bind it, so there's nothing to fill it with ('match' binds $value$). Use a placeholder from 'match', or add $text$ to 'match'.");
-    }
-
-    [Fact]
-    public void Given_a_message_that_uses_an_unbound_placeholder_When_compiled_Then_it_is_an_error()
-    {
-        CompiledRuleSet set = SetOf(A.Rule().WithMessage("Don't call $what$"));
-
-        set.Errors.ShouldHaveSingleItem().Message.ShouldStartWith("'message' uses $what$, but 'match' doesn't bind it, so there's nothing to fill it with ('match' has no placeholders).");
-    }
-
-    [Fact]
-    public void Given_a_replace_that_is_not_valid_csharp_When_compiled_Then_the_error_has_the_parser_message_and_column()
-    {
-        CompiledRuleSet set = SetOf(A.Rule().Matching("string.IsNullOrWhiteSpace($value:string$)").ReplacingWith("$value$.IsBlank("));
-
-        set.Errors.ShouldHaveSingleItem().Message.ShouldStartWith("'replace' isn't valid C#: ) expected (column 17).");
+        RuleLoadError error = set.Errors.ShouldHaveSingleItem();
+        error.Message.ShouldBe(message);
+        error.Line.ShouldBe(line);
     }
 
     [Fact]

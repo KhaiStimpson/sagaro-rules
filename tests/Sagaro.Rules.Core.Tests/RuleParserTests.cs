@@ -10,38 +10,12 @@ public sealed class RuleParserTests
     private static RuleParseResult Parse(string yaml) => RuleParser.Parse(Path, yaml);
 
     [Fact]
-    public void Given_a_replace_rule_file_When_parsed_Then_every_field_is_read()
-    {
-        RuleFile file = A.Rule()
-            .WithId("SR0001")
-            .WithTitle("Use IsBlank()")
-            .WithSeverity("error")
-            .WithMessage("Use $value$.IsBlank()")
-            .Matching("string.IsNullOrWhiteSpace($value:string$)")
-            .ReplacingWith("$value$.IsBlank()")
-            .WithUsing("Contoso.Extensions")
-            .ToRuleFile();
-
-        RuleParseResult result = RuleParser.Parse(file.Path, file.Text);
-
-        result.Errors.ShouldBeEmpty();
-        Rule rule = result.Rule.ShouldNotBeNull();
-        rule.Id.ShouldBe("SR0001");
-        rule.Title.ShouldBe("Use IsBlank()");
-        rule.DiagnosticSeverity.ShouldBe(DiagnosticSeverity.Error);
-        rule.Message.ShouldBe("Use $value$.IsBlank()");
-        rule.Match.ShouldBe("string.IsNullOrWhiteSpace($value:string$)");
-        rule.Replace.ShouldBe("$value$.IsBlank()");
-        rule.Usings.ShouldBe(["Contoso.Extensions"]);
-    }
-
-    [Fact]
     public void Given_the_full_v1_example_from_the_spec_When_parsed_Then_every_section_is_read()
     {
         string yaml = """
             id: SR0001                     # required, SR0001–SR4999
             title: Use IsBlank() instead of string.IsNullOrWhiteSpace   # defaults to the id
-            severity: warning              # error | warning | info | hidden (default warning)
+            severity: error                # error | warning | info | hidden (default warning)
             message: "Use $value$.IsBlank()"   # optional
             enabled: true
             helpUrl: https://example.com/SR0001  # optional
@@ -67,8 +41,14 @@ public sealed class RuleParserTests
 
         result.Errors.ShouldBeEmpty();
         Rule rule = result.Rule.ShouldNotBeNull();
+        rule.Id.ShouldBe("SR0001");
         rule.Title.ShouldBe("Use IsBlank() instead of string.IsNullOrWhiteSpace");
+        rule.DiagnosticSeverity.ShouldBe(DiagnosticSeverity.Error);
+        rule.Message.ShouldBe("Use $value$.IsBlank()");
         rule.HelpUrl.ShouldBe("https://example.com/SR0001");
+        rule.Match.ShouldBe("string.IsNullOrWhiteSpace($value:string$)");
+        rule.Replace.ShouldBe("$value$.IsBlank()");
+        rule.Usings.ShouldBe(["Contoso.Orders.Extensions"]);
         rule.Examples.ShouldNotBeNull().Bad.ShouldBe("if (string.IsNullOrWhiteSpace(name)) return;\n");
         rule.Examples.Good.ShouldBe("if (name.IsBlank()) return;\n");
         rule.Scope.ShouldNotBeNull().Include.ShouldBe(["src/**"]);
@@ -124,45 +104,18 @@ public sealed class RuleParserTests
         result.Rule.ShouldNotBeNull().Title.ShouldBe("SR0007");
     }
 
-    [Fact]
-    public void Given_a_hash_inside_quotes_When_parsed_Then_it_is_kept_and_a_trailing_comment_is_dropped()
+    [Theory]
+    [InlineData("\"System.DateTime.Now\" # a comment", "System.DateTime.Now")]
+    [InlineData("\"Use C# time\"", "Use C# time")]
+    [InlineData("Don't use DateTime.Now # why: tests", "Don't use DateTime.Now")]
+    [InlineData("\"Say \\\"no\\\" to C:\\\\temp\"", "Say \"no\" to C:\\temp")]
+    [InlineData("|-\n  System.DateTime.Now", "System.DateTime.Now")]
+    public void Given_a_quoted_commented_or_block_value_When_parsed_Then_only_the_text_is_kept(string value, string expected)
     {
-        string yaml = "id: SR0001\nmatch: \"System.DateTime.Now\" # a comment\nmessage: \"Use C# time\"\n";
+        RuleParseResult result = Parse($"id: SR0001\nmatch: System.DateTime.Now\ntitle: {value}\n");
 
-        RuleParseResult result = Parse(yaml);
-
-        result.Rule.ShouldNotBeNull().Match.ShouldBe("System.DateTime.Now");
-        result.Rule.Message.ShouldBe("Use C# time");
-    }
-
-    [Fact]
-    public void Given_a_plain_title_with_an_apostrophe_and_a_comment_When_parsed_Then_the_comment_is_dropped()
-    {
-        string yaml = "id: SR0001\ntitle: Don't use DateTime.Now # why: tests\nmatch: System.DateTime.Now\n";
-
-        RuleParseResult result = Parse(yaml);
-
-        result.Rule.ShouldNotBeNull().Title.ShouldBe("Don't use DateTime.Now");
-    }
-
-    [Fact]
-    public void Given_double_quoted_escapes_When_parsed_Then_they_are_unescaped()
-    {
-        string yaml = "id: SR0001\nmatch: System.DateTime.Now\nmessage: \"Say \\\"no\\\" to C:\\\\temp\"\n";
-
-        RuleParseResult result = Parse(yaml);
-
-        result.Rule.ShouldNotBeNull().Message.ShouldBe("Say \"no\" to C:\\temp");
-    }
-
-    [Fact]
-    public void Given_a_strip_block_scalar_When_parsed_Then_it_has_no_final_newline()
-    {
-        string yaml = "id: SR0001\nmatch: |-\n  System.DateTime.Now\n";
-
-        RuleParseResult result = Parse(yaml);
-
-        result.Rule.ShouldNotBeNull().Match.ShouldBe("System.DateTime.Now");
+        result.Errors.ShouldBeEmpty();
+        result.Rule.ShouldNotBeNull().Title.ShouldBe(expected);
     }
 
     [Fact]
@@ -176,16 +129,6 @@ public sealed class RuleParserTests
     }
 
     [Fact]
-    public void Given_an_unknown_severity_When_parsed_Then_it_is_an_error_listing_the_valid_ones()
-    {
-        RuleFile file = A.Rule().WithSeverity("loud").ToRuleFile();
-
-        RuleParseResult result = RuleParser.Parse(file.Path, file.Text);
-
-        result.Errors.ShouldHaveSingleItem().Message.ShouldBe("Unknown severity 'loud'. Use error, warning, info or hidden.");
-    }
-
-    [Fact]
     public void Given_a_file_without_an_id_When_parsed_Then_there_is_no_rule_and_an_error_saying_how_to_add_one()
     {
         RuleParseResult result = Parse("match: System.DateTime.Now\n");
@@ -194,51 +137,43 @@ public sealed class RuleParserTests
         result.Errors.ShouldHaveSingleItem().Message.ShouldContain("Add a line like 'id: SR0001'");
     }
 
-    [Fact]
-    public void Given_an_unknown_key_When_parsed_Then_it_is_a_warning_and_the_rule_still_loads()
+    [Theory]
+    [InlineData("match: System.DateTime.Now\nseverity: loud", 3, "Unknown severity 'loud'. Use error, warning, info or hidden.")]
+    [InlineData("match: System.DateTime.Now\nenabled: maybe", 3, "'enabled' must be true or false, not 'maybe'.")]
+    [InlineData("title: Nothing", 1, "This rule has nothing to check. Add one of 'match' (a C# pattern), 'require' or 'forbid'.")]
+    [InlineData("match: System.DateTime.Now\nforbid:\n  namespaces: [System.Data]", 3, "This rule has both 'match' and 'forbid', but a rule checks one thing. Keep one of them and move the other into its own rule file.")]
+    [InlineData("require:\n  on: struct\n  anyAttribute: [System.ObsoleteAttribute]", 3, "'require.on' must be class or method, not 'struct'.")]
+    [InlineData("forbid:\n  namespaces: []", 2, "'forbid' needs at least one namespace under 'namespaces', e.g. namespaces: [Microsoft.EntityFrameworkCore].")]
+    [InlineData("match: \"System.DateTime.Now", 2, "Line 2 has a quote that isn't closed. Close it on the same line, or use a | block for text over several lines.")]
+    [InlineData("match: System.DateTime.Now\ntitle: Rule: no Now", 3, "Line 3: a value that contains ': ' must be quoted. Put the value in double quotes.")]
+    [InlineData("match: System.DateTime.Now\nmatch: System.DateTime.UtcNow", 3, "Key 'match' appears twice. Keep one of them.")]
+    [InlineData("match: System.DateTime.Now\nusings:\n\t- System", 4, "Line 4 is indented with a tab. YAML only allows spaces; indent with two spaces.")]
+    [InlineData("match: System.DateTime.Now\nscope:\n  include:\n    deeper:\n      x: y", 5, "Line 5 nests a third level. Rule files allow one level of nesting (e.g. scope: then include:).")]
+    public void Given_an_invalid_rule_When_parsed_Then_the_error_says_what_to_change_and_where(string yaml, int line, string message)
     {
-        RuleFile file = A.Rule().WithLine("colour: red").ToRuleFile();
+        RuleParseResult result = Parse($"id: SR0001\n{yaml}\n");
 
-        RuleParseResult result = RuleParser.Parse(file.Path, file.Text);
+        RuleLoadError error = result.Errors.ShouldHaveSingleItem();
+        error.Message.ShouldBe(message);
+        error.Line.ShouldBe(line);
+        error.IsWarning.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("colour: red", 3, "Unknown key 'colour' is ignored; the rule still loads. Known keys: id, title, severity, message, enabled, helpUrl, match, replace, usings, examples, scope, require, forbid.")]
+    [InlineData("helpurl: https://wiki/SR0001", 3, "Unknown key 'helpurl' is ignored; the rule still loads. Did you mean 'helpUrl'?")]
+    [InlineData("scope:\n  includes: [\"src/**\"]", 4, "Unknown key 'scope.includes' is ignored; the rule still loads. Did you mean 'scope.include'?")]
+    [InlineData("helpUrl: wiki/SR0001", 3, "'helpUrl' must be an absolute http(s) link, e.g. https://wiki.contoso.com/SR0001. The default help link is used instead.")]
+    public void Given_a_harmless_mistake_When_parsed_Then_it_is_a_warning_and_the_rule_still_loads(string yaml, int line, string message)
+    {
+        RuleParseResult result = Parse($"id: SR0001\nmatch: System.DateTime.Now\n{yaml}\n");
 
         RuleLoadError warning = result.Errors.ShouldHaveSingleItem();
+        warning.Message.ShouldBe(message);
+        warning.Line.ShouldBe(line);
         warning.IsWarning.ShouldBeTrue();
-        warning.Message.ShouldStartWith("Unknown key 'colour' is ignored; the rule still loads.");
         result.HasFatalErrors.ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Given_a_misspelt_key_When_parsed_Then_the_warning_suggests_the_right_one()
-    {
-        RuleFile file = A.Rule().WithLine("helpurl: https://wiki/SR0001").ToRuleFile();
-
-        RuleParseResult result = RuleParser.Parse(file.Path, file.Text);
-
-        result.Errors.ShouldHaveSingleItem().Message.ShouldEndWith("Did you mean 'helpUrl'?");
-    }
-
-    [Fact]
-    public void Given_an_unknown_key_in_a_section_When_parsed_Then_the_warning_names_the_section()
-    {
-        RuleParseResult result = Parse("id: SR0001\nmatch: System.DateTime.Now\nscope:\n  includes: [\"src/**\"]\n");
-
-        result.Errors.ShouldHaveSingleItem().Message.ShouldContain("Unknown key 'scope.includes'");
-    }
-
-    [Fact]
-    public void Given_an_unknown_key_When_parsed_Then_the_problem_points_at_its_line()
-    {
-        RuleParseResult result = Parse("id: SR0001\nmatch: System.DateTime.Now\ncolour: red\n");
-
-        result.Errors.ShouldHaveSingleItem().Line.ShouldBe(3);
-    }
-
-    [Fact]
-    public void Given_a_rule_with_neither_match_require_nor_forbid_When_parsed_Then_it_says_to_add_one()
-    {
-        RuleParseResult result = Parse("id: SR0001\ntitle: Nothing\n");
-
-        result.Errors.ShouldHaveSingleItem().Message.ShouldBe("This rule has nothing to check. Add one of 'match' (a C# pattern), 'require' or 'forbid'.");
+        result.Rule.ShouldNotBeNull().HelpUrl.ShouldBeNull();
     }
 
     [Fact]
@@ -247,26 +182,6 @@ public sealed class RuleParserTests
         RuleParseResult result = Parse("id: SR0001\nenabled: false\n");
 
         result.Errors.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void Given_a_rule_with_both_match_and_forbid_When_parsed_Then_it_says_a_rule_checks_one_thing()
-    {
-        RuleFile file = A.Rule().WithLine("forbid:\n  namespaces: [System.Data]").ToRuleFile();
-
-        RuleParseResult result = RuleParser.Parse(file.Path, file.Text);
-
-        result.Errors.ShouldHaveSingleItem().Message.ShouldStartWith("This rule has both 'match' and 'forbid', but a rule checks one thing.");
-    }
-
-    [Fact]
-    public void Given_enabled_that_is_not_a_boolean_When_parsed_Then_it_is_an_error()
-    {
-        RuleFile file = A.Rule().WithLine("enabled: maybe").ToRuleFile();
-
-        RuleParseResult result = RuleParser.Parse(file.Path, file.Text);
-
-        result.Errors.ShouldHaveSingleItem().Message.ShouldBe("'enabled' must be true or false, not 'maybe'.");
     }
 
     [Theory]
@@ -283,76 +198,5 @@ public sealed class RuleParserTests
         string message = result.Errors.ShouldHaveSingleItem().Message;
         message.ShouldContain($"The glob '{glob}' in 'scope.include' can't be used: {why}");
         message.ShouldContain("relative to the folder that holds .sagaro/");
-    }
-
-    [Fact]
-    public void Given_a_require_rule_on_something_other_than_class_or_method_When_parsed_Then_it_is_an_error()
-    {
-        RuleFile file = A.Rule().Requiring("struct", "System.ObsoleteAttribute").ToRuleFile();
-
-        RuleParseResult result = RuleParser.Parse(file.Path, file.Text);
-
-        result.Errors.ShouldHaveSingleItem().Message.ShouldBe("'require.on' must be class or method, not 'struct'.");
-    }
-
-    [Fact]
-    public void Given_a_forbid_rule_without_namespaces_When_parsed_Then_it_is_an_error()
-    {
-        RuleParseResult result = Parse("id: SR0001\nforbid:\n  namespaces: []\n");
-
-        result.Errors.ShouldHaveSingleItem().Message.ShouldStartWith("'forbid' needs at least one namespace");
-    }
-
-    [Fact]
-    public void Given_a_relative_help_url_When_parsed_Then_it_is_a_warning_and_dropped()
-    {
-        RuleFile file = A.Rule().WithHelpUrl("wiki/SR0001").ToRuleFile();
-
-        RuleParseResult result = RuleParser.Parse(file.Path, file.Text);
-
-        result.Errors.ShouldHaveSingleItem().IsWarning.ShouldBeTrue();
-        result.Rule.ShouldNotBeNull().HelpUrl.ShouldBeNull();
-    }
-
-    [Fact]
-    public void Given_an_unclosed_quote_When_parsed_Then_it_is_an_error_on_that_line()
-    {
-        RuleParseResult result = Parse("id: SR0001\nmatch: \"System.DateTime.Now\n");
-
-        RuleLoadError error = result.Errors.ShouldHaveSingleItem();
-        error.Message.ShouldStartWith("Line 2 has a quote that isn't closed.");
-        error.Line.ShouldBe(2);
-    }
-
-    [Fact]
-    public void Given_a_line_indented_with_a_tab_When_parsed_Then_it_says_to_use_spaces()
-    {
-        RuleParseResult result = Parse("id: SR0001\nmatch: System.DateTime.Now\nusings:\n\t- System\n");
-
-        result.Errors.ShouldContain(e => e.Message.Contains("indented with a tab", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void Given_a_plain_value_containing_a_colon_and_space_When_parsed_Then_it_says_to_quote_it()
-    {
-        RuleParseResult result = Parse("id: SR0001\nmatch: System.DateTime.Now\ntitle: Rule: no Now\n");
-
-        result.Errors.ShouldHaveSingleItem().Message.ShouldContain("must be quoted");
-    }
-
-    [Fact]
-    public void Given_the_same_key_twice_When_parsed_Then_it_is_an_error()
-    {
-        RuleParseResult result = Parse("id: SR0001\nmatch: System.DateTime.Now\nmatch: System.DateTime.UtcNow\n");
-
-        result.Errors.ShouldHaveSingleItem().Message.ShouldBe("Key 'match' appears twice. Keep one of them.");
-    }
-
-    [Fact]
-    public void Given_a_third_level_of_nesting_When_parsed_Then_it_says_one_level_is_allowed()
-    {
-        RuleParseResult result = Parse("id: SR0001\nmatch: System.DateTime.Now\nscope:\n  include:\n    deeper:\n      x: y\n");
-
-        result.Errors.ShouldContain(e => e.Message.Contains("one level of nesting", StringComparison.Ordinal));
     }
 }

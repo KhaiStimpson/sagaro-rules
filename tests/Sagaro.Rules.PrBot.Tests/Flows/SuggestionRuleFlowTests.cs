@@ -13,7 +13,7 @@ public sealed class SuggestionRuleFlowTests
     private const string Event = "pull_request_review_comment";
 
     [Fact]
-    public async Task Given_a_suggestion_with_rule_replace_When_delivered_Then_the_rule_replaces_the_old_call_with_the_suggested_one()
+    public async Task Given_a_suggestion_with_rule_replace_When_delivered_Then_the_committed_rule_replaces_the_old_call_with_the_suggested_one()
     {
         await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
 
@@ -21,26 +21,8 @@ public sealed class SuggestionRuleFlowTests
 
         Rule rule = bot.GitHub.CommittedRule();
         (rule.Match, rule.Replace).ShouldBe(("string.IsNullOrWhiteSpace($value$)", "$value$.IsBlank()"));
-    }
-
-    [Fact]
-    public async Task Given_a_suggestion_with_rule_replace_When_delivered_Then_the_rule_examples_are_the_before_and_after_code()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.SuggestionRule));
-
-        RuleExamples examples = bot.GitHub.CommittedRule().Examples.ShouldNotBeNull();
+        RuleExamples examples = rule.Examples.ShouldNotBeNull();
         (examples.Bad, examples.Good).ShouldBe(("string.IsNullOrWhiteSpace(customer.Name)", "customer.Name.IsBlank()"));
-    }
-
-    [Fact]
-    public async Task Given_a_suggestion_with_rule_replace_When_delivered_Then_the_rule_file_compiles()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.SuggestionRule));
-
         bot.GitHub.Commits().ShouldHaveSingleItem().ShouldCompile();
     }
 
@@ -58,7 +40,7 @@ public sealed class SuggestionRuleFlowTests
     }
 
     [Fact]
-    public async Task Given_a_suggestion_with_rule_replace_When_delivered_Then_the_pr_body_says_what_it_replaces_first()
+    public async Task Given_a_suggestion_with_rule_replace_When_delivered_Then_the_pr_and_the_reply_say_what_it_replaces()
     {
         await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
 
@@ -67,15 +49,6 @@ public sealed class SuggestionRuleFlowTests
         string body = bot.GitHub.OpenedPullRequests().ShouldHaveSingleItem().Body;
         body.ShouldStartWith("**SR0003 replaces `string.IsNullOrWhiteSpace($value$)` with `$value$.IsBlank()`** (warning, with a code fix).");
         body.ShouldEndWith("Created by Sagaro Rules from a review comment by `bob`.\n");
-    }
-
-    [Fact]
-    public async Task Given_a_suggestion_with_rule_replace_When_delivered_Then_the_reply_links_the_pr()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.SuggestionRule));
-
         bot.GitHub.Replies().ShouldHaveSingleItem().ShouldBe(
             "Opened #43: **SR0003** replaces `string.IsNullOrWhiteSpace($value$)` with `$value$.IsBlank()`, with a code fix.");
     }
@@ -105,25 +78,17 @@ public sealed class SuggestionRuleFlowTests
         bot.GitHub.Activity.ShouldBeEmpty();
     }
 
-    [Fact]
-    public async Task Given_rule_replace_without_a_suggestion_block_When_delivered_Then_the_bot_asks_for_one()
+    [Theory]
+    [InlineData("/rule replace",
+        "`/rule replace` needs a suggestion block to take the replacement from. Add one with the code you want instead, or use `/rule warn \"message\"` to flag the code without a fix.")]
+    [InlineData("```suggestion\n        if (string.IsNullOrWhiteSpace(customer.Name))\n```\n/rule replace",
+        "I couldn't make a rule from this suggestion: The suggestion doesn't change the code.")]
+    public async Task Given_rule_replace_without_a_usable_suggestion_When_delivered_Then_the_bot_says_what_is_wrong(string body, string reply)
     {
         await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
 
-        await bot.ReplayAsync(Event, JsonPayload.From(PayloadFiles.SuggestionRule).With("comment.body", "/rule replace").ToString());
+        await bot.ReplayAsync(Event, JsonPayload.From(PayloadFiles.SuggestionRule).With("comment.body", body).ToString());
 
-        bot.GitHub.Replies().ShouldHaveSingleItem().ShouldStartWith("`/rule replace` needs a suggestion block");
-    }
-
-    [Fact]
-    public async Task Given_a_suggestion_that_changes_nothing_When_delivered_Then_the_bot_explains_why_there_is_no_rule()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        await bot.ReplayAsync(Event, JsonPayload.From(PayloadFiles.SuggestionRule)
-            .With("comment.body", "```suggestion\n        if (string.IsNullOrWhiteSpace(customer.Name))\n```\n/rule replace")
-            .ToString());
-
-        bot.GitHub.Replies().ShouldHaveSingleItem().ShouldBe("I couldn't make a rule from this suggestion: The suggestion doesn't change the code.");
+        bot.GitHub.Replies().ShouldHaveSingleItem().ShouldBe(reply);
     }
 }

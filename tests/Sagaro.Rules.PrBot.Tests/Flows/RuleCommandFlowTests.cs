@@ -11,7 +11,7 @@ public sealed class RuleCommandFlowTests
     private const string MainTip = "7d2b4f6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c";
 
     [Fact]
-    public async Task Given_a_rule_command_When_delivered_Then_a_branch_named_after_the_new_rule_is_created_from_the_base_tip()
+    public async Task Given_a_rule_command_When_delivered_Then_a_rule_file_that_bans_the_static_member_is_committed_to_a_new_branch()
     {
         await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
 
@@ -19,42 +19,16 @@ public sealed class RuleCommandFlowTests
 
         FakeGitHubActivity branch = bot.GitHub.ActivityOf(FakeGitHubActivityKind.BranchCreated).ShouldHaveSingleItem();
         (branch.Branch, branch.Sha).ShouldBe(("sagaro-rules/SR0003-use-iclock-instead-of-datetime-now-so-te", MainTip));
-    }
-
-    [Fact]
-    public async Task Given_a_rule_command_When_delivered_Then_the_rule_file_goes_in_the_repo_rules_folder()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.RuleCommand));
-
-        bot.GitHub.Commits().ShouldHaveSingleItem().Path.ShouldBe(".sagaro/rules/SR0003-use-iclock-instead-of-datetime-now-so-te.yaml");
-    }
-
-    [Fact]
-    public async Task Given_a_rule_command_When_delivered_Then_the_rule_bans_the_static_member_with_the_command_severity_and_message()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.RuleCommand));
-
+        FakeGitHubActivity commit = bot.GitHub.Commits().ShouldHaveSingleItem();
+        commit.Path.ShouldBe(".sagaro/rules/SR0003-use-iclock-instead-of-datetime-now-so-te.yaml");
+        commit.ShouldCompile();
         Rule rule = bot.GitHub.CommittedRule();
         (rule.Id, rule.Match, rule.Replace, rule.Severity, rule.Message).ShouldBe(
             ("SR0003", "System.DateTime.Now", (string?)null, "warning", "Use IClock instead of DateTime.Now, so tests can control time."));
     }
 
     [Fact]
-    public async Task Given_a_rule_command_When_delivered_Then_the_rule_file_compiles()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.RuleCommand));
-
-        bot.GitHub.Commits().ShouldHaveSingleItem().ShouldCompile();
-    }
-
-    [Fact]
-    public async Task Given_a_rule_command_When_delivered_Then_a_pr_into_the_base_branch_is_titled_after_the_rule()
+    public async Task Given_a_rule_command_When_delivered_Then_the_pr_says_what_the_rule_flags_first_and_credits_the_reviewer_without_a_mention()
     {
         await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
 
@@ -62,45 +36,15 @@ public sealed class RuleCommandFlowTests
 
         PullRequestInfo pull = bot.GitHub.OpenedPullRequests().ShouldHaveSingleItem();
         (pull.Number, pull.Title, pull.Base.Name).ShouldBe((43, "feat(rules): add SR0003 Use IClock instead of DateTime.Now, so tests can control time", "main"));
+        pull.Body.ShouldStartWith("**SR0003 flags `System.DateTime.Now`** as a warning: \"Use IClock instead of DateTime.Now, so tests can control time.\"");
+        pull.Body.ShouldContain("```csharp\nDateTime due = DateTime.Now.AddDays(30);\n```");
+        pull.Body.ShouldContain("[a review comment](https://github.com/contoso/orders/pull/42#discussion_r1001)");
+        pull.Body.ShouldEndWith("Created by Sagaro Rules from a review comment by `alice`.\n");
+        pull.Body.ShouldNotContain("@alice");
     }
 
     [Fact]
-    public async Task Given_a_rule_command_When_delivered_Then_the_pr_body_says_what_the_rule_flags_first()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.RuleCommand));
-
-        bot.GitHub.OpenedPullRequests().ShouldHaveSingleItem().Body.ShouldStartWith(
-            "**SR0003 flags `System.DateTime.Now`** as a warning: \"Use IClock instead of DateTime.Now, so tests can control time.\"");
-    }
-
-    [Fact]
-    public async Task Given_a_rule_command_When_delivered_Then_the_pr_body_shows_the_commented_code_and_links_the_comment()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.RuleCommand));
-
-        string body = bot.GitHub.OpenedPullRequests().ShouldHaveSingleItem().Body;
-        body.ShouldContain("```csharp\nDateTime due = DateTime.Now.AddDays(30);\n```");
-        body.ShouldContain("[a review comment](https://github.com/contoso/orders/pull/42#discussion_r1001)");
-    }
-
-    [Fact]
-    public async Task Given_a_rule_command_When_delivered_Then_the_pr_body_credits_the_reviewer_without_mentioning_them()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.RuleCommand));
-
-        string body = bot.GitHub.OpenedPullRequests().ShouldHaveSingleItem().Body;
-        body.ShouldEndWith("Created by Sagaro Rules from a review comment by `alice`.\n");
-        body.ShouldNotContain("@alice");
-    }
-
-    [Fact]
-    public async Task Given_a_rule_command_When_delivered_Then_the_reply_links_the_pr_and_says_which_code_was_picked()
+    public async Task Given_a_rule_command_When_delivered_Then_the_bot_reacts_and_its_reply_links_the_pr_and_says_which_code_was_picked()
     {
         await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
 
@@ -109,15 +53,6 @@ public sealed class RuleCommandFlowTests
         bot.GitHub.Replies().ShouldHaveSingleItem().ShouldBe(
             "Opened #43: **SR0003** flags `DateTime.Now` as a warning. I picked `DateTime.Now` because your message names `Now`; "
             + "also on that line: `DateTime.Now.AddDays(30)`.");
-    }
-
-    [Fact]
-    public async Task Given_a_rule_command_When_delivered_Then_the_comment_gets_eyes_then_a_rocket()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.RuleCommand));
-
         bot.GitHub.Reactions().ShouldBe([ReactionContent.Eyes, ReactionContent.Rocket]);
     }
 
@@ -134,12 +69,7 @@ public sealed class RuleCommandFlowTests
     [Fact]
     public async Task Given_an_existing_rule_with_the_same_pattern_When_delivered_Then_the_bot_replies_instead_of_opening_a_pr()
     {
-        FakeGitHubApi github = PayloadFiles.SeededGitHub();
-        github.Commit("contoso", "orders", "main", new Dictionary<string, string>
-        {
-            [".sagaro/rules/SR0007-no-datetime-now.yaml"] = "id: SR0007\ntitle: \"No DateTime.Now\"\nmatch: \"System.DateTime.Now\"\n",
-        });
-        await using BotHost bot = await Bot.StartAsync(github);
+        await using BotHost bot = await Bot.StartAsync(GitHubWithDateTimeNowRule(enabled: true));
 
         await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.RuleCommand));
 
@@ -199,12 +129,7 @@ public sealed class RuleCommandFlowTests
     [Fact]
     public async Task Given_a_disabled_rule_with_the_same_pattern_When_delivered_Then_a_new_rule_is_still_proposed()
     {
-        FakeGitHubApi github = PayloadFiles.SeededGitHub();
-        github.Commit("contoso", "orders", "main", new Dictionary<string, string>
-        {
-            [".sagaro/rules/SR0007-no-datetime-now.yaml"] = "id: SR0007\ntitle: \"No DateTime.Now\"\nenabled: false\nmatch: \"System.DateTime.Now\"\n",
-        });
-        await using BotHost bot = await Bot.StartAsync(github);
+        await using BotHost bot = await Bot.StartAsync(GitHubWithDateTimeNowRule(enabled: false));
 
         await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.RuleCommand));
 
@@ -223,5 +148,16 @@ public sealed class RuleCommandFlowTests
         await bot.ReplayAsync(Event, PayloadFiles.Read(PayloadFiles.RuleCommand));
 
         bot.GitHub.OpenedPullRequests().ShouldHaveSingleItem().Title.ShouldStartWith("feat(rules): add SR0003 ");
+    }
+
+    private static FakeGitHubApi GitHubWithDateTimeNowRule(bool enabled)
+    {
+        FakeGitHubApi github = PayloadFiles.SeededGitHub();
+        github.Commit("contoso", "orders", "main", new Dictionary<string, string>
+        {
+            [".sagaro/rules/SR0007-no-datetime-now.yaml"] =
+                $"id: SR0007\ntitle: \"No DateTime.Now\"\nenabled: {(enabled ? "true" : "false")}\nmatch: \"System.DateTime.Now\"\n",
+        });
+        return github;
     }
 }

@@ -22,11 +22,23 @@ public sealed class ServeTests
         return serve;
     }
 
+    private static object RangeAt(string text, string code, int length)
+    {
+        string[] lines = text.Split('\n');
+        int line = Array.FindIndex(lines, l => l.Contains(code, StringComparison.Ordinal));
+        int character = lines[line].IndexOf(code, StringComparison.Ordinal);
+        return new { start = new { line, character }, end = new { line, character = character + length } };
+    }
+
     [Fact]
     public async Task Given_a_client_When_it_drives_the_whole_protocol_Then_each_step_answers_as_documented()
     {
         await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
         await using ServeClient serve = await StartAsync(repo);
+
+        JToken projects = await serve.Rpc.InvokeWithCancellationAsync<JToken>("listProjects", [], TestContext.Current.CancellationToken);
+        projects["projects"]!.Select(p => (p["name"]!.Value<string>(), p["path"]!.Value<string>())).ShouldBe(
+            [("Shop.Core", repo.PathOf("src/Shop.Core/Shop.Core.csproj")), ("Shop.Web", repo.PathOf("src/Shop.Web/Shop.Web.csproj"))]);
 
         JToken preview = await serve.RequestAsync("previewMatches", new { pattern = "System.DateTime.Now" });
         preview["totalMatches"]!.Value<int>().ShouldBe(2);
@@ -42,6 +54,12 @@ public sealed class ServeTests
         inferred["draft"]!["match"]!.Value<string>().ShouldBe("string.IsNullOrWhiteSpace($name$)");
         inferred["placeholders"]![0]!["text"]!.Value<string>().ShouldBe("customer.Name");
 
+        object draft = new { match = "System.DateTime.Now", examples = new { bad = "var t = DateTime.Now;", good = "var t = DateTime.UtcNow;" } };
+        JToken validated = await serve.RequestAsync("validateRule", new { rule = draft });
+        validated["valid"]!.Value<bool>().ShouldBeTrue(validated.ToString());
+        JToken examples = await serve.RequestAsync("runExamples", new { rule = draft });
+        examples["status"]!.Value<string>().ShouldBe("passed", examples.ToString());
+
         JToken created = await serve.RequestAsync("createRule", new { draft = new { title = "No Console.WriteLine", match = "System.Console.WriteLine($x$)" }, layer = "project", projectPath = repo.PathOf("src/Shop.Web/Shop.Web.csproj") });
         created["id"]!.Value<string>().ShouldBe("SR0004");
         created["projectsToReload"]!.Values<string>().ShouldBe([repo.PathOf("src/Shop.Web/Shop.Web.csproj")]);
@@ -49,6 +67,12 @@ public sealed class ServeTests
 
         JToken rules = await serve.RequestAsync("listRules", new { });
         rules["rules"]!.Select(r => r["id"]!.Value<string>()).ShouldBe(["SR0001", "SR0002", "SR0003", "SR0004"]);
+
+        JToken read = await serve.RequestAsync("readRule", new { path = repo.PathOf("src/Shop.Web/.sagaro/rules/SR0003-no-new-httpclient.yaml") });
+        read["draft"]!["id"]!.Value<string>().ShouldBe("SR0003");
+        read["draft"]!["examples"]!["bad"]!.Value<string>()!.ShouldContain("new System.Net.Http.HttpClient()");
+        read["layer"]!.Value<string>().ShouldBe("project");
+        read["projectPath"]!.Value<string>().ShouldBe(repo.PathOf("src/Shop.Web/Shop.Web.csproj"));
 
         JToken? shutdown = await serve.RequestAsync("shutdown", new { });
         (shutdown is null || shutdown.Type == JTokenType.Null).ShouldBeTrue();
@@ -112,85 +136,30 @@ public sealed class ServeTests
     {
         await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
         await using ServeClient serve = await StartAsync(repo);
-        string[] lines = repo.Read(Validator).Split('\n');
-        int line = Array.FindIndex(lines, l => l.Contains("string.IsNullOrWhiteSpace", StringComparison.Ordinal));
-        int character = lines[line].IndexOf("string.IsNullOrWhiteSpace", StringComparison.Ordinal);
 
-        JToken result = await serve.RequestAsync("generalizeSelection", new { path = repo.PathOf(Validator), range = new { start = new { line, character }, end = new { line, character = character + 10 } } });
+        JToken result = await serve.RequestAsync("generalizeSelection", new { path = repo.PathOf(Validator), range = RangeAt(repo.Read(Validator), "string.IsNullOrWhiteSpace", length: 10) });
 
         result["alternatives"]!.Select(a => a["label"]!.Value<string>()).ShouldBe(["Warn on every string.IsNullOrWhiteSpace(...)", "Replace with value.IsBlank() everywhere"], result.ToString());
         result["alternatives"]![1]!["draft"]!["replace"]!.Value<string>().ShouldBe("$value$.IsBlank()");
     }
 
     [Fact]
-    public async Task Given_a_draft_When_validating_and_running_its_examples_Then_problems_and_results_come_back()
-    {
-        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
-        await using ServeClient serve = await StartAsync(repo);
-        object draft = new { match = "System.DateTime.Now", examples = new { bad = "var t = DateTime.Now;", good = "var t = DateTime.UtcNow;" } };
-
-        JToken validated = await serve.RequestAsync("validateRule", new { rule = draft });
-        JToken examples = await serve.RequestAsync("runExamples", new { rule = draft });
-
-        validated["valid"]!.Value<bool>().ShouldBeTrue(validated.ToString());
-        examples["status"]!.Value<string>().ShouldBe("passed", examples.ToString());
-    }
-
-    [Fact]
-    public async Task Given_discovery_When_dismissing_a_suggestion_Then_it_is_hidden_next_time()
-    {
-        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
-        await using ServeClient serve = await StartAsync(repo);
-        JToken first = await serve.RequestAsync("discover", new { });
-        string id = first["suggestions"]![0]!["id"]!.Value<string>()!;
-        first["suggestions"]![0]!["kind"]!.Value<string>().ShouldBe("inconsistency");
-
-        await serve.RequestAsync("dismissSuggestion", new { id, reason = "both are fine" });
-        JToken second = await serve.RequestAsync("discover", new { });
-
-        second["suggestions"]!.Select(s => s["id"]!.Value<string>()).ShouldNotContain(id);
-    }
-
-    [Fact]
-    public async Task Given_no_dismissed_file_yet_When_dismissing_Then_every_project_under_the_root_is_to_be_reloaded_once()
+    public async Task Given_discovery_When_dismissing_a_suggestion_Then_it_is_hidden_next_time_and_the_projects_reload_only_for_the_new_file()
     {
         await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
         await using ServeClient serve = await StartAsync(repo);
         JToken found = await serve.RequestAsync("discover", new { });
         string id = found["suggestions"]![0]!["id"]!.Value<string>()!;
+        found["suggestions"]![0]!["kind"]!.Value<string>().ShouldBe("inconsistency");
 
         JToken first = await serve.RequestAsync("dismissSuggestion", new { id, reason = "both are fine" });
+        JToken left = await serve.RequestAsync("discover", new { });
         JToken again = await serve.RequestAsync("dismissSuggestion", new { id, reason = "still fine" });
 
         File.Exists(repo.PathOf(".sagaro/dismissed.yaml")).ShouldBeTrue();
+        left["suggestions"]!.Select(s => s["id"]!.Value<string>()).ShouldNotContain(id);
         first["projectsToReload"]!.Values<string>().ShouldBe([repo.PathOf("src/Shop.Core/Shop.Core.csproj"), repo.PathOf("src/Shop.Web/Shop.Web.csproj")]);
         again["projectsToReload"]!.Values<string>().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task Given_a_loaded_workspace_When_listing_projects_Then_each_has_its_assembly_name_and_csproj()
-    {
-        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
-        await using ServeClient serve = await StartAsync(repo);
-
-        JToken result = await serve.Rpc.InvokeWithCancellationAsync<JToken>("listProjects", [], TestContext.Current.CancellationToken);
-
-        result["projects"]!.Select(p => (p["name"]!.Value<string>(), p["path"]!.Value<string>())).ShouldBe(
-            [("Shop.Core", repo.PathOf("src/Shop.Core/Shop.Core.csproj")), ("Shop.Web", repo.PathOf("src/Shop.Web/Shop.Web.csproj"))]);
-    }
-
-    [Fact]
-    public async Task Given_a_project_rule_file_When_reading_it_Then_the_draft_its_layer_and_project_come_back()
-    {
-        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
-        await using ServeClient serve = await StartAsync(repo);
-
-        JToken result = await serve.RequestAsync("readRule", new { path = repo.PathOf("src/Shop.Web/.sagaro/rules/SR0003-no-new-httpclient.yaml") });
-
-        result["draft"]!["id"]!.Value<string>().ShouldBe("SR0003");
-        result["draft"]!["examples"]!["bad"]!.Value<string>()!.ShouldContain("new System.Net.Http.HttpClient()");
-        result["layer"]!.Value<string>().ShouldBe("project");
-        result["projectPath"]!.Value<string>().ShouldBe(repo.PathOf("src/Shop.Web/Shop.Web.csproj"));
     }
 
     [Fact]
@@ -201,11 +170,8 @@ public sealed class ServeTests
         string buffer = repo.Read(Client).Replace("return \"unknown\";", "return Console.ReadLine() ?? \"unknown\";", StringComparison.Ordinal);
         await serve.Rpc.NotifyWithParameterObjectAsync("sagaro/didChange", new { path = repo.PathOf(Client), text = buffer });
         serve.Next("sagaro/solutionChanged");
-        string[] lines = buffer.Split('\n');
-        int line = Array.FindIndex(lines, l => l.Contains("Console.ReadLine", StringComparison.Ordinal));
-        int character = lines[line].IndexOf("Console.ReadLine", StringComparison.Ordinal);
 
-        JToken result = await serve.RequestAsync("generalizeSelection", new { path = repo.PathOf(Client), range = new { start = new { line, character }, end = new { line, character = character + 18 } } });
+        JToken result = await serve.RequestAsync("generalizeSelection", new { path = repo.PathOf(Client), range = RangeAt(buffer, "Console.ReadLine", length: 18) });
 
         result["draft"]!["match"]!.Value<string>().ShouldBe("System.Console.ReadLine()", result.ToString());
     }

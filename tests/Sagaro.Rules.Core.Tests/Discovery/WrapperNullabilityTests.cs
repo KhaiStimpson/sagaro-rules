@@ -6,16 +6,20 @@ public sealed class WrapperNullabilityTests
 {
     private static TestSolution OneProject(string code) => new TestSolution().WithProject("Contoso.Orders", p => p.WithSource("Extensions.cs", code));
 
-    [Fact]
-    public async Task Given_the_prototype_IsBlank_without_NotNullWhen_When_discovery_runs_Then_it_names_the_missing_attribute_and_parameter()
+    [Theory]
+    [InlineData("bool IsBlank(this string? value) => string.IsNullOrWhiteSpace(value)", "value", "[NotNullWhen(false)]")]
+    [InlineData("bool HasText(this string? text) => !string.IsNullOrWhiteSpace(text)", "text", "[NotNullWhen(true)]")] // negated, so the attribute flips
+    [InlineData("string? FileName(this string? file) => System.IO.Path.GetFileName(file)", null, "[return: NotNullIfNotNull(\"file\")]")] // named after the wrapper's parameter
+    public async Task Given_a_wrapper_without_the_apis_nullability_attribute_When_discovery_runs_Then_it_names_the_attribute_and_parameter(
+        string wrapper, string? parameter, string attribute)
     {
-        TestSolution solution = OneProject(Snippets.IsBlankExtension);
+        TestSolution solution = OneProject($"public static class Extensions {{ public static {wrapper}; }}");
 
         IReadOnlyList<Suggestion> suggestions = await solution.DiscoverAsync();
 
         NullabilityGap gap = suggestions.Single(s => s.Kind == SuggestionKind.WrapperNullability).NullabilityGaps.ShouldHaveSingleItem();
-        gap.ParameterName.ShouldBe("value");
-        gap.AttributeText.ShouldBe("[NotNullWhen(false)]");
+        gap.ParameterName.ShouldBe(parameter);
+        gap.AttributeText.ShouldBe(attribute);
     }
 
     [Fact]
@@ -40,39 +44,5 @@ public sealed class WrapperNullabilityTests
         IReadOnlyList<Suggestion> suggestions = await solution.DiscoverAsync();
 
         suggestions.ShouldNotContain(s => s.Kind == SuggestionKind.WrapperNullability);
-    }
-
-    [Fact]
-    public async Task Given_a_negated_wrapper_When_discovery_runs_Then_the_attribute_to_copy_is_flipped()
-    {
-        TestSolution solution = OneProject("""
-            public static class StringExtensions
-            {
-                public static bool HasText(this string? text) => !string.IsNullOrWhiteSpace(text);
-            }
-            """);
-
-        IReadOnlyList<Suggestion> suggestions = await solution.DiscoverAsync();
-
-        NullabilityGap gap = suggestions.Single(s => s.Kind == SuggestionKind.WrapperNullability).NullabilityGaps.ShouldHaveSingleItem();
-        gap.ParameterName.ShouldBe("text");
-        gap.AttributeText.ShouldBe("[NotNullWhen(true)]");
-    }
-
-    [Fact]
-    public async Task Given_a_wrapper_that_returns_the_apis_result_When_the_api_has_a_return_attribute_Then_it_is_copied_with_the_wrappers_parameter_name()
-    {
-        TestSolution solution = OneProject("""
-            public static class PathExtensions
-            {
-                public static string? FileName(this string? file) => System.IO.Path.GetFileName(file);
-            }
-            """);
-
-        IReadOnlyList<Suggestion> suggestions = await solution.DiscoverAsync();
-
-        NullabilityGap gap = suggestions.Single(s => s.Kind == SuggestionKind.WrapperNullability).NullabilityGaps.ShouldHaveSingleItem();
-        gap.ParameterName.ShouldBeNull();
-        gap.AttributeText.ShouldBe("[return: NotNullIfNotNull(\"file\")]");
     }
 }

@@ -5,35 +5,57 @@ namespace Sagaro.Rules.Core.Tests.Inference;
 
 public sealed class RuleInferenceTests
 {
-    [Fact]
-    public void Given_a_call_rewritten_to_a_wrapper_When_inferred_Then_the_shared_argument_becomes_a_placeholder()
+    [Theory]
+    [InlineData("string.IsNullOrWhiteSpace(customer.Name)", "customer.Name.IsBlank()", "string.IsNullOrWhiteSpace($name$)", "$name$.IsBlank()")]
+    [InlineData("new HttpClient()", "httpClientFactory.CreateClient()", "new HttpClient()", "httpClientFactory.CreateClient()")]
+    [InlineData("x.Count() > 0", "x.Any()", "$x$.Count() > 0", "$x$.Any()")]
+    // Arguments that swap places.
+    [InlineData("Foo(a, b)", "Bar(b, a)", "Foo($a$, $b$)", "Bar($b$, $a$)")]
+    // The largest shared expression is the placeholder, unless after also uses a part of it.
+    [InlineData("Check(order.Customer.Name)", "Validate(order.Customer.Name)", "Check($name$)", "Validate($name$)")]
+    [InlineData("F(a.B)", "G(a.B, a)", "F($a$.B)", "G($a$.B, $a$)")]
+    // Constants stay literal, whether they are the edit or not.
+    [InlineData("Wait(100)", "Wait(200)", "Wait(100)", "Wait(200)")]
+    [InlineData("Round(total, 2)", "Math.Round(total, 2)", "Round($total$, 2)", "Math.Round($total$, 2)")]
+    // Parentheses aren't doubled.
+    [InlineData("Check(a ?? b)", "(a ?? b).IsValid()", "Check($x$)", "$x$.IsValid()")]
+    // The same expression twice has to be equal.
+    [InlineData("Math.Max(a, a)", "a", "Math.Max($a$, $a$)", "$a$")]
+    // A type name in both isn't a placeholder.
+    [InlineData("Console.WriteLine(message)", "Console.Out.WriteLine(message)", "Console.WriteLine($message$)", "Console.Out.WriteLine($message$)")]
+    [InlineData("if (x == null) throw new ArgumentNullException(nameof(x));", "ArgumentNullException.ThrowIfNull(x);", "if ($x$ == null) throw new ArgumentNullException(nameof($x$));", "ArgumentNullException.ThrowIfNull($x$);", SnippetKind.Statement)]
+    public void Given_a_rewrite_When_inferred_Then_the_shared_code_becomes_placeholders_and_the_rule_round_trips(string before, string after, string match, string replace, SnippetKind kind = SnippetKind.Expression)
     {
-        InferenceResult result = RuleInference.Infer("string.IsNullOrWhiteSpace(customer.Name)", "customer.Name.IsBlank()");
+        InferenceResult result = RuleInference.Infer(before, after);
 
         result.Status.ShouldBe(InferenceStatus.Success);
-        result.Match.ShouldBe("string.IsNullOrWhiteSpace($name$)");
-        result.Replace.ShouldBe("$name$.IsBlank()");
-    }
-
-    [Fact]
-    public void Given_a_call_rewritten_to_a_wrapper_When_inferred_Then_the_rule_round_trips()
-    {
-        const string Before = "string.IsNullOrWhiteSpace(customer.Name)";
-        const string After = "customer.Name.IsBlank()";
-
-        InferenceResult result = RuleInference.Infer(Before, After);
-
-        result.ShouldRoundTrip(Before, After);
+        result.Kind.ShouldBe(kind);
+        result.Match.ShouldBe(match);
+        result.Replace.ShouldBe(replace);
+        (result.Draft!.Match, result.Draft.Replace).ShouldBe((match, replace));
+        result.ShouldRoundTrip(before, after);
         result.ShouldCompile();
     }
 
     [Fact]
-    public void Given_a_call_rewritten_to_a_wrapper_When_inferred_Then_the_draft_has_a_plain_english_title()
+    public void Given_several_statements_When_inferred_Then_a_multi_statement_rule_is_produced()
     {
-        InferenceResult result = RuleInference.Infer("string.IsNullOrWhiteSpace(customer.Name)", "customer.Name.IsBlank()");
+        InferenceResult result = RuleInference.Infer("var t = Load();\nSave(t);", "Save(Load());");
 
-        RuleDraftShape(result).ShouldBe(("Use $name$.IsBlank() instead of string.IsNullOrWhiteSpace", "string.IsNullOrWhiteSpace($name$)", "$name$.IsBlank()"));
-        result.Draft!.Message.ShouldBe("Use $name$.IsBlank() instead of string.IsNullOrWhiteSpace");
+        result.Kind.ShouldBe(SnippetKind.Statements);
+        result.Match.ShouldBe("var t = $load$;\nSave(t);");
+        result.Replace.ShouldBe("Save($load$);");
+    }
+
+    [Theory]
+    [InlineData("string.IsNullOrWhiteSpace(customer.Name)", "customer.Name.IsBlank()", "Use $name$.IsBlank() instead of string.IsNullOrWhiteSpace")]
+    [InlineData("new HttpClient()", "httpClientFactory.CreateClient()", "Use httpClientFactory.CreateClient() instead of new HttpClient()")]
+    public void Given_a_rewrite_When_inferred_Then_the_draft_has_a_plain_english_title_and_message(string before, string after, string title)
+    {
+        InferenceResult result = RuleInference.Infer(before, after);
+
+        result.Draft!.Title.ShouldBe(title);
+        result.Draft.Message.ShouldBe(title);
     }
 
     [Fact]
@@ -60,121 +82,6 @@ public sealed class RuleInferenceTests
     }
 
     [Fact]
-    public void Given_an_object_creation_replaced_by_a_factory_call_When_inferred_Then_the_rule_is_literal_on_both_sides()
-    {
-        InferenceResult result = RuleInference.Infer("new HttpClient()", "httpClientFactory.CreateClient()");
-
-        result.Match.ShouldBe("new HttpClient()");
-        result.Replace.ShouldBe("httpClientFactory.CreateClient()");
-        result.Draft!.Title.ShouldBe("Use httpClientFactory.CreateClient() instead of new HttpClient()");
-        result.ShouldCompile();
-    }
-
-    [Fact]
-    public void Given_a_count_comparison_rewritten_to_any_When_inferred_Then_the_receiver_is_the_placeholder_and_the_constant_stays()
-    {
-        const string Before = "x.Count() > 0";
-        const string After = "x.Any()";
-
-        InferenceResult result = RuleInference.Infer(Before, After);
-
-        result.Match.ShouldBe("$x$.Count() > 0");
-        result.Replace.ShouldBe("$x$.Any()");
-        result.ShouldRoundTrip(Before, After);
-    }
-
-    [Fact]
-    public void Given_a_null_check_statement_rewritten_to_throw_if_null_When_inferred_Then_a_statement_rule_is_produced()
-    {
-        const string Before = "if (x == null) throw new ArgumentNullException(nameof(x));";
-        const string After = "ArgumentNullException.ThrowIfNull(x);";
-
-        InferenceResult result = RuleInference.Infer(Before, After);
-
-        result.Kind.ShouldBe(SnippetKind.Statement);
-        result.Match.ShouldBe("if ($x$ == null) throw new ArgumentNullException(nameof($x$));");
-        result.Replace.ShouldBe("ArgumentNullException.ThrowIfNull($x$);");
-        result.ShouldRoundTrip(Before, After);
-    }
-
-    [Fact]
-    public void Given_arguments_that_swap_places_When_inferred_Then_each_argument_is_its_own_placeholder()
-    {
-        const string Before = "Foo(a, b)";
-        const string After = "Bar(b, a)";
-
-        InferenceResult result = RuleInference.Infer(Before, After);
-
-        result.Match.ShouldBe("Foo($a$, $b$)");
-        result.Replace.ShouldBe("Bar($b$, $a$)");
-        result.ShouldRoundTrip(Before, After);
-    }
-
-    [Fact]
-    public void Given_a_nested_shared_expression_When_inferred_Then_the_largest_shared_expression_is_the_placeholder()
-    {
-        InferenceResult result = RuleInference.Infer("Check(order.Customer.Name)", "Validate(order.Customer.Name)");
-
-        result.Bindings.ShouldHaveSingleItem().Code.ShouldBe("order.Customer.Name");
-        result.Match.ShouldBe("Check($name$)");
-    }
-
-    [Fact]
-    public void Given_after_also_uses_part_of_a_shared_expression_When_inferred_Then_the_part_becomes_the_placeholder()
-    {
-        const string Before = "F(a.B)";
-        const string After = "G(a.B, a)";
-
-        InferenceResult result = RuleInference.Infer(Before, After);
-
-        result.Match.ShouldBe("F($a$.B)");
-        result.Replace.ShouldBe("G($a$.B, $a$)");
-        result.ShouldRoundTrip(Before, After);
-    }
-
-    [Fact]
-    public void Given_constants_that_differ_When_inferred_Then_they_are_the_edit()
-    {
-        InferenceResult result = RuleInference.Infer("Wait(100)", "Wait(200)");
-
-        result.Match.ShouldBe("Wait(100)");
-        result.Replace.ShouldBe("Wait(200)");
-    }
-
-    [Fact]
-    public void Given_a_constant_in_both_When_inferred_Then_it_stays_literal()
-    {
-        const string Before = "Round(total, 2)";
-        const string After = "Math.Round(total, 2)";
-
-        InferenceResult result = RuleInference.Infer(Before, After);
-
-        result.Match.ShouldBe("Round($total$, 2)");
-        result.Replace.ShouldBe("Math.Round($total$, 2)");
-    }
-
-    [Fact]
-    public void Given_a_shared_expression_that_needs_parentheses_When_inferred_Then_the_replacement_does_not_double_them()
-    {
-        const string Before = "Check(a ?? b)";
-        const string After = "(a ?? b).IsValid()";
-
-        InferenceResult result = RuleInference.Infer(Before, After);
-
-        result.Replace.ShouldBe("$x$.IsValid()");
-        result.ShouldRoundTrip(Before, After);
-    }
-
-    [Fact]
-    public void Given_the_same_expression_twice_in_before_When_inferred_Then_the_primary_rule_requires_them_to_be_equal()
-    {
-        InferenceResult result = RuleInference.Infer("Math.Max(a, a)", "a");
-
-        result.Match.ShouldBe("Math.Max($a$, $a$)");
-        result.Replace.ShouldBe("$a$");
-    }
-
-    [Fact]
     public void Given_the_same_expression_twice_in_before_When_inferred_Then_the_alternatives_are_returned()
     {
         InferenceResult result = RuleInference.Infer("Math.Max(a, a)", "a");
@@ -185,50 +92,17 @@ public sealed class RuleInferenceTests
         ambiguity.Alternatives.Select(a => a.Match).ShouldBe(["Math.Max($a$, $a$)", "Math.Max($a$, $a2$)", "Math.Max($a2$, $a$)"]);
     }
 
-    [Fact]
-    public void Given_several_statements_When_inferred_Then_a_multi_statement_rule_is_produced()
+    [Theory]
+    [InlineData("Foo(a)", "Foo( a )", InferenceStatus.NoChange, "Before and after are the same code, so there is nothing to make a rule from.")]
+    [InlineData("Foo(a,", "Bar(a)", InferenceStatus.Invalid, "The before code is not valid C#: Invalid expression term '}'")]
+    [InlineData("Foo(a)", "if (a) Bar();", InferenceStatus.Invalid, "The before and after code must both be expressions or both be statements.")]
+    public void Given_a_rewrite_that_cannot_be_a_rule_When_inferred_Then_the_result_says_why(string before, string after, InferenceStatus status, string error)
     {
-        InferenceResult result = RuleInference.Infer("var t = Load();\nSave(t);", "Save(Load());");
+        InferenceResult result = RuleInference.Infer(before, after);
 
-        result.Kind.ShouldBe(SnippetKind.Statements);
-        result.Match.ShouldBe("var t = $load$;\nSave(t);");
-        result.Replace.ShouldBe("Save($load$);");
-    }
-
-    [Fact]
-    public void Given_identical_before_and_after_When_inferred_Then_the_result_says_nothing_changed()
-    {
-        InferenceResult result = RuleInference.Infer("Foo(a)", "Foo( a )");
-
-        result.Status.ShouldBe(InferenceStatus.NoChange);
+        result.Status.ShouldBe(status);
         result.Draft.ShouldBeNull();
-        result.Error.ShouldNotBeNull();
-    }
-
-    [Fact]
-    public void Given_before_code_that_does_not_parse_When_inferred_Then_the_result_is_an_error_not_an_exception()
-    {
-        InferenceResult result = RuleInference.Infer("Foo(a,", "Bar(a)");
-
-        result.Status.ShouldBe(InferenceStatus.Invalid);
-        result.Error.ShouldNotBeNull().ShouldContain("before");
-    }
-
-    [Fact]
-    public void Given_an_expression_before_and_a_statement_after_When_inferred_Then_the_result_is_an_error()
-    {
-        InferenceResult result = RuleInference.Infer("Foo(a)", "if (a) Bar();");
-
-        result.Status.ShouldBe(InferenceStatus.Invalid);
-    }
-
-    [Fact]
-    public void Given_a_type_name_in_both_When_inferred_without_context_Then_it_is_not_a_placeholder()
-    {
-        InferenceResult result = RuleInference.Infer("Console.WriteLine(message)", "Console.Out.WriteLine(message)");
-
-        result.Match.ShouldBe("Console.WriteLine($message$)");
-        result.Replace.ShouldBe("Console.Out.WriteLine($message$)");
+        result.Error.ShouldBe(error);
     }
 
     [Fact]
@@ -239,7 +113,4 @@ public sealed class RuleInferenceTests
 
         (second.CanonicalMatch, second.CanonicalReplace).ShouldBe((first.CanonicalMatch, first.CanonicalReplace));
     }
-
-    private static (string Title, string Match, string? Replace) RuleDraftShape(InferenceResult result) =>
-        (result.Draft!.Title, result.Draft.Match, result.Draft.Replace);
 }

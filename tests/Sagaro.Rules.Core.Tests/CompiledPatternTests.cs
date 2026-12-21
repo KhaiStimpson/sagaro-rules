@@ -41,15 +41,4 @@ public sealed class CompiledPatternTests
         placeholder.Name.ShouldBe("value");
         placeholder.Type.ShouldBe("string");
     }
-
-    [Fact]
-    public void Given_a_pattern_of_only_placeholders_and_an_operator_When_compiled_Then_it_fails_with_a_reason()
-    {
-        Rule rule = new() { Id = "SR0001", Match = "$a$ + $b$" };
-
-        PatternCompileResult result = CompiledPattern.Compile(rule);
-
-        result.Pattern.ShouldBeNull();
-        result.Error.ShouldNotBeNull();
-    }
 }

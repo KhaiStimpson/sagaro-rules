@@ -2,8 +2,6 @@ using System.Text.Json.Nodes;
 using Json.Schema;
 using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Rules;
-using YamlDotNet.Core;
-using YamlDotNet.RepresentationModel;
 
 namespace Sagaro.Rules.Core.Tests;
 
@@ -101,26 +99,8 @@ public sealed class RuleSchemaTests
     }
 
     private static EvaluationResults Validate(string yaml) =>
-        Schema.Evaluate(ToJson(yaml), new EvaluationOptions { OutputFormat = OutputFormat.List });
+        Schema.Evaluate(YamlJson.ToJson(yaml), new EvaluationOptions { OutputFormat = OutputFormat.List });
 
     private static string Describe(EvaluationResults results) =>
         string.Join("; ", (results.Details ?? []).Where(d => d.Errors is not null).SelectMany(d => d.Errors!.Select(e => $"{d.InstanceLocation}: {e.Value}")));
-
-    /// <summary>YAML → JSON the way a YAML-aware editor sees it: plain true/false are booleans, an empty value is null.</summary>
-    private static JsonNode? ToJson(string yaml)
-    {
-        YamlStream stream = [];
-        stream.Load(new StringReader(yaml));
-        return stream.Documents.Count == 0 ? null : Convert(stream.Documents[0].RootNode);
-
-        static JsonNode? Convert(YamlNode node) => node switch
-        {
-            YamlMappingNode map => new JsonObject(map.Children.Select(c => KeyValuePair.Create(((YamlScalarNode)c.Key).Value!, Convert(c.Value)))),
-            YamlSequenceNode list => new JsonArray([.. list.Children.Select(Convert)]),
-            YamlScalarNode { Style: ScalarStyle.Plain, Value: "true" or "false" } s => JsonValue.Create(s.Value == "true"),
-            YamlScalarNode { Style: ScalarStyle.Plain, Value: null or "" or "~" or "null" } => null,
-            YamlScalarNode s => JsonValue.Create(s.Value),
-            _ => null,
-        };
-    }
 }

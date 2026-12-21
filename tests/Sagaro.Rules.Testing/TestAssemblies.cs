@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Shouldly;
@@ -12,14 +11,6 @@ namespace Sagaro.Rules.Testing;
 /// </summary>
 public static class TestAssemblies
 {
-    /// <summary>System.* and netstandard from the test host: enough for the BCL, LINQ and nullability attributes.</summary>
-    public static readonly ImmutableArray<MetadataReference> Framework =
-        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-            .Split(Path.PathSeparator)
-            .Where(p => Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal) || Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll")
-            .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
-            .ToImmutableArray();
-
     private static readonly ConcurrentDictionary<string, MetadataReference> Cache = new(StringComparer.Ordinal);
 
     /// <summary>Compiles <paramref name="code"/> into an assembly called <paramref name="assemblyName"/> (cached by name).</summary>
@@ -28,7 +19,7 @@ public static class TestAssemblies
         CSharpCompilation compilation = CSharpCompilation.Create(
             assemblyName,
             [CSharpSyntaxTree.ParseText(code, new CSharpParseOptions(LanguageVersion.Latest))],
-            Framework,
+            TestReferences.Framework,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         using MemoryStream stream = new();
         Microsoft.CodeAnalysis.Emit.EmitResult result = compilation.Emit(stream);

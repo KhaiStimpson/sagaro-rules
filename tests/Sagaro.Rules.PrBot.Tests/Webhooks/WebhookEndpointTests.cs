@@ -84,25 +84,17 @@ public sealed class WebhookEndpointTests
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("\"pong\"");
     }
 
-    [Fact]
-    public async Task Given_an_installation_event_When_delivered_Then_it_is_noted_without_touching_github()
+    [Theory]
+    [InlineData("installation", PayloadFiles.InstallationCreated, "Noted the installation change; there is nothing to set up.")]
+    [InlineData(CommentEvent, PayloadFiles.Ping, "Ignored: the payload isn't a GitHub webhook the bot understands.")]
+    public async Task Given_an_event_with_nothing_to_do_When_delivered_Then_the_outcome_says_why_without_touching_github(string eventName, string payload, string expected)
     {
         await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
 
-        ProcessedDelivery? outcome = await bot.ReplayAsync("installation", PayloadFiles.Read(PayloadFiles.InstallationCreated));
+        ProcessedDelivery? outcome = await bot.ReplayAsync(eventName, PayloadFiles.Read(payload));
 
-        outcome.ShouldNotBeNull().Outcome.ShouldBe("Noted the installation change; there is nothing to set up.");
+        outcome.ShouldNotBeNull().Outcome.ShouldBe(expected);
         bot.GitHub.Activity.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task Given_a_payload_that_is_not_a_review_comment_When_delivered_as_one_Then_it_is_ignored_as_unreadable()
-    {
-        await using BotHost bot = await Bot.StartAsync(PayloadFiles.SeededGitHub());
-
-        ProcessedDelivery? outcome = await bot.ReplayAsync(CommentEvent, PayloadFiles.Read(PayloadFiles.Ping));
-
-        outcome.ShouldNotBeNull().Outcome.ShouldBe("Ignored: the payload isn't a GitHub webhook the bot understands.");
     }
 
     [Fact]

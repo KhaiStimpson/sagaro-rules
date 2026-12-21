@@ -48,7 +48,7 @@ public sealed class PackageFixture : IAsyncDisposable
     {
         string output = Path.Combine(_work.Path, "packages");
         string suffix = "pkgtest." + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
-        ProcessResult result = await DotNet.RunAsync(
+        ProcessResult result = await ChildProcess.DotNetAsync(
             RepoPaths.Root, "pack", RepoPaths.PackProject, "-c", "Release", "-o", output, $"-p:VersionSuffix={suffix}", "--disable-build-servers", "-tl:off");
         if (result.ExitCode != 0)
         {
@@ -81,7 +81,7 @@ public sealed class PackageFixture : IAsyncDisposable
             </configuration>
             """);
 
-        ProcessResult result = await DotNet.RunAsync(
+        ProcessResult result = await ChildProcess.DotNetAsync(
             consumer, "build", "PackageConsumer.slnx", $"-p:SagaroRulesVersion={package.Version}", "--disable-build-servers", "-tl:off", "-clp:NoSummary");
         return new ConsumerBuild(result, BuildDiagnostic.Parse(result.Output));
     }

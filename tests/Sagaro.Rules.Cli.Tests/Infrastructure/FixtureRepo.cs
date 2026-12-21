@@ -1,28 +1,30 @@
-using System.Diagnostics;
-using System.Text;
+using System.Collections.Concurrent;
 
 namespace Sagaro.Rules.Cli.Tests.Infrastructure;
 
 /// <summary>
-/// A temp copy of a fixture repo under <c>Fixtures/</c>, restored with <c>dotnet restore</c> so MSBuildWorkspace can load
-/// it. Deleted (best effort) on dispose.
+/// A temp copy of a fixture repo under <c>Fixtures/</c>, with what <c>dotnet restore</c> writes in place so MSBuildWorkspace
+/// can load it. Deleted (best effort) on dispose.
 /// </summary>
 internal sealed class FixtureRepo : IAsyncDisposable
 {
+    /// <summary>One <c>dotnet restore</c> per fixture and test run: it takes over a second, and most tests need its result.</summary>
+    private static readonly ConcurrentDictionary<string, Lazy<Task<RestoreOutput>>> Restores = new(StringComparer.Ordinal);
+
     private FixtureRepo(string root) => Root = root;
 
     public string Root { get; }
 
     public static async Task<FixtureRepo> CreateAsync(string name, bool restore = true)
     {
-        string source = Path.Combine(RepoRoot(), "tests", "Sagaro.Rules.Cli.Tests", "Fixtures", name);
-        string root = Path.Combine(Path.GetTempPath(), "sagaro-cli-" + name + "-" + Guid.NewGuid().ToString("N")[..8]);
-        Copy(source, root);
-        FixtureRepo repo = new(root);
+        FixtureRepo repo = CopyOf(name);
         if (restore)
         {
-            (int exitCode, string output) = await repo.DotNetAsync("restore", Directory.GetFiles(root, "*.slnx").Single());
-            exitCode.ShouldBe(0, output);
+            RestoreOutput restored = await Restores.GetOrAdd(name, n => new Lazy<Task<RestoreOutput>>(() => RestoreAsync(n))).Value;
+            foreach ((string file, string text) in restored.Files)
+            {
+                repo.Write(file, MovePaths(text, restored.Root, repo.Root));
+            }
         }
 
         return repo;
@@ -44,20 +46,7 @@ internal sealed class FixtureRepo : IAsyncDisposable
         }
     }
 
-    public async Task<(int ExitCode, string Output)> GitAsync(params string[] arguments)
-    {
-        ProcessStartInfo start = new("git") { WorkingDirectory = Root, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        foreach (string argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        using Process process = Process.Start(start)!;
-        Task<string> output = process.StandardOutput.ReadToEndAsync();
-        Task<string> error = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        return (process.ExitCode, await output + await error);
-    }
+    public Task<ProcessResult> GitAsync(params string[] arguments) => ChildProcess.GitAsync(Root, arguments);
 
     public string PathOf(string relative) => Path.Combine(Root, relative.Replace('/', Path.DirectorySeparatorChar));
 
@@ -71,28 +60,6 @@ internal sealed class FixtureRepo : IAsyncDisposable
     }
 
     public bool Exists(string relative) => File.Exists(PathOf(relative));
-
-    public async Task<(int ExitCode, string Output)> DotNetAsync(params string[] arguments)
-    {
-        ProcessStartInfo start = new("dotnet") { WorkingDirectory = Root, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        foreach (string argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        foreach (string key in start.Environment.Keys.Where(k => k.StartsWith("MSBUILD", StringComparison.OrdinalIgnoreCase)).ToList())
-        {
-            start.Environment.Remove(key);
-        }
-
-        start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
-        start.Environment["DOTNET_NOLOGO"] = "1";
-        using Process process = Process.Start(start)!;
-        Task<string> output = process.StandardOutput.ReadToEndAsync();
-        Task<string> error = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        return (process.ExitCode, await output + await error);
-    }
 
     public ValueTask DisposeAsync()
     {
@@ -109,6 +76,38 @@ internal sealed class FixtureRepo : IAsyncDisposable
         }
 
         return ValueTask.CompletedTask;
+    }
+
+    private static FixtureRepo CopyOf(string name)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "sagaro-cli-" + name + "-" + Guid.NewGuid().ToString("N")[..8]);
+        Copy(RepoFiles.PathOf("tests/Sagaro.Rules.Cli.Tests/Fixtures/" + name), root);
+        return new FixtureRepo(root);
+    }
+
+    /// <summary>Restores a copy of its own and keeps the files in memory, so tests running in parallel share nothing on disk.</summary>
+    private static async Task<RestoreOutput> RestoreAsync(string name)
+    {
+        await using FixtureRepo repo = CopyOf(name);
+        (int exitCode, string output) = await ChildProcess.DotNetAsync(repo.Root, "restore", Directory.GetFiles(repo.Root, "*.slnx").Single());
+        exitCode.ShouldBe(0, output);
+        Dictionary<string, string> files = Directory.GetDirectories(repo.Root, "obj", SearchOption.AllDirectories)
+            .SelectMany(obj => Directory.GetFiles(obj, "*", SearchOption.AllDirectories))
+            .ToDictionary(file => Path.GetRelativePath(repo.Root, file), File.ReadAllText);
+        files.ShouldNotBeEmpty(output);
+        return new RestoreOutput(repo.Root, files);
+    }
+
+    /// <summary>NuGet writes absolute project paths, JSON-escaped in the .json and .cache files.</summary>
+    private static string MovePaths(string text, string from, string to)
+    {
+        string moved = text
+            .Replace(from.Replace("\\", "\\\\", StringComparison.Ordinal), to.Replace("\\", "\\\\", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase)
+            .Replace(from, to, StringComparison.OrdinalIgnoreCase);
+
+        // A path spelled some other way (a symlinked temp folder, say) must fail here, not as a half-loaded project.
+        moved.ShouldNotContain(Path.GetFileName(from));
+        return moved;
     }
 
     private static void Copy(string from, string to)
@@ -129,16 +128,5 @@ internal sealed class FixtureRepo : IAsyncDisposable
         }
     }
 
-    private static string RepoRoot()
-    {
-        for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "SagaroRules.sln")))
-            {
-                return dir.FullName;
-            }
-        }
-
-        throw new InvalidOperationException(new StringBuilder("No SagaroRules.sln above ").Append(AppContext.BaseDirectory).ToString());
-    }
+    private sealed record RestoreOutput(string Root, IReadOnlyDictionary<string, string> Files);
 }
