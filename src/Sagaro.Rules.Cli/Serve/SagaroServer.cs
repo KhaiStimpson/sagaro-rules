@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
@@ -99,7 +98,7 @@ internal sealed class SagaroServer : IDisposable
     public static async Task<int> RunAsync(Stream input, Stream output, TextWriter log, UserStore? store, CancellationToken cancellationToken)
     {
         using SagaroServer server = new(new Utf8BomSkippingStream(input), output, new ServerLog(log), store);
-        server._log.Info($"sagaro-rules serve {ServerVersion} (protocol {ProtocolVersion})");
+        server._log.Info($"sagaro-rules serve {ToolVersion.Current} (protocol {ProtocolVersion})");
         server._rpc!.StartListening();
         using CancellationTokenRegistration registration = cancellationToken.Register(() => server._exit.TrySetResult());
         await Task.WhenAny(server._rpc.Completion, server._exit.Task);
@@ -136,9 +135,9 @@ internal sealed class SagaroServer : IDisposable
         return new InitializeResult
         {
             ProtocolVersion = Math.Clamp(parameters.ProtocolVersion, 1, ProtocolVersion),
-            ServerVersion = ServerVersion,
+            ServerVersion = ToolVersion.Current,
             MsBuildVersion = MSBuildSetup.Version,
-            RoslynVersion = typeof(Compilation).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "",
+            RoslynVersion = ToolVersion.Of(typeof(Compilation).Assembly) ?? "",
             Capabilities = new ServerCapabilities
             {
                 Methods = [.. Methods],
@@ -539,9 +538,6 @@ internal sealed class SagaroServer : IDisposable
 
     /// <summary>True when the user store is on and the client speaks protocol 2 (a v1 client never sees store layers).</summary>
     private bool SeesStore => _store is not null && (_initialize?.ProtocolVersion ?? 0) >= 2;
-
-    private static string ServerVersion =>
-        typeof(SagaroServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
 
     private static LocalRpcException InvalidDraft(IReadOnlyList<ProtocolError> errors) => new(errors.Count == 1
         ? errors[0].Message

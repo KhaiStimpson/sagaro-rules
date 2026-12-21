@@ -21,7 +21,7 @@ internal static class McpCommand
             }
 
             string directory = Directory(parse.GetValue(workspace), env.CurrentDirectory);
-            await env.Error.WriteLineAsync($"sagaro-rules mcp {McpServer.Version}: {directory}");
+            await env.Error.WriteLineAsync($"sagaro-rules mcp {ToolVersion.Current}: {directory}");
             using McpTools tools = new(env, directory);
             using CancellationTokenSource lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             string root = RepoIdentity.Resolve(directory).Root;

@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -28,9 +27,6 @@ internal sealed class McpServer : IDisposable
     }
 
     public void Dispose() => _write.Dispose();
-
-    public static string Version =>
-        typeof(McpServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
 
     /// <summary>Reads requests until the input ends; each request is handled on its own task so a slow tool doesn't block ping.</summary>
     public async Task RunAsync(Stream input, Stream output, CancellationToken cancellationToken)
@@ -100,7 +96,7 @@ internal sealed class McpServer : IDisposable
         {
             ["protocolVersion"] = ProtocolVersions.Contains(requested) ? requested : ProtocolVersions[0],
             ["capabilities"] = new JsonObject { ["tools"] = new JsonObject { ["listChanged"] = false } },
-            ["serverInfo"] = new JsonObject { ["name"] = "sagaro-rules", ["version"] = Version },
+            ["serverInfo"] = new JsonObject { ["name"] = "sagaro-rules", ["version"] = ToolVersion.Current },
             ["instructions"] = "Sagaro Rules: this repo's coding rules (and the user's own, from ~/.sagaro) as Roslyn analyzers. "
                 + "Use check before opening a PR, list_rules/explain_rule to see what applies, and preview_matches + run_examples before create_rule. "
                 + "New rules go to the user's store unless they ask for the repo; promote moves one into the repo. "

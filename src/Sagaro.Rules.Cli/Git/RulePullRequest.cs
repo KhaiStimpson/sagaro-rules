@@ -18,7 +18,7 @@ internal sealed class GitHubRulePullRequests : IRulePullRequests
     public async Task<(string? Url, string? Error)> OpenAsync(RulePullRequest request, CancellationToken cancellationToken)
     {
         string root = request.RepoRoot;
-        string baseBranch = request.BaseBranch ?? await DefaultBranchAsync(root, cancellationToken);
+        string baseBranch = request.BaseBranch ?? WithoutOrigin(await ProcessRunner.DefaultBranchAsync(root, cancellationToken));
         ProcessResult fetch = await ProcessRunner.GitAsync(root, cancellationToken, "fetch", "origin", baseBranch);
         if (!fetch.Succeeded)
         {
@@ -63,10 +63,6 @@ internal sealed class GitHubRulePullRequests : IRulePullRequests
         }
     }
 
-    private static async Task<string> DefaultBranchAsync(string root, CancellationToken cancellationToken)
-    {
-        ProcessResult head = await ProcessRunner.GitAsync(root, cancellationToken, "symbolic-ref", "--short", "refs/remotes/origin/HEAD");
-        string name = head.Succeeded ? head.Output.Trim() : "origin/main";
-        return name.StartsWith("origin/", StringComparison.Ordinal) ? name["origin/".Length..] : name;
-    }
+    private static string WithoutOrigin(string branch) =>
+        branch.StartsWith("origin/", StringComparison.Ordinal) ? branch["origin/".Length..] : branch;
 }

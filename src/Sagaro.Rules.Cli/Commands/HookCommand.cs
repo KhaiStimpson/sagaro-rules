@@ -265,8 +265,7 @@ internal static partial class HookCommand
             return remote.Succeeded ? "origin/" + named : named;
         }
 
-        ProcessResult head = await ProcessRunner.GitAsync(directory, cancellationToken, "symbolic-ref", "--short", "refs/remotes/origin/HEAD");
-        return head.Succeeded ? head.Output.Trim() : "origin/main";
+        return await ProcessRunner.DefaultBranchAsync(directory, cancellationToken);
     }
 
     // ---- silencing -----------------------------------------------------------------------------------------------
