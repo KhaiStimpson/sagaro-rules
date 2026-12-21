@@ -251,6 +251,19 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
     }
 
     [Fact]
+    public async Task Given_a_stopped_server_When_another_serves_the_same_repo_Then_the_new_one_gets_the_requests()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "sagaro-pipe-" + Guid.NewGuid().ToString("N"));
+        using McpTools tools = new(Env(shop.Repo.Root, shop.Store.Home), shop.Repo.Root);
+        await new HookPipeServer(tools, root).DisposeAsync();
+        await using HookPipeServer pipe = new(tools, root);
+
+        PipeReply reply = await HookPipe.AskAsync(pipe.Root, new JsonObject { ["files"] = new JsonArray(1) }, TimeSpan.FromSeconds(10), Ct);
+
+        reply.Status.ShouldBe(PipeStatus.Answered);
+    }
+
+    [Fact]
     public async Task Given_a_running_server_When_a_file_with_violations_is_edited_Then_the_post_edit_hook_lists_them_unless_switched_off()
     {
         await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
@@ -367,10 +380,7 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         ["examples"] = new JsonObject { ["bad"] = bad, ["good"] = good },
     };
 
-    /// <summary>
-    /// The hooks' pipe for a repo, as <c>sagaro-rules mcp</c> serves it, until disposed. One per repo copy: a stopped
-    /// server's last pipe stays open until it is collected, and would swallow the requests meant for the next one.
-    /// </summary>
+    /// <summary>The hooks' pipe for a repo, as <c>sagaro-rules mcp</c> serves it, until disposed.</summary>
     private sealed class HookPipeServer : IAsyncDisposable
     {
         private readonly CancellationTokenSource _stop = new();

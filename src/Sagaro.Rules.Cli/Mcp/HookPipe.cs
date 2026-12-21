@@ -26,7 +26,7 @@ internal static class HookPipe
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            NamedPipeServerStream pipe;
+            NamedPipeServerStream? pipe = null;
             try
             {
                 pipe = new(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -34,15 +34,18 @@ internal static class HookPipe
             }
             catch (OperationCanceledException)
             {
+                pipe?.Dispose(); // left open, it would take the next server's requests and never answer them
                 return;
             }
             catch (IOException e)
             {
+                pipe?.Dispose();
                 await log.WriteLineAsync($"mcp: hook pipe {name} unavailable: {e.Message}").ConfigureAwait(false);
                 return;
             }
 
-            _ = Task.Run(() => AnswerAsync(pipe, tools, log, cancellationToken), cancellationToken);
+            // Not cancelled with the token: AnswerAsync has to run, to close the pipe.
+            _ = Task.Run(() => AnswerAsync(pipe, tools, log, cancellationToken), CancellationToken.None);
         }
     }
 
