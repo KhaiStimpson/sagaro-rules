@@ -22,6 +22,13 @@ function setup(overrides: Partial<ServerManagerOptions> = {}) {
   return { manager, servers, events, log };
 }
 
+/** A server that answers `method` with `respond`. */
+function serverWith(method: string, respond: () => unknown): FakeServer {
+  const server = new FakeServer();
+  server.responders.set(method, respond);
+  return server;
+}
+
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("ServerManager", () => {
@@ -39,27 +46,16 @@ describe("ServerManager", () => {
   });
 
   it("offers the store layers a v2 server lists", async () => {
-    const { manager, log } = setup({
-      launch: async () => {
-        const server = new FakeServer();
-        server.responders.set("initialize", () => ({
-          ...INITIALIZE_RESULT,
-          protocolVersion: 2,
-          capabilities: {
-            methods: ["listRules"],
-            storeLayers: true,
-            layers: ["global", "userRepo", "userProject", "repo", "project"],
-          },
-        }));
-        return server;
-      },
-    });
+    const store = { storeLayers: true, layers: ["global", "userRepo", "userProject", "repo", "project"] };
+    const server = serverWith("initialize", () => ({
+      ...INITIALIZE_RESULT,
+      protocolVersion: 2,
+      capabilities: { methods: ["listRules"], ...store },
+    }));
+    const { manager, log } = setup({ launch: async () => server });
     expect(manager.hostCapabilities()).toBeUndefined();
     await manager.start();
-    expect(manager.hostCapabilities()).toEqual({
-      storeLayers: true,
-      layers: ["global", "userRepo", "userProject", "repo", "project"],
-    });
+    expect(manager.hostCapabilities()).toEqual(store);
     expect(log.mock.calls.flat().join("\n")).not.toContain("no user store");
   });
 
@@ -172,13 +168,12 @@ describe("ServerManager", () => {
   });
 
   it("kills a server that doesn't answer shutdown", async () => {
-    const { manager, servers } = setup();
+    const server = serverWith("shutdown", () => new Promise(() => {}));
+    server.channel.notify = () => {};
+    const { manager } = setup({ launch: async () => server });
     await manager.start();
-    const server = servers[0];
-    server?.responders.set("shutdown", () => new Promise(() => {}));
-    if (server) server.channel.notify = () => {};
     await manager.stop();
-    expect(server?.killed).toBe(true);
+    expect(server.killed).toBe(true);
   });
 
   it("restarts with a fresh process and tells listeners it initialized again", async () => {
@@ -216,8 +211,7 @@ describe("ServerManager", () => {
   });
 
   it("fails and kills the process when initialize fails", async () => {
-    const server = new FakeServer();
-    server.responders.set("initialize", () => {
+    const server = serverWith("initialize", () => {
       throw new Error("Unsupported protocol version 1.");
     });
     const { manager } = setup({ launch: async () => server });

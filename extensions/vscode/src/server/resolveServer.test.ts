@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { ResolveEnvironment } from "./resolveServer";
+import type { ResolvedServer, ResolveEnvironment } from "./resolveServer";
 import { findOnPath, resolveServer, serverCommand } from "./resolveServer";
 
-function windows(files: string[], extra: Partial<ResolveEnvironment> = {}): ResolveEnvironment {
+function windows(files: string[]): ResolveEnvironment {
   const set = new Set(files.map((f) => f.toLowerCase()));
   return {
     platform: "win32",
@@ -10,7 +10,6 @@ function windows(files: string[], extra: Partial<ResolveEnvironment> = {}): Reso
     extensionPath: "C:\\ext",
     workspaceFolder: "C:\\repo",
     exists: (p) => set.has(p.toLowerCase()),
-    ...extra,
   };
 }
 
@@ -29,33 +28,42 @@ const BUNDLED = "C:\\ext\\server\\sagaro-rules.dll";
 const TOOL = "C:\\Users\\me\\.dotnet\\tools\\sagaro-rules.exe";
 
 describe("resolveServer", () => {
-  it("prefers the serverPath setting over the bundled server and PATH", () => {
-    const result = resolveServer(
-      "D:\\builds\\sagaro-rules.dll",
-      windows([BUNDLED, TOOL, "D:\\builds\\sagaro-rules.dll"]),
-    );
-    expect(result).toEqual({
+  const CUSTOM_DLL = "D:\\builds\\sagaro-rules.dll";
+  const CUSTOM_EXE = "D:\\builds\\sagaro-rules.exe";
+  const REPO_DLL = "C:\\repo\\artifacts\\server\\sagaro-rules.dll";
+  const LINUX_TOOL = "/home/me/.dotnet/tools/sagaro-rules";
+  const WORKSPACE_FOLDER = ["$", "{workspaceFolder}"].join("");
+
+  it.each<[string, string, string[], ResolvedServer["kind"], string]>([
+    [
+      "a .dll, before the bundled server and PATH",
+      CUSTOM_DLL,
+      [BUNDLED, TOOL, CUSTOM_DLL],
+      "dll",
+      CUSTOM_DLL,
+    ],
+    ["an executable", CUSTOM_EXE, [CUSTOM_EXE], "executable", CUSTOM_EXE],
+    ["relative to the first folder", "artifacts\\server\\sagaro-rules.dll", [REPO_DLL], "dll", REPO_DLL],
+    [
+      "with a variable",
+      `${WORKSPACE_FOLDER}\\artifacts\\server\\sagaro-rules.dll`,
+      [REPO_DLL],
+      "dll",
+      REPO_DLL,
+    ],
+  ])("uses the serverPath setting: %s", (_case, setting, files, kind, path) => {
+    expect(resolveServer(setting, windows(files))).toEqual({
       ok: true,
-      server: { kind: "dll", path: "D:\\builds\\sagaro-rules.dll", source: "setting" },
+      server: { kind, path, source: "setting" },
     });
   });
 
-  it("treats a setting that isn't a .dll as an executable", () => {
-    const result = resolveServer("D:\\builds\\sagaro-rules.exe", windows(["D:\\builds\\sagaro-rules.exe"]));
-    expect(result).toMatchObject({ ok: true, server: { kind: "executable", source: "setting" } });
-  });
-
-  it("resolves a relative setting and the workspaceFolder variable against the first folder", () => {
-    const file = "C:\\repo\\artifacts\\server\\sagaro-rules.dll";
-    const variable = ["$", "{workspaceFolder}"].join("");
-    expect(resolveServer("artifacts\\server\\sagaro-rules.dll", windows([file]))).toMatchObject({
-      ok: true,
-      server: { path: file },
-    });
-    expect(resolveServer(`${variable}\\artifacts\\server\\sagaro-rules.dll`, windows([file]))).toMatchObject({
-      ok: true,
-      server: { path: file },
-    });
+  it.each<[string, ResolveEnvironment, ResolvedServer]>([
+    ["the bundled server", windows([BUNDLED, TOOL]), { kind: "dll", path: BUNDLED, source: "bundled" }],
+    ["the tool on a Windows PATH", windows([TOOL]), { kind: "executable", path: TOOL, source: "path" }],
+    ["the tool on Linux", linux([LINUX_TOOL]), { kind: "executable", path: LINUX_TOOL, source: "path" }],
+  ])("without a setting uses %s", (_case, environment, server) => {
+    expect(resolveServer("", environment)).toEqual({ ok: true, server });
   });
 
   it("reports a setting that points nowhere instead of falling back", () => {
@@ -66,28 +74,11 @@ describe("resolveServer", () => {
     });
   });
 
-  it("uses the bundled server when there's no setting", () => {
-    expect(resolveServer("", windows([BUNDLED, TOOL]))).toEqual({
-      ok: true,
-      server: { kind: "dll", path: BUNDLED, source: "bundled" },
-    });
-  });
-
-  it("falls back to sagaro-rules on PATH (the dotnet tool)", () => {
-    expect(resolveServer("", windows([TOOL]))).toEqual({
-      ok: true,
-      server: { kind: "executable", path: TOOL, source: "path" },
-    });
-    expect(resolveServer("", linux(["/home/me/.dotnet/tools/sagaro-rules"]))).toEqual({
-      ok: true,
-      server: { kind: "executable", path: "/home/me/.dotnet/tools/sagaro-rules", source: "path" },
-    });
-  });
-
   it("says what to do when there's no server anywhere", () => {
-    const result = resolveServer("", windows([]));
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.message).toContain("sagaroRules.serverPath");
+    expect(resolveServer("", windows([]))).toEqual({
+      ok: false,
+      message: expect.stringContaining("sagaroRules.serverPath"),
+    });
   });
 });
 
@@ -110,18 +101,16 @@ describe("findOnPath", () => {
 });
 
 describe("serverCommand", () => {
-  it("runs a .dll through dotnet and an executable directly, both with serve", () => {
-    expect(
-      serverCommand(
-        { kind: "dll", path: "/ext/server/sagaro-rules.dll", source: "bundled" },
-        "/usr/bin/dotnet",
-      ),
-    ).toEqual({ command: "/usr/bin/dotnet", args: ["/ext/server/sagaro-rules.dll", "serve"] });
-    expect(
-      serverCommand({ kind: "executable", path: "/tools/sagaro-rules", source: "path" }, "dotnet"),
-    ).toEqual({
-      command: "/tools/sagaro-rules",
-      args: ["serve"],
+  it("runs a .dll through dotnet, with serve", () => {
+    const server: ResolvedServer = { kind: "dll", path: "/ext/server/sagaro-rules.dll", source: "bundled" };
+    expect(serverCommand(server, "/usr/bin/dotnet")).toEqual({
+      command: "/usr/bin/dotnet",
+      args: ["/ext/server/sagaro-rules.dll", "serve"],
     });
+  });
+
+  it("runs an executable directly, with serve", () => {
+    const server: ResolvedServer = { kind: "executable", path: "/tools/sagaro-rules", source: "path" };
+    expect(serverCommand(server, "dotnet")).toEqual({ command: "/tools/sagaro-rules", args: ["serve"] });
   });
 });

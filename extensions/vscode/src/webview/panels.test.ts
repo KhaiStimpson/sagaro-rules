@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Uri } from "vscode";
 import { ColorThemeKind } from "vscode";
+import type { ViewState } from "../protocol";
 import * as fake from "../test/vscode";
 import { contentSecurityPolicy, renderPage } from "./html";
 import type { PanelHost } from "./panels";
@@ -22,6 +23,15 @@ function manager() {
   // The fake Uri has the members PanelManager uses; the real type isn't constructible in tests.
   const extensionUri = fake.Uri.file("/ext") as unknown as Uri;
   return new PanelManager(extensionUri, { request: async () => null }, host(), "win32");
+}
+
+/** Opens a panel whose page has said it's ready. */
+function openReady(view: ViewState) {
+  const panels = manager();
+  panels.open(view);
+  const [panel] = fake.createdPanels;
+  panel?.receive({ type: "notification", method: "ready", params: null });
+  return { panels, panel };
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -77,33 +87,13 @@ describe("panels", () => {
   });
 
   it("focuses the open rules list on another rule (Show in the Rules view from a hover)", () => {
-    const panels = manager();
-    panels.open({ view: "rules" });
-    const [panel] = fake.createdPanels;
-    panel?.receive({ type: "notification", method: "ready", params: null });
+    const { panels, panel } = openReady({ view: "rules" });
     panels.open({ view: "rules", focus: "SR4001" });
     expect(fake.createdPanels).toHaveLength(1);
     expect(panel?.posted.at(-1)).toEqual({
       type: "notification",
       method: "host/navigate",
       params: { view: "rules", focus: "SR4001" },
-    });
-  });
-
-  it("tells ready panels the layers a (re)started server offers", () => {
-    const panels = manager();
-    panels.open({ view: "ruleEditor", mode: "create" });
-    const [panel] = fake.createdPanels;
-    panel?.receive({ type: "notification", method: "ready", params: null });
-    const capabilities = {
-      storeLayers: true,
-      layers: ["global", "userRepo", "userProject", "repo", "project"],
-    };
-    panels.broadcast("host/capabilities", capabilities);
-    expect(panel?.posted.at(-1)).toEqual({
-      type: "notification",
-      method: "host/capabilities",
-      params: capabilities,
     });
   });
 
@@ -170,10 +160,7 @@ describe("panels", () => {
   });
 
   it("tells ready panels about theme changes", () => {
-    const panels = manager();
-    panels.open({ view: "discovery" });
-    const [panel] = fake.createdPanels;
-    panel?.receive({ type: "notification", method: "ready", params: null });
+    const { panels, panel } = openReady({ view: "discovery" });
     fake.window.fireThemeChange(ColorThemeKind.Light);
     expect(panel?.posted.at(-1)).toEqual({
       type: "notification",

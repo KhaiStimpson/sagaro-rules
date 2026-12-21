@@ -1,8 +1,11 @@
+import type { Mock } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DocumentSync } from "./documentSync";
 import { FileChangeBatcher } from "./fileChanges";
 
+let notify: Mock;
 beforeEach(() => {
+  notify = vi.fn();
   vi.useFakeTimers();
 });
 afterEach(() => {
@@ -11,7 +14,6 @@ afterEach(() => {
 
 describe("DocumentSync", () => {
   it("debounces didChange per file (~200 ms after the last keystroke)", () => {
-    const notify = vi.fn();
     const sync = new DocumentSync(notify);
     sync.changed("/r/A.cs", "a");
     vi.advanceTimersByTime(150);
@@ -27,7 +29,6 @@ describe("DocumentSync", () => {
   });
 
   it("sends text null on save or close, only for buffers the server holds", () => {
-    const notify = vi.fn();
     const sync = new DocumentSync(notify);
     sync.released("/r/Never.cs");
     expect(notify).not.toHaveBeenCalled();
@@ -41,7 +42,6 @@ describe("DocumentSync", () => {
   });
 
   it("drops a pending change when the buffer is saved before it was sent", () => {
-    const notify = vi.fn();
     const sync = new DocumentSync(notify);
     sync.changed("/r/A.cs", "a");
     sync.released("/r/A.cs");
@@ -50,7 +50,6 @@ describe("DocumentSync", () => {
   });
 
   it("flushes a pending change at once", () => {
-    const notify = vi.fn();
     const sync = new DocumentSync(notify);
     sync.changed("/r/A.cs", "a");
     sync.flush("/r/A.cs");
@@ -60,7 +59,6 @@ describe("DocumentSync", () => {
   });
 
   it("resends every dirty buffer after a server restart", () => {
-    const notify = vi.fn();
     const sync = new DocumentSync(notify);
     sync.changed("/r/Old.cs", "old");
     sync.resync([{ path: "/r/A.cs", text: "a" }]);
@@ -73,7 +71,6 @@ describe("DocumentSync", () => {
 
 describe("FileChangeBatcher", () => {
   it("batches watcher events into one didChangeWatchedFiles", () => {
-    const notify = vi.fn();
     const batcher = new FileChangeBatcher(notify);
     batcher.add("/r/A.cs", "changed");
     batcher.add("/r/.sagaro/rules/SR0004-x.yaml", "created");
@@ -87,7 +84,6 @@ describe("FileChangeBatcher", () => {
   });
 
   it("merges events for the same file and skips build output", () => {
-    const notify = vi.fn();
     const batcher = new FileChangeBatcher(notify);
     batcher.add("/r/New.cs", "created");
     batcher.add("/r/New.cs", "changed");
@@ -107,7 +103,6 @@ describe("FileChangeBatcher", () => {
   });
 
   it("sends nothing when everything cancelled out", () => {
-    const notify = vi.fn();
     const batcher = new FileChangeBatcher(notify);
     batcher.add("/r/Tmp.cs", "created");
     batcher.add("/r/Tmp.cs", "deleted");

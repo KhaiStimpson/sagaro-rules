@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { statusText } from "./statusText";
 
+const LOADED = {
+  workspace: "C:\\r\\App.sln",
+  projectCount: 3,
+  documentCount: 40,
+  loadMs: 900,
+  diagnostics: [],
+};
+
 describe("statusText", () => {
   it("shows project progress while loading", () => {
     expect(
@@ -23,15 +31,8 @@ describe("statusText", () => {
   });
 
   it("shows the rule count when ready", () => {
-    const loaded = {
-      workspace: "C:\\r\\App.sln",
-      projectCount: 3,
-      documentCount: 40,
-      loadMs: 900,
-      diagnostics: [],
-    };
     expect(
-      statusText({ status: "ready", workspaceLoaded: loaded }, { rules: 3, problems: 0 }, true),
+      statusText({ status: "ready", workspaceLoaded: LOADED }, { rules: 3, problems: 0 }, true),
     ).toMatchObject({
       text: "$(check) Sagaro Rules: 3 rules",
       error: false,
@@ -42,14 +43,7 @@ describe("statusText", () => {
   });
 
   it("warns about partly loaded projects and broken rule files", () => {
-    const loaded = {
-      workspace: "C:\\r\\App.sln",
-      projectCount: 3,
-      documentCount: 40,
-      loadMs: 900,
-      diagnostics: [],
-      projectsNotLoaded: ["Web"],
-    };
+    const loaded = { ...LOADED, projectsNotLoaded: ["Web"] };
     const text = statusText({ status: "ready", workspaceLoaded: loaded }, { rules: 2, problems: 1 }, true);
     expect(text.text).toBe("$(warning) Sagaro Rules: 2 rules");
     expect(text.tooltip).toContain("1 project didn't load fully: run dotnet build.");
