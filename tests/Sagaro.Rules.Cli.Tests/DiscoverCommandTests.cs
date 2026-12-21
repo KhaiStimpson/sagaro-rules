@@ -24,6 +24,17 @@ public sealed class DiscoverCommandTests(SharedShop shop) : IClassFixture<Shared
     }
 
     [Fact]
+    public async Task Given_a_broken_rule_for_the_same_pattern_When_discovering_Then_the_inconsistency_is_still_suggested()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        repo.Write(".sagaro/rules/SR0004-use-string-empty.yaml", "id: SR0004\ntitle: Use string.Empty\nseverity: loud\nmatch: '\"\"'\nreplace: string.Empty\n");
+
+        CliResult result = await SagaroCli.RunAsync(repo.Root, "discover");
+
+        result.Output.ShouldContain("Use string.Empty", Case.Sensitive, result.ToString());
+    }
+
+    [Fact]
     public async Task Given_a_suggestion_When_dismissing_it_Then_it_is_written_and_no_longer_listed()
     {
         await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");

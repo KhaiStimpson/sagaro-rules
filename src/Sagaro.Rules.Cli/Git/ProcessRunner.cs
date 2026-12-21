@@ -3,7 +3,7 @@ using System.Diagnostics;
 
 namespace Sagaro.Rules.Cli.Git;
 
-/// <summary>Runs a tool (git, gh) and captures its output; never throws for a missing tool (exit code -1).</summary>
+/// <summary>Runs a tool (git, gh) and captures its output; never throws for a missing tool (exit code -1). Cancelling stops the tool.</summary>
 internal static class ProcessRunner
 {
     /// <summary>How long the output may take to end once the tool has exited (a child of it may still hold it open).</summary>
@@ -16,8 +16,16 @@ internal static class ProcessRunner
             using Process process = Start(fileName, arguments, workingDirectory);
             Task<string> output = process.StandardOutput.ReadToEndAsync(cancellationToken);
             Task<string> error = process.StandardError.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken);
-            return new ProcessResult(process.ExitCode, await output, await error);
+            try
+            {
+                await process.WaitForExitAsync(cancellationToken);
+                return new ProcessResult(process.ExitCode, await output, await error);
+            }
+            catch (OperationCanceledException)
+            {
+                Stop(process);
+                throw;
+            }
         }
         catch (Win32Exception e)
         {
@@ -39,7 +47,7 @@ internal static class ProcessRunner
             Task<string> error = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit(timeout))
             {
-                process.Kill(entireProcessTree: true);
+                Stop(process);
                 return null;
             }
 
@@ -75,6 +83,21 @@ internal static class ProcessRunner
         // for Windows didn't exit for minutes, holding up the workspace load.
         process.StandardInput.Close();
         return process;
+    }
+
+    /// <summary>Kills the tool and its children, and waits for it to be gone so the caller can clean up files it had open.</summary>
+    private static void Stop(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (AggregateException)
+        {
+            // A child refused to die. The caller still has to hear about the cancellation or timeout, not about this.
+        }
+
+        process.WaitForExit(OutputGrace);
     }
 
     private static ProcessResult NotStarted(string fileName, Win32Exception e) => new(-1, "", $"{fileName} couldn't be started: {e.Message}");

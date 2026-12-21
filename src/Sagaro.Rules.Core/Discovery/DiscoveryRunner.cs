@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Core.Discovery;
@@ -16,7 +17,7 @@ public static class DiscoveryRunner
     public static async Task<IReadOnlyList<Suggestion>> RunAsync(Solution solution, DiscoveryOptions options, CancellationToken cancellationToken)
     {
         List<DiscoveryProject> projects = [];
-        Dictionary<string, string> additional = new(StringComparer.OrdinalIgnoreCase);
+        DiscoveryOptions merged = CopyOf(options);
         foreach (Project project in solution.Projects.Where(p => p.Language == LanguageNames.CSharp))
         {
             if (await DiscoveryProject.FromProjectAsync(project, cancellationToken).ConfigureAwait(false) is { } discovered)
@@ -24,16 +25,28 @@ public static class DiscoveryRunner
                 projects.Add(discovered);
             }
 
+            List<RuleFile> ruleFiles = [];
             foreach (TextDocument document in project.AdditionalDocuments)
             {
-                if (document.FilePath is { } path && !additional.ContainsKey(path) && (RuleLoader.IsRuleFile(path) || DismissalFile.IsDismissalFile(path)))
+                if (document.FilePath is not { } path)
                 {
-                    additional[path] = (await document.GetTextAsync(cancellationToken).ConfigureAwait(false)).ToString();
+                    continue;
+                }
+
+                if (RuleLoader.IsRuleFile(path))
+                {
+                    ruleFiles.Add(new RuleFile(path, await TextOfAsync(document, cancellationToken).ConfigureAwait(false)));
+                }
+                else if (DismissalFile.IsDismissalFile(path))
+                {
+                    merged.DismissedIds.UnionWith(DismissalFile.Parse(await TextOfAsync(document, cancellationToken).ConfigureAwait(false)).Select(d => d.Id));
                 }
             }
+
+            merged.AddExistingRules(CompiledRuleSetCache.GetOrCreate(ruleFiles));
         }
 
-        return Run(projects, WithFiles(options, additional), cancellationToken);
+        return Run(projects, merged, cancellationToken);
     }
 
     private static List<Suggestion> Run(List<DiscoveryProject> projects, DiscoveryOptions options, CancellationToken cancellationToken)
@@ -54,9 +67,12 @@ public static class DiscoveryRunner
             .ToList();
     }
 
-    private static DiscoveryOptions WithFiles(DiscoveryOptions options, Dictionary<string, string> files)
+    private static async Task<string> TextOfAsync(TextDocument document, CancellationToken cancellationToken) =>
+        (await document.GetTextAsync(cancellationToken).ConfigureAwait(false)).ToString();
+
+    private static DiscoveryOptions CopyOf(DiscoveryOptions options)
     {
-        DiscoveryOptions merged = new()
+        DiscoveryOptions copy = new()
         {
             InconsistencyMajority = options.InconsistencyMajority,
             InconsistencyMinimumOccurrences = options.InconsistencyMinimumOccurrences,
@@ -64,25 +80,12 @@ public static class DiscoveryRunner
             LayerLeakMaxFileShare = options.LayerLeakMaxFileShare,
             MaxEvidenceLocations = options.MaxEvidenceLocations,
         };
-        Copy(options.CoreLayerSuffixes, merged.CoreLayerSuffixes);
-        Copy(options.InfrastructureNamespaces, merged.InfrastructureNamespaces);
-        Copy(options.SiblingIgnoredNamespaces, merged.SiblingIgnoredNamespaces);
-        Copy(options.ExistingRules, merged.ExistingRules);
-        merged.DismissedIds.UnionWith(options.DismissedIds);
-
-        foreach (KeyValuePair<string, string> file in files.OrderBy(f => f.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            if (DismissalFile.IsDismissalFile(file.Key))
-            {
-                merged.DismissedIds.UnionWith(DismissalFile.Parse(file.Value).Select(d => d.Id));
-            }
-            else if (RuleParser.Parse(file.Key, file.Value).Rule is { Enabled: true } rule)
-            {
-                merged.ExistingRules.Add(rule);
-            }
-        }
-
-        return merged;
+        Copy(options.CoreLayerSuffixes, copy.CoreLayerSuffixes);
+        Copy(options.InfrastructureNamespaces, copy.InfrastructureNamespaces);
+        Copy(options.SiblingIgnoredNamespaces, copy.SiblingIgnoredNamespaces);
+        Copy(options.ExistingRules, copy.ExistingRules);
+        copy.DismissedIds.UnionWith(options.DismissedIds);
+        return copy;
     }
 
     private static void Copy<T>(IEnumerable<T> from, ICollection<T> to)

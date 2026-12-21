@@ -64,6 +64,26 @@ public sealed class LayerLeakDiscoveryTests
     }
 
     [Theory]
+    [InlineData("SR0007", "severity: loud")] // doesn't load
+    [InlineData("SR9999", "severity: error")] // not an id a rule can have
+    [InlineData("SR0007", "message: $nope$")] // loads, but can't run
+    public async Task Given_a_forbid_rule_that_is_broken_When_discovery_runs_Then_the_layer_leak_is_still_suggested(string id, string line)
+    {
+        TestSolution solution = DiscoveryFixtures.Contoso()
+            .WithRepoFile($".sagaro/rules/{id}-keep-ef-out-of-domain.yaml", $"""
+                id: {id}
+                title: Keep EF Core out of the domain
+                {line}
+                forbid:
+                  namespaces: [Microsoft.EntityFrameworkCore]
+                """);
+
+        IReadOnlyList<Suggestion> suggestions = await solution.DiscoverAsync();
+
+        suggestions.ShouldContain(s => s.Kind == SuggestionKind.LayerLeak);
+    }
+
+    [Theory]
     [InlineData("Contoso.Domain", 3, 20)] // EF Core is used in too many files to be a slip
     [InlineData("Contoso.Domain", 1, 4)] // the project is too small to tell
     [InlineData("Contoso.Infrastructure", 1, 12)] // not a core layer

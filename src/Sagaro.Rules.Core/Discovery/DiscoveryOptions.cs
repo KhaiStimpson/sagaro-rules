@@ -1,3 +1,4 @@
+using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Core.Discovery;
@@ -41,4 +42,17 @@ public sealed class DiscoveryOptions
 
     /// <summary>Suggestion ids nobody wants (from <c>.sagaro/dismissed.yaml</c>, see <see cref="DismissalFile"/>).</summary>
     public ISet<string> DismissedIds { get; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Adds the rules one project runs to <see cref="ExistingRules"/>. A broken rule isn't among them: it flags nothing,
+    /// so it mustn't hide a suggestion either. Call it per project, because which rule wins an id depends on the project.
+    /// </summary>
+    public void AddExistingRules(CompiledRuleSet projectRules)
+    {
+        HashSet<string> known = new(ExistingRules.Select(r => r.Path), StringComparer.OrdinalIgnoreCase);
+        foreach (CompiledRule compiled in projectRules.Rules.Where(r => known.Add(r.Rule.Path)))
+        {
+            ExistingRules.Add(compiled.Rule);
+        }
+    }
 }
