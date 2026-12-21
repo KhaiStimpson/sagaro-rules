@@ -6,9 +6,6 @@ namespace Sagaro.Rules.Engine.Tests;
 
 public sealed class AttributePatternTests
 {
-    private static async Task<ImmutableArray<Diagnostic>> DiagnoseAsync(RuleBuilder rule, string code) =>
-        await new TestHost().WithRule(rule).WithSource("Code.cs", code).DiagnosticsAsync(new SagaroRulesAnalyzer());
-
     [Theory]
     [InlineData("using System; public class C { [Obsolete] public void M() { } }")]
     [InlineData("using System; public class C { [ObsoleteAttribute] public void M() { } }")]
@@ -19,7 +16,7 @@ public sealed class AttributePatternTests
     {
         RuleBuilder rule = A.Rule().Matching("[System.Obsolete]");
 
-        ImmutableArray<Diagnostic> diagnostics = await DiagnoseAsync(rule, code);
+        ImmutableArray<Diagnostic> diagnostics = await TestHost.DiagnoseAsync(rule, code);
 
         diagnostics.ShouldHaveSingleItem().Id.ShouldBe("SR0001");
     }
@@ -29,7 +26,7 @@ public sealed class AttributePatternTests
     {
         RuleBuilder rule = A.Rule().Matching("[System.Obsolete]");
 
-        ImmutableArray<Diagnostic> diagnostics = await DiagnoseAsync(rule, """
+        ImmutableArray<Diagnostic> diagnostics = await TestHost.DiagnoseAsync(rule, """
             public sealed class ObsoleteAttribute : System.Attribute { }
             public class C { [Obsolete] public void M() { } }
             """);
@@ -42,7 +39,7 @@ public sealed class AttributePatternTests
     {
         RuleBuilder rule = A.Rule().Matching("[System.Obsolete($message$)]").WithMessage("Obsolete: $message$");
 
-        Diagnostic diagnostic = (await DiagnoseAsync(rule, "public class C { [System.Obsolete(\"use N\")] public void M() { } }")).ShouldHaveSingleItem();
+        Diagnostic diagnostic = (await TestHost.DiagnoseAsync(rule, "public class C { [System.Obsolete(\"use N\")] public void M() { } }")).ShouldHaveSingleItem();
 
         diagnostic.GetMessage(CultureInfo.InvariantCulture).ShouldStartWith("Obsolete: \"use N\"");
     }
@@ -52,31 +49,24 @@ public sealed class AttributePatternTests
     {
         RuleBuilder rule = A.Rule().Matching("[System.Obsolete()]");
 
-        ImmutableArray<Diagnostic> diagnostics = await DiagnoseAsync(rule, "public class C { [System.Obsolete(\"use N\")] public void M() { } [System.Obsolete] public void N() { } }");
+        ImmutableArray<Diagnostic> diagnostics = await TestHost.DiagnoseAsync(rule, "public class C { [System.Obsolete(\"use N\")] public void M() { } [System.Obsolete] public void N() { } }");
 
         diagnostics.ShouldHaveSingleItem();
     }
 
-    [Fact]
-    public async Task Given_an_attribute_replace_rule_When_fixed_Then_the_attribute_gets_the_new_arguments()
+    [Theory]
+    [InlineData("[System.Obsolete()]", "[System.Obsolete(\"Use the v2 API\")]", "[Obsolete]", "[System.Obsolete(\"Use the v2 API\")]")]
+    [InlineData("[System.Obsolete($message$)]", "[System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]",
+        "[ExcludeFromCodeCoverage, Obsolete(\"x\")]", "[ExcludeFromCodeCoverage, System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]")]
+    public async Task Given_an_attribute_replace_rule_When_fixed_Then_only_that_attribute_is_replaced(string match, string replace, string attributes, string expected)
     {
-        RuleBuilder rule = A.Rule().Matching("[System.Obsolete()]").ReplacingWith("[System.Obsolete(\"Use the v2 API\")]");
-        TestHost host = new TestHost().WithRule(rule).WithSource("Code.cs", "using System;\npublic class C\n{\n    [Obsolete]\n    public void M() { }\n}\n");
+        TestHost host = new TestHost()
+            .WithRule(A.Rule().Matching(match).ReplacingWith(replace))
+            .WithSource("Code.cs", $"using System;\nusing System.Diagnostics.CodeAnalysis;\npublic class C\n{{\n    {attributes}\n    public void M() {{ }}\n}}\n");
 
         string fixedCode = await host.FixEachAsync("Code.cs");
 
-        fixedCode.ShouldContain("    [System.Obsolete(\"Use the v2 API\")]\n    public void M() { }");
-    }
-
-    [Fact]
-    public async Task Given_an_attribute_rename_rule_When_the_attribute_is_in_a_list_Then_only_that_attribute_is_replaced()
-    {
-        RuleBuilder rule = A.Rule().Matching("[System.Obsolete($message$)]").ReplacingWith("[System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]");
-        TestHost host = new TestHost().WithRule(rule).WithSource("Code.cs", "using System;\nusing System.Diagnostics.CodeAnalysis;\npublic class C\n{\n    [ExcludeFromCodeCoverage, Obsolete(\"x\")]\n    public void M() { }\n}\n");
-
-        string fixedCode = await host.FixEachAsync("Code.cs");
-
-        fixedCode.ShouldContain("[ExcludeFromCodeCoverage, System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]");
+        fixedCode.ShouldContain($"    {expected}\n    public void M() {{ }}");
     }
 
     [Fact]
@@ -84,7 +74,7 @@ public sealed class AttributePatternTests
     {
         RuleBuilder rule = A.Rule().Matching("[System.Obsolete]").ReplacingWith("System.Obsolete");
 
-        ImmutableArray<Diagnostic> diagnostics = await DiagnoseAsync(rule, "public class C { }");
+        ImmutableArray<Diagnostic> diagnostics = await TestHost.DiagnoseAsync(rule, "public class C { }");
 
         diagnostics.ShouldHaveSingleItem().Id.ShouldBe("SR9999");
     }

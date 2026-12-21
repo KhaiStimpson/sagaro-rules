@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Sagaro.Rules.Samples.Tests;
 
 /// <summary>
@@ -34,6 +36,7 @@ public sealed class BookingsDogfoodTests(BookingsBuild build)
         new("SR0012", "warning", Legacy + "LegacyReminderJob.cs", 36),
         new("SR0012", "warning", Legacy + "LegacyReminderJob.cs", 48),
         new("SR0012", "warning", Infrastructure + "Rates/CurrencyRatesClient.cs", 18),
+        // .Wait() on a Task<T>, which the $task:Task$ placeholder also covers.
         new("SR0012", "warning", Legacy + "LegacyRefundCalculator.cs", 41),
         new("SR0012", "warning", Legacy + "LegacyReminderJob.cs", 55),
 
@@ -58,33 +61,20 @@ public sealed class BookingsDogfoodTests(BookingsBuild build)
         new("SR0030", "warning", Domain + "Bookings/Booking.cs", 100),
     ];
 
-    /// <summary>The Legacy/ clock reads recorded in .sagaro/baseline/SR0001.json: reported as hidden, so not in the SARIF.</summary>
-    public static readonly SampleDiagnostic[] Baselined =
-    [
-        new("SR0001", "hidden", Legacy + "LegacyBookingReport.cs", 25),
-        new("SR0001", "hidden", Legacy + "LegacyBookingReport.cs", 44),
-        new("SR0001", "hidden", Legacy + "LegacyBookingReport.cs", 50),
-        new("SR0001", "hidden", Legacy + "LegacyBookingReport.cs", 58),
-        new("SR0001", "hidden", Legacy + "LegacyRefundCalculator.cs", 20),
-        new("SR0001", "hidden", Legacy + "LegacyRefundCalculator.cs", 23),
-        new("SR0001", "hidden", Legacy + "LegacyRefundCalculator.cs", 38),
-        new("SR0001", "hidden", Legacy + "LegacyReminderJob.cs", 30),
-        new("SR0001", "hidden", Legacy + "LegacyReminderJob.cs", 43),
-        new("SR0001", "hidden", Legacy + "LegacyReminderJob.cs", 54),
-    ];
-
     [Fact]
-    public async Task Given_the_legacy_clock_baseline_When_built_Then_baselined_hits_are_hidden_and_the_rest_still_warn()
+    public void Given_the_legacy_clock_baseline_When_read_Then_it_holds_only_the_ten_legacy_clock_reads()
     {
-        BuildOutcome outcome = await build.OutcomeAsync();
+        // These are reported as hidden, so they aren't in the SARIF and Expected can't pin them.
+        using JsonDocument baseline = JsonDocument.Parse(File.ReadAllText(Path.Combine(BookingsBuild.SampleRoot, ".sagaro", "baseline", "SR0001.json")));
 
-        outcome.Diagnostics.Where(d => d.Id == "SR0001").Select(d => d.File).ShouldNotContain(f => f.StartsWith(Legacy, StringComparison.Ordinal));
-        outcome.Diagnostics.Count(d => d.Id == "SR0001" && d.Level == "warning").ShouldBe(3);
+        string[] files = [.. baseline.RootElement.GetProperty("entries").EnumerateArray().Select(e => e.GetProperty("file").GetString()!)];
 
-        string baseline = File.ReadAllText(Path.Combine(BookingsBuild.SampleRoot, ".sagaro", "baseline", "SR0001.json"));
-        string[] files = [.. System.Text.RegularExpressions.Regex.Matches(baseline, "\"file\": \"([^\"]+)\"").Select(m => m.Groups[1].Value)];
-        files.Length.ShouldBe(Baselined.Length);
-        files.ShouldAllBe(f => f.StartsWith(Legacy, StringComparison.Ordinal));
+        files.CountBy(f => f).ShouldBe(
+        [
+            new(Legacy + "LegacyBookingReport.cs", 4),
+            new(Legacy + "LegacyRefundCalculator.cs", 3),
+            new(Legacy + "LegacyReminderJob.cs", 3),
+        ], ignoreOrder: true);
     }
 
     [Fact]
@@ -96,56 +86,14 @@ public sealed class BookingsDogfoodTests(BookingsBuild build)
     }
 
     [Fact]
-    public async Task Given_the_bookings_rules_When_built_Then_no_rule_file_is_reported_as_invalid()
+    public async Task Given_the_planted_violations_When_built_Then_each_rule_fires_exactly_where_planted_and_nothing_else_is_reported()
     {
         BuildOutcome outcome = await build.OutcomeAsync();
 
-        outcome.Diagnostics.Where(d => d.Id == "SR9999").ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task Given_the_planted_violations_When_built_Then_each_rule_fires_exactly_where_planted()
-    {
-        BuildOutcome outcome = await build.OutcomeAsync();
-
-        string[] actual = [.. outcome.Diagnostics.Where(d => d.Id != "SR9999").Select(Describe)];
+        // Everything reported, SR9999 (an invalid rule file) included.
+        string[] actual = [.. outcome.Diagnostics.Select(Describe)];
         string[] expected = [.. Expected.Select(Describe).Order(StringComparer.Ordinal)];
         actual.Order(StringComparer.Ordinal).ShouldBe(expected);
-    }
-
-    [Fact]
-    public async Task Given_scope_excludes_When_built_Then_excluded_files_are_not_reported()
-    {
-        BuildOutcome outcome = await build.OutcomeAsync();
-
-        outcome.Diagnostics.ShouldNotContain(d => d.File.Contains("/Migrations/", StringComparison.Ordinal));
-        outcome.Diagnostics.ShouldNotContain(d => d.File.EndsWith("SystemClock.cs", StringComparison.Ordinal));
-        outcome.Diagnostics.ShouldNotContain(d => d.File.StartsWith("tools/", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task Given_a_typed_task_placeholder_When_a_dto_has_its_own_Result_property_Then_it_is_not_reported()
-    {
-        BuildOutcome outcome = await build.OutcomeAsync();
-
-        outcome.Diagnostics.ShouldNotContain(d => d.Id == "SR0012" && d.File.EndsWith("PaymentGatewayClient.cs", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task Given_a_Task_typed_placeholder_When_Wait_is_called_on_a_Task_of_T_Then_it_is_reported()
-    {
-        BuildOutcome outcome = await build.OutcomeAsync();
-
-        outcome.Diagnostics.ShouldContain(d => d.Id == "SR0012" && d.File == Legacy + "LegacyRefundCalculator.cs" && d.Line == 41);
-    }
-
-    [Fact]
-    public async Task Given_one_clock_rule_with_four_patterns_When_built_Then_every_clock_read_is_reported_under_its_id()
-    {
-        BuildOutcome outcome = await build.OutcomeAsync();
-
-        // 13 clock reads: 3 reported, 10 in Legacy/ baselined (hidden, so not in the SARIF).
-        (outcome.Diagnostics.Count(d => d.Id == "SR0001") + Baselined.Length).ShouldBe(13);
     }
 
     private static string Describe(SampleDiagnostic d) => $"{d.Id} {d.Level} {d.File}:{d.Line}";

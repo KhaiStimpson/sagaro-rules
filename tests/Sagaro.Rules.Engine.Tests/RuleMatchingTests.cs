@@ -5,71 +5,59 @@ namespace Sagaro.Rules.Engine.Tests;
 
 public sealed class RuleMatchingTests
 {
-    private const string EverySpelling = """
-        using System;
-        using static System.String;
-        using Str = System.String;
-        public class C
-        {
-            public void M(string a, string? b)
+    private static Task<ImmutableArray<Diagnostic>> DiagnoseIsBlankAsync(string code) => new TestHost()
+        .WithRule(A.Rule()
+            .WithId("SR0001")
+            .WithMessage("Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace")
+            .Matching("string.IsNullOrWhiteSpace($value:string$)")
+            .ReplacingWith("$value$.IsBlank()")
+            .WithUsing(Snippets.IsBlankNamespace))
+        .WithSource("Ext.cs", Snippets.IsBlankExtension)
+        .WithSource("Code.cs", code)
+        .DiagnosticsAsync(new SagaroRulesAnalyzer());
+
+    [Fact]
+    public async Task Given_a_rule_for_a_static_method_When_code_and_the_wrapper_call_it_Then_every_spelling_is_reported_but_not_the_wrapper()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await DiagnoseIsBlankAsync("""
+            using System;
+            using static System.String;
+            using Str = System.String;
+            public class C
             {
-                _ = string.IsNullOrWhiteSpace(a);
-                _ = String.IsNullOrWhiteSpace(b);
-                _ = System.String.IsNullOrWhiteSpace(a);
-                _ = IsNullOrWhiteSpace(a);
-                _ = Str.IsNullOrWhiteSpace(a);
+                public void M(string a, string? b)
+                {
+                    _ = string.IsNullOrWhiteSpace(a);
+                    _ = String.IsNullOrWhiteSpace(b);
+                    _ = System.String.IsNullOrWhiteSpace(a);
+                    _ = IsNullOrWhiteSpace(a);
+                    _ = Str.IsNullOrWhiteSpace(a);
+                }
             }
-        }
-        """;
+            """);
 
-    private static RuleBuilder IsBlankRule() => A.Rule()
-        .WithId("SR0001")
-        .WithMessage("Use $value$.IsBlank() instead of string.IsNullOrWhiteSpace")
-        .Matching("string.IsNullOrWhiteSpace($value:string$)")
-        .ReplacingWith("$value$.IsBlank()")
-        .WithUsing(Snippets.IsBlankNamespace);
-
-    [Fact]
-    public async Task Given_a_rule_for_a_static_method_When_code_calls_it_through_every_spelling_Then_each_call_is_reported()
-    {
-        TestHost host = new TestHost()
-            .WithRule(IsBlankRule())
-            .WithSource("Ext.cs", Snippets.IsBlankExtension)
-            .WithSource("Code.cs", EverySpelling);
-
-        ImmutableArray<Diagnostic> diagnostics = await host.DiagnosticsAsync(new SagaroRulesAnalyzer());
-
-        diagnostics.Count(d => d.Id == "SR0001" && d.Location.SourceTree!.FilePath.EndsWith("Code.cs", StringComparison.Ordinal)).ShouldBe(5);
-    }
-
-    [Fact]
-    public async Task Given_a_rule_whose_replacement_is_a_wrapper_When_the_wrapper_calls_the_api_Then_the_wrapper_is_not_reported()
-    {
-        TestHost host = new TestHost()
-            .WithRule(IsBlankRule())
-            .WithSource("Ext.cs", Snippets.IsBlankExtension)
-            .WithSource("Code.cs", EverySpelling);
-
-        ImmutableArray<Diagnostic> diagnostics = await host.DiagnosticsAsync(new SagaroRulesAnalyzer());
-
-        diagnostics.ShouldNotContain(d => d.Location.SourceTree!.FilePath.EndsWith("Ext.cs", StringComparison.Ordinal));
+        // The wrapper's own call is string.IsNullOrWhiteSpace(value).
+        TestHost.ReportedCode(diagnostics).ShouldBe(
+        [
+            "string.IsNullOrWhiteSpace(a)",
+            "String.IsNullOrWhiteSpace(b)",
+            "System.String.IsNullOrWhiteSpace(a)",
+            "IsNullOrWhiteSpace(a)",
+            "Str.IsNullOrWhiteSpace(a)",
+        ]);
+        diagnostics.ShouldAllBe(d => d.Id == "SR0001");
     }
 
     [Fact]
     public async Task Given_a_rule_with_a_lookalike_method_in_scope_When_code_calls_the_lookalike_Then_it_is_not_reported()
     {
-        TestHost host = new TestHost()
-            .WithRule(IsBlankRule())
-            .WithSource("Ext.cs", Snippets.IsBlankExtension)
-            .WithSource("Code.cs", """
-                public class C
-                {
-                    public bool M(string a) => Fake.IsNullOrWhiteSpace(a) || string.IsNullOrEmpty(a);
-                }
-                static class Fake { public static bool IsNullOrWhiteSpace(string s) => false; }
-                """);
-
-        ImmutableArray<Diagnostic> diagnostics = await host.DiagnosticsAsync(new SagaroRulesAnalyzer());
+        ImmutableArray<Diagnostic> diagnostics = await DiagnoseIsBlankAsync("""
+            public class C
+            {
+                public bool M(string a) => Fake.IsNullOrWhiteSpace(a) || string.IsNullOrEmpty(a);
+            }
+            static class Fake { public static bool IsNullOrWhiteSpace(string s) => false; }
+            """);
 
         diagnostics.ShouldBeEmpty();
     }
@@ -77,12 +65,7 @@ public sealed class RuleMatchingTests
     [Fact]
     public async Task Given_a_rule_message_with_a_placeholder_When_a_call_matches_Then_the_message_shows_the_bound_code()
     {
-        TestHost host = new TestHost()
-            .WithRule(IsBlankRule())
-            .WithSource("Ext.cs", Snippets.IsBlankExtension)
-            .WithSource("Code.cs", "public class C { public bool M(string a) => string.IsNullOrWhiteSpace(a); }");
-
-        Diagnostic diagnostic = (await host.DiagnosticsAsync(new SagaroRulesAnalyzer())).ShouldHaveSingleItem();
+        Diagnostic diagnostic = (await DiagnoseIsBlankAsync("public class C { public bool M(string a) => string.IsNullOrWhiteSpace(a); }")).ShouldHaveSingleItem();
 
         diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture).ShouldStartWith("Use a.IsBlank() instead of string.IsNullOrWhiteSpace (SR0001, SR0001-rule.yaml)");
     }

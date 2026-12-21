@@ -62,9 +62,7 @@ public sealed class InstallLocalWiringTests
     [Fact]
     public async Task Given_a_project_that_sets_SagaroRulesAutoInclude_false_When_evaluating_Then_its_repo_rules_are_left_to_it_and_store_rules_still_come()
     {
-        using WiringRepo repo = Installed(new WiringRepo(withPackage: false))
-            .WithStoreFile($"repos/{Key}/rules/SR4002-repo.yaml")
-            .LinkedAs(Key)
+        using WiringRepo repo = InstalledAndLinked()
             .WithFile("repo/.sagaro/rules/SR0001-repo.yaml")
             .WithProject("repo/App.csproj", "<SagaroRulesAutoInclude>false</SagaroRulesAutoInclude>");
 
@@ -77,9 +75,7 @@ public sealed class InstallLocalWiringTests
     [Fact]
     public async Task Given_a_linked_repo_with_rules_next_to_the_project_When_evaluating_Then_rule_files_are_not_also_None_items()
     {
-        using WiringRepo repo = Installed(new WiringRepo(withPackage: false))
-            .WithStoreFile($"repos/{Key}/rules/SR4002-repo.yaml")
-            .LinkedAs(Key)
+        using WiringRepo repo = InstalledAndLinked()
             .WithFile("repo/.sagaro/rules/SR0001-repo.yaml")
             .WithFile("repo/.sagaro/dismissed.yaml", "- id: x\n  title: y\n")
             .WithProject("repo/App.csproj");
@@ -93,9 +89,7 @@ public sealed class InstallLocalWiringTests
     [Fact]
     public async Task Given_a_Directory_Build_props_that_sets_CustomAfterMicrosoftCSharpTargets_When_evaluating_Then_both_it_and_install_local_are_imported()
     {
-        using WiringRepo repo = Installed(new WiringRepo(withPackage: false))
-            .WithStoreFile($"repos/{Key}/rules/SR4002-repo.yaml")
-            .LinkedAs(Key)
+        using WiringRepo repo = InstalledAndLinked()
             .WithFile("repo/Directory.Build.props", "<Project><PropertyGroup><CustomAfterMicrosoftCSharpTargets>$(MSBuildThisFileDirectory)after.targets</CustomAfterMicrosoftCSharpTargets></PropertyGroup></Project>")
             .WithFile("repo/after.targets", "<Project><PropertyGroup><RepoAfterTargets>imported</RepoAfterTargets></PropertyGroup></Project>")
             .WithProject("repo/App.csproj");
@@ -139,9 +133,7 @@ public sealed class InstallLocalWiringTests
     [Fact]
     public async Task Given_a_linked_repo_and_SagaroRulesUseStore_false_When_evaluating_Then_no_analyzer_is_added()
     {
-        using WiringRepo repo = Installed(new WiringRepo(withPackage: false))
-            .WithStoreFile($"repos/{Key}/rules/SR4002-repo.yaml")
-            .LinkedAs(Key)
+        using WiringRepo repo = InstalledAndLinked()
             .WithProject("repo/App.csproj", "<SagaroRulesUseStore>false</SagaroRulesUseStore>");
 
         WiringEvaluation evaluation = await repo.EvaluateAsync("repo/App.csproj");
@@ -153,9 +145,7 @@ public sealed class InstallLocalWiringTests
     [Fact]
     public async Task Given_two_installs_on_one_machine_When_evaluating_Then_the_analyzer_and_rules_are_added_once()
     {
-        using WiringRepo repo = Installed(new WiringRepo(withPackage: false))
-            .WithStoreFile($"repos/{Key}/rules/SR4002-repo.yaml")
-            .LinkedAs(Key)
+        using WiringRepo repo = InstalledAndLinked()
             .WithFile("repo/.sagaro/rules/SR0001-repo.yaml")
             .WithProject("repo/App.csproj");
         string otherStore = repo.FullPath("other-home");
@@ -185,6 +175,11 @@ public sealed class InstallLocalWiringTests
         build.ExitCode.ShouldNotBe(0, build.Output);
         build.Output.ShouldContain("error SR4002: Use TimeProvider (SR4002, user store: repos/github.com/contoso/shop/rules/SR4002-no-now.yaml)");
     }
+
+    /// <summary>install-local on a repo without the package, whose clone is linked to one store rule.</summary>
+    private static WiringRepo InstalledAndLinked() => Installed(new WiringRepo(withPackage: false))
+        .WithStoreFile($"repos/{Key}/rules/SR4002-repo.yaml")
+        .LinkedAs(Key);
 
     /// <summary>
     /// Runs the real <c>sagaro-rules install-local</c> (the solution's build of the CLI) with the scenario's store and a

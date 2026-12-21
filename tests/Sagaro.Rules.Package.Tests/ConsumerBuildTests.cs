@@ -26,20 +26,14 @@ public sealed class ConsumerBuildTests(PackageFixture fixture)
             .ShouldBe(["Contoso.Billing", "Contoso.Roslyn48", "Contoso.Shipping"]);
     }
 
-    [Fact]
-    public async Task Given_a_project_rule_with_a_repo_rule_id_When_building_the_consumer_Then_the_project_rule_wins_in_its_project()
+    [Theory]
+    [InlineData("Contoso.Billing", "IAuditLog")]
+    [InlineData("Contoso.Shipping", "ILogger")]
+    public async Task Given_a_project_rule_with_a_repo_rule_id_When_building_the_consumer_Then_it_wins_in_its_project_only(string project, string advice)
     {
         ConsumerBuild build = await fixture.ConsumerAsync();
 
-        build.Diagnostics.Single(d => d.Id == "SR0101" && d.Project == "Contoso.Billing").Message.ShouldContain("IAuditLog");
-    }
-
-    [Fact]
-    public async Task Given_a_project_rule_with_a_repo_rule_id_When_building_the_consumer_Then_other_projects_keep_the_repo_rule()
-    {
-        ConsumerBuild build = await fixture.ConsumerAsync();
-
-        build.Diagnostics.Single(d => d.Id == "SR0101" && d.Project == "Contoso.Shipping").Message.ShouldContain("ILogger");
+        build.Diagnostics.Single(d => d.Id == "SR0101" && d.Project == project).Message.ShouldContain(advice);
     }
 
     [Fact]

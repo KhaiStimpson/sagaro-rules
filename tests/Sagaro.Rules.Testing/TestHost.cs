@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
@@ -32,6 +33,14 @@ public sealed class TestHost
             parseOptions: new CSharpParseOptions(LanguageVersion.Latest),
             metadataReferences: TestReferences.Framework));
     }
+
+    /// <summary>What the rule analyzer reports for one rule and one source file.</summary>
+    public static Task<ImmutableArray<Diagnostic>> DiagnoseAsync(RuleBuilder rule, string code) =>
+        new TestHost().WithRule(rule).WithSource("Code.cs", code).DiagnosticsAsync(new SagaroRulesAnalyzer());
+
+    /// <summary>The source text each diagnostic is on. One without a source (an invalid rule) gives its message, so a failure says why.</summary>
+    public static string[] ReportedCode(ImmutableArray<Diagnostic> diagnostics) =>
+        [.. diagnostics.Select(d => d.Location.SourceTree?.GetText().ToString(d.Location.SourceSpan) ?? d.GetMessage(CultureInfo.InvariantCulture))];
 
     /// <summary>The project as it is now (after any fixes applied).</summary>
     public Project Project { get; private set; }
