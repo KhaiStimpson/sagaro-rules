@@ -2,22 +2,16 @@ namespace Sagaro.Rules.Cli.Tests;
 
 public sealed class CliColorTests
 {
-    [Fact]
-    public void Given_a_colour_terminal_When_painting_Then_only_action_and_quiet_states_are_coloured()
+    [Theory]
+    [InlineData(true, ConsoleColor.Red, "\u001b[31mtext\u001b[0m")]
+    [InlineData(true, ConsoleColor.Yellow, "\u001b[33mtext\u001b[0m")]
+    [InlineData(true, ConsoleColor.Gray, "\u001b[90mtext\u001b[0m")]
+    [InlineData(true, ConsoleColor.Green, "\u001b[0mtext\u001b[0m")]
+    [InlineData(false, ConsoleColor.Red, "text")]
+    public void Given_a_terminal_with_or_without_colour_When_painting_Then_only_action_and_quiet_states_are_coloured(bool useColor, ConsoleColor color, string expected)
     {
-        CliEnvironment env = new(TextWriter.Null, TextWriter.Null, Directory.GetCurrentDirectory(), useColor: true);
+        CliEnvironment env = new(TextWriter.Null, TextWriter.Null, Directory.GetCurrentDirectory(), useColor);
 
-        env.Paint("FAIL", ConsoleColor.Red).ShouldBe("\u001b[31mFAIL\u001b[0m");
-        env.Paint("SHADOWED", ConsoleColor.Yellow).ShouldBe("\u001b[33mSHADOWED\u001b[0m");
-        env.Paint("SKIP", ConsoleColor.Gray).ShouldBe("\u001b[90mSKIP\u001b[0m");
-        env.Paint("PASS", ConsoleColor.Green).ShouldNotContain("[32m");
-    }
-
-    [Fact]
-    public void Given_no_colour_When_painting_Then_the_text_is_unchanged()
-    {
-        CliEnvironment env = new(TextWriter.Null, TextWriter.Null, Directory.GetCurrentDirectory());
-
-        env.Paint("FAIL", ConsoleColor.Red).ShouldBe("FAIL");
+        env.Paint("text", color).ShouldBe(expected);
     }
 }

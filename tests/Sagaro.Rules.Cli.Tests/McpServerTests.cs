@@ -1,5 +1,8 @@
+using System.Text;
 using System.Text.Json.Nodes;
+using Sagaro.Rules.Cli.Commands;
 using Sagaro.Rules.Cli.Mcp;
+using Sagaro.Rules.Cli.Store;
 using Sagaro.Rules.Cli.Tests.Infrastructure;
 
 namespace Sagaro.Rules.Cli.Tests;
@@ -10,22 +13,153 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
 {
     private const string Bad = "System.Console.Beep();";
     private const string Good = "var x = 1;";
+    private const string Validator = "src/Shop.Core/Customers/CustomerValidator.cs";
 
     [Fact]
-    public async Task Given_a_client_When_it_initializes_and_lists_tools_Then_every_tool_from_the_brief_is_there()
+    public async Task Given_a_client_on_stdio_When_it_initializes_lists_tools_and_calls_one_Then_each_request_is_answered_and_the_end_of_input_ends_the_server()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop", restore: false);
+        using StoreHome store = new();
+        using MemoryStream input = new(Encoding.UTF8.GetBytes(string.Join('\n',
+            Request(1, "initialize", new JsonObject { ["protocolVersion"] = "2025-03-26" }).ToJsonString(),
+            new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "notifications/initialized" }.ToJsonString(),
+            Request(2, "tools/list").ToJsonString(),
+            Request(3, "tools/call", new JsonObject { ["name"] = "explain_rule", ["arguments"] = new JsonObject { ["id"] = "SR0002" } }).ToJsonString())));
+        using MemoryStream output = new();
+        CliEnvironment env = new(new StringWriter(), new StringWriter(), Path.GetTempPath(), protocolInput: input, protocolOutput: output, storeHome: store.Home);
+
+        CliResult result = await SagaroCli.RunWithAsync(env, "mcp", "--workspace", repo.Root);
+
+        result.ExitCode.ShouldBe(ExitCodes.Ok, result.ToString());
+        result.Output.ShouldBeEmpty();
+        // Requests are answered as they finish, in any order.
+        Dictionary<int, JsonObject> answers = Lines(output).Select(l => JsonNode.Parse(l)!.AsObject()).ToDictionary(a => a["id"]!.GetValue<int>());
+        answers.Keys.Order().ShouldBe([1, 2, 3]);
+        answers[1]["result"]!["protocolVersion"]!.GetValue<string>().ShouldBe("2025-03-26");
+        answers[1]["result"]!["serverInfo"]!["name"]!.GetValue<string>().ShouldBe("sagaro-rules");
+        answers[2]["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()).ShouldBe(
+            ["check", "list_rules", "explain_rule", "preview_matches", "infer_rule", "validate_rule", "run_examples", "create_rule", "discover", "fix_all", "promote", "settings", "mine_reviews"]);
+        answers[3]["result"]!["isError"]!.GetValue<bool>().ShouldBeFalse();
+        Text(answers[3]["result"]!.AsObject()).ShouldContain("\"id\": \"SR0002\"");
+    }
+
+    [Theory]
+    [InlineData("""{"jsonrpc":"2.0","id":1,"method":"nope"}""", """{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found: nope"}}""")]
+    [InlineData("""{"jsonrpc":"2.0","id":"a"}""", """{"jsonrpc":"2.0","id":"a","error":{"code":-32601,"message":"Method not found: "}}""")]
+    [InlineData("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nope"}}""", """{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"There's no tool 'nope'."}}""")]
+    [InlineData("""{"jsonrpc":"2.0","id":1,""", """{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}""")]
+    [InlineData("""[1]""", """{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid request"}}""")]
+    [InlineData("""{"jsonrpc":"2.0","id":1,"method":"ping"}""", """{"jsonrpc":"2.0","id":1,"result":{}}""")]
+    [InlineData("""{"jsonrpc":"2.0","id":1,"method":"resources/list"}""", """{"jsonrpc":"2.0","id":1,"result":{"resources":[]}}""")]
+    [InlineData("""{"jsonrpc":"2.0","id":1,"method":"prompts/list"}""", """{"jsonrpc":"2.0","id":1,"result":{"prompts":[]}}""")]
+    [InlineData("""{"jsonrpc":"2.0","method":"nope"}""")]
+    [InlineData("  ")]
+    public async Task Given_one_line_of_input_When_the_server_reads_it_Then_it_writes_the_answer_as_one_line_or_none_for_a_notification(string line, params string[] expected)
+    {
+        using McpTools tools = new(Env(shop.Repo.Root, shop.Store.Home), shop.Repo.Root);
+        using McpServer server = new(tools, TextWriter.Null);
+        using MemoryStream input = new(Encoding.UTF8.GetBytes(line + "\n"));
+        using MemoryStream output = new();
+
+        await server.RunAsync(input, output, Ct);
+
+        Lines(output).ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task Given_a_line_that_isnt_json_When_a_request_follows_Then_it_is_still_answered()
+    {
+        using McpTools tools = new(Env(shop.Repo.Root, shop.Store.Home), shop.Repo.Root);
+        using McpServer server = new(tools, TextWriter.Null);
+        using MemoryStream input = new("not json\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}\n"u8.ToArray());
+        using MemoryStream output = new();
+
+        await server.RunAsync(input, output, Ct);
+
+        Lines(output).ShouldBe(
+            ["""{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}""", """{"jsonrpc":"2.0","id":2,"result":{}}"""],
+            ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task Given_an_unknown_protocol_version_When_initializing_Then_the_newest_one_is_offered()
     {
         using McpTools tools = new(Env(shop.Repo.Root, shop.Store.Home), shop.Repo.Root);
         using McpServer server = new(tools, TextWriter.Null);
 
-        JsonObject init = (await server.HandleAsync(Request(1, "initialize", new JsonObject { ["protocolVersion"] = "2025-06-18" }), Ct))!;
-        JsonObject list = (await server.HandleAsync(Request(2, "tools/list"), Ct))!;
-        JsonObject? notification = await server.HandleAsync(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "notifications/initialized" }, Ct);
+        JsonObject answer = (await server.HandleAsync(Request(1, "initialize", new JsonObject { ["protocolVersion"] = "1999-01-01" }), Ct))!;
 
-        init["result"]!["protocolVersion"]!.GetValue<string>().ShouldBe("2025-06-18");
-        init["result"]!["serverInfo"]!["name"]!.GetValue<string>().ShouldBe("sagaro-rules");
-        list["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()).ShouldBe(
-            ["check", "list_rules", "explain_rule", "preview_matches", "infer_rule", "validate_rule", "run_examples", "create_rule", "discover", "fix_all", "promote", "settings", "mine_reviews"]);
-        notification.ShouldBeNull();
+        answer["result"]!["protocolVersion"]!.GetValue<string>().ShouldBe("2025-06-18");
+    }
+
+    [Theory]
+    [InlineData("inconsistency", "inconsistency")]
+    [InlineData("layerLeak")]
+    public async Task Given_a_kind_When_discovering_Then_only_suggestions_of_that_kind_come_back_with_their_drafts(string asked, params string[] found)
+    {
+        using McpTools tools = new(Env(shop.Repo.Root, shop.Store.Home), shop.Repo.Root);
+
+        JsonObject result = await CallAsync(tools, "discover", new JsonObject { ["kinds"] = new JsonArray(asked) });
+
+        result["isError"]!.GetValue<bool>().ShouldBeFalse(Text(result));
+        JsonArray suggestions = JsonNode.Parse(Text(result))!["suggestions"]!.AsArray();
+        suggestions.Select(s => s!["kind"]!.GetValue<string>()).ShouldBe(found);
+        suggestions.ShouldAllBe(s => s!["draft"]!["match"]!.GetValue<string>().Length > 0);
+    }
+
+    [Fact]
+    public async Task Given_replace_rule_violations_When_fix_all_runs_Then_it_shows_a_diff_by_default_and_writes_only_when_told_to()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        using StoreHome store = new();
+        using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
+        string before = repo.Read(Validator);
+
+        JsonNode preview = JsonNode.Parse(Text(await CallAsync(tools, "fix_all", [])))!;
+        string afterPreview = repo.Read(Validator);
+        JsonNode otherRule = JsonNode.Parse(Text(await CallAsync(tools, "fix_all", new JsonObject { ["rule"] = "SR0002", ["dryRun"] = false })))!;
+        JsonNode written = JsonNode.Parse(Text(await CallAsync(tools, "fix_all", new JsonObject { ["rule"] = "SR0001", ["dryRun"] = false })))!;
+
+        preview["dryRun"]!.GetValue<bool>().ShouldBeTrue();
+        preview["fixes"]!.GetValue<int>().ShouldBe(3);
+        preview["files"]!.AsArray().Select(f => f!["path"]!.GetValue<string>()).ShouldBe([Validator, "src/Shop.Web/OrderClient.cs"], ignoreOrder: true);
+        preview["files"]!.AsArray().Single(f => f!["path"]!.GetValue<string>() == Validator)!["diff"]!.GetValue<string>().ShouldContain("-        if (string.IsNullOrWhiteSpace(name))\n+        if (name.IsBlank())");
+        afterPreview.ShouldBe(before);
+        otherRule["fixes"]!.GetValue<int>().ShouldBe(0);
+        otherRule["files"]!.AsArray().ShouldBeEmpty();
+        written["dryRun"]!.GetValue<bool>().ShouldBeFalse();
+        written["fixes"]!.GetValue<int>().ShouldBe(3);
+        JsonNode file = written["files"]!.AsArray().Single(f => f!["path"]!.GetValue<string>() == Validator)!;
+        file["byRule"]!["SR0001"]!.GetValue<int>().ShouldBe(2);
+        file["diff"].ShouldBeNull();
+        repo.Read(Validator).ShouldContain("if (name.IsBlank())");
+        repo.Read(Validator).ShouldNotContain("IsNullOrWhiteSpace");
+    }
+
+    [Fact]
+    public async Task Given_a_store_rule_When_promote_is_called_Then_a_pr_leaves_it_in_place_a_plain_call_moves_it_and_a_failure_is_an_error_result()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        await repo.InitGitAsync();
+        using StoreHome store = new();
+        string file = store.Rule($"repos/{StoreHome.ShopKey}/rules", "SR4001", "System.Console.Beep()", examplesBad: Bad, examplesGood: Good);
+        FakePullRequests prs = new();
+        using McpTools tools = new(new CliEnvironment(new StringWriter(), new StringWriter(), repo.Root, storeHome: store.Home) { PullRequests = prs }, repo.Root);
+
+        JsonObject opened = await CallAsync(tools, "promote", new JsonObject { ["id"] = "SR4001", ["pr"] = true });
+        bool keptByPr = File.Exists(file);
+        JsonObject moved = await CallAsync(tools, "promote", new JsonObject { ["id"] = "SR4001", ["layer"] = "repo" });
+        JsonObject gone = await CallAsync(tools, "promote", new JsonObject { ["id"] = "SR4001" });
+
+        JsonNode.Parse(Text(opened))!["promoted"]!.GetValue<bool>().ShouldBeTrue();
+        Text(opened).ShouldContain("Opened https://github.com/contoso/shop/pull/7: SR0004");
+        prs.Opened.ShouldHaveSingleItem().RelativePath.ShouldBe(".sagaro/rules/SR0004-rule-sr4001.yaml");
+        keptByPr.ShouldBeTrue();
+        Text(moved).ShouldContain("Promoted SR4001 to SR0004 in .sagaro/rules/SR0004-rule-sr4001.yaml");
+        repo.Exists(".sagaro/rules/SR0004-rule-sr4001.yaml").ShouldBeTrue();
+        File.Exists(file).ShouldBeFalse();
+        gone["isError"]!.GetValue<bool>().ShouldBeTrue();
+        Text(gone).ShouldStartWith("Your store has no rule SR4001 for this repo.");
     }
 
     [Fact]
@@ -105,17 +239,34 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
     public async Task Given_a_running_server_When_a_hook_asks_over_the_pipe_Then_it_gets_the_check_from_the_warm_workspace()
     {
         using McpTools tools = new(Env(shop.Repo.Root, shop.Store.Home), shop.Repo.Root);
-        using CancellationTokenSource stop = new();
-        string root = Sagaro.Rules.Cli.Store.RepoIdentity.Resolve(shop.Repo.Root).Root;
-        Task serving = HookPipe.ServeAsync(HookPipe.NameFor(root), tools, TextWriter.Null, stop.Token);
+        await using HookPipeServer pipe = new(tools, shop.Repo.Root);
 
-        JsonObject? answer = await HookPipe.CheckAsync(root, new JsonObject { ["files"] = new JsonArray(shop.Repo.PathOf("src/Shop.Web/Logging.cs")) }, TimeSpan.FromMinutes(2), Ct);
-        await stop.CancelAsync();
-        await serving;
+        JsonObject? answer = await HookPipe.CheckAsync(pipe.Root, new JsonObject { ["files"] = new JsonArray(shop.Repo.PathOf("src/Shop.Web/Logging.cs")) }, TimeSpan.FromMinutes(2), Ct);
 
         answer!["ok"]!.GetValue<bool>().ShouldBeTrue(answer.ToJsonString());
         answer["report"]!["findings"]!.AsArray().Select(f => f!["ruleId"]!.GetValue<string>()).ShouldBe(["SR4001", "SR4002"]);
-        (await HookPipe.CheckAsync(Path.Combine(root, "nowhere"), [], TimeSpan.FromSeconds(1), Ct)).ShouldBeNull();
+        (await HookPipe.CheckAsync(Path.Combine(pipe.Root, "nowhere"), [], TimeSpan.FromSeconds(1), Ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Given_a_running_server_When_a_file_with_violations_is_edited_Then_the_post_edit_hook_lists_them_unless_switched_off()
+    {
+        await using FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
+        using StoreHome store = new();
+        using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
+        await using HookPipeServer pipe = new(tools, repo.Root);
+        await tools.Server.WorkspaceAsync(Ct);
+        JsonObject hook = new() { ["cwd"] = repo.Root, ["tool_name"] = "Edit", ["tool_input"] = new JsonObject { ["file_path"] = Validator } };
+
+        JsonObject? byDefault = await HookCommand.RunAsync(Env(repo.Root, store.Home), "post-edit", hook, Ct);
+        store.Write("config.yaml", "claude:\n  postEdit: off\n");
+        JsonObject? off = await HookCommand.RunAsync(Env(repo.Root, store.Home), "post-edit", hook, Ct);
+
+        byDefault!["hookSpecificOutput"]!["hookEventName"]!.GetValue<string>().ShouldBe("PostToolUse");
+        string context = byDefault["hookSpecificOutput"]!["additionalContext"]!.GetValue<string>();
+        context.ShouldStartWith("Sagaro Rules found 3 rule violations in CustomerValidator.cs after this edit:\n");
+        context.ShouldContain($"- {Validator}(15,32): warning SR0002: ");
+        off.ShouldBeNull();
     }
 
     [Fact]
@@ -125,18 +276,14 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         await repo.InitGitAsync();
         using StoreHome store = new();
         using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
-        using CancellationTokenSource stop = new();
-        string root = Sagaro.Rules.Cli.Store.RepoIdentity.Resolve(repo.Root).Root;
-        Task serving = HookPipe.ServeAsync(HookPipe.NameFor(root), tools, TextWriter.Null, stop.Token);
+        await using HookPipeServer pipe = new(tools, repo.Root);
         JsonObject request() => new() { ["files"] = new JsonArray(repo.PathOf("src/Shop.Web/Logging.cs")), ["ifReady"] = true };
 
         System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
-        JsonObject? loading = await HookPipe.CheckAsync(root, request(), TimeSpan.FromMinutes(2), Ct);
+        JsonObject? loading = await HookPipe.CheckAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct);
         watch.Stop();
         await tools.Server.WorkspaceAsync(Ct);
-        JsonObject? loaded = await HookPipe.CheckAsync(root, request(), TimeSpan.FromMinutes(2), Ct);
-        await stop.CancelAsync();
-        await serving;
+        JsonObject? loaded = await HookPipe.CheckAsync(pipe.Root, request(), TimeSpan.FromMinutes(2), Ct);
 
         loading!["ok"]!.GetValue<bool>().ShouldBeFalse(loading.ToJsonString());
         watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5));
@@ -152,13 +299,9 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         repo.Write("src/Shop.Web/Added.cs", "namespace Shop.Web;\n\npublic static class Added\n{\n    public static System.DateTime When() => System.DateTime.Now;\n}\n");
         using StoreHome store = new();
         using McpTools tools = new(Env(repo.Root, store.Home), repo.Root);
-        using CancellationTokenSource stop = new();
-        string root = Sagaro.Rules.Cli.Store.RepoIdentity.Resolve(repo.Root).Root;
-        Task serving = HookPipe.ServeAsync(HookPipe.NameFor(root), tools, TextWriter.Null, stop.Token);
+        await using HookPipeServer pipe = new(tools, repo.Root);
 
-        JsonObject? answer = await HookPipe.CheckAsync(root, new JsonObject { ["changedSince"] = "origin/main" }, TimeSpan.FromSeconds(60), Ct);
-        await stop.CancelAsync();
-        await serving;
+        JsonObject? answer = await HookPipe.CheckAsync(pipe.Root, new JsonObject { ["changedSince"] = "origin/main" }, TimeSpan.FromSeconds(60), Ct);
 
         answer.ShouldNotBeNull();
         answer["report"]!["findings"]!.AsArray().Select(f => f!["ruleId"]!.GetValue<string>()).ShouldBe(["SR0002"]);
@@ -212,6 +355,8 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
 
     private static string Text(JsonObject result) => result["content"]![0]!["text"]!.GetValue<string>();
 
+    private static string[] Lines(MemoryStream output) => Encoding.UTF8.GetString(output.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
     private static JsonObject Draft(string bad, string good) => new()
     {
         ["title"] = "No Console.Beep",
@@ -219,4 +364,29 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
         ["match"] = "System.Console.Beep()",
         ["examples"] = new JsonObject { ["bad"] = bad, ["good"] = good },
     };
+
+    /// <summary>
+    /// The hooks' pipe for a repo, as <c>sagaro-rules mcp</c> serves it, until disposed. One per repo copy: a stopped
+    /// server's last pipe stays open until it is collected, and would swallow the requests meant for the next one.
+    /// </summary>
+    private sealed class HookPipeServer : IAsyncDisposable
+    {
+        private readonly CancellationTokenSource _stop = new();
+        private readonly Task _serving;
+
+        public HookPipeServer(McpTools tools, string directory)
+        {
+            Root = RepoIdentity.Resolve(directory).Root;
+            _serving = HookPipe.ServeAsync(HookPipe.NameFor(Root), tools, TextWriter.Null, _stop.Token);
+        }
+
+        public string Root { get; }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _stop.CancelAsync();
+            await _serving;
+            _stop.Dispose();
+        }
+    }
 }

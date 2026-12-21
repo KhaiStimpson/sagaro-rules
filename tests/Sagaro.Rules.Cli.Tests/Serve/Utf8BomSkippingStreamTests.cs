@@ -9,39 +9,21 @@ public sealed class Utf8BomSkippingStreamTests
 {
     private static readonly byte[] Bom = [0xEF, 0xBB, 0xBF];
 
-    private static async Task<byte[]> ReadAllAsync(Stream stream)
-    {
-        using MemoryStream copy = new();
-        await stream.CopyToAsync(copy, TestContext.Current.CancellationToken);
-        return copy.ToArray();
-    }
-
-    [Fact]
-    public async Task Given_input_that_starts_with_a_utf8_bom_When_read_Then_the_bom_is_skipped()
-    {
-        await using Utf8BomSkippingStream stream = new(new MemoryStream([.. Bom, .. "Content-Length: 2"u8]));
-
-        (await ReadAllAsync(stream)).ShouldBe("Content-Length: 2"u8.ToArray());
-    }
-
-    [Fact]
-    public async Task Given_input_without_a_bom_When_read_Then_every_byte_comes_through()
-    {
-        await using Utf8BomSkippingStream stream = new(new MemoryStream("Content-Length: 2"u8.ToArray()));
-
-        (await ReadAllAsync(stream)).ShouldBe("Content-Length: 2"u8.ToArray());
-    }
-
     [Theory]
-    [InlineData(new byte[] { 0xEF, 0xBB })]
-    [InlineData(new byte[] { 0xEF, 0xBB, 0x41, 0x42 })]
-    [InlineData(new byte[] { 0x41 })]
-    [InlineData(new byte[0])]
-    public async Task Given_input_that_only_partly_looks_like_a_bom_When_read_Then_it_is_kept(byte[] input)
+    [InlineData(new byte[] { 0xEF, 0xBB, 0xBF, 0x41, 0x42 }, new byte[] { 0x41, 0x42 })]
+    [InlineData(new byte[] { 0x41, 0x42, 0x43, 0x44 }, new byte[] { 0x41, 0x42, 0x43, 0x44 })]
+    [InlineData(new byte[] { 0xEF, 0xBB }, new byte[] { 0xEF, 0xBB })]
+    [InlineData(new byte[] { 0xEF, 0xBB, 0x41, 0x42 }, new byte[] { 0xEF, 0xBB, 0x41, 0x42 })]
+    [InlineData(new byte[] { 0x41 }, new byte[] { 0x41 })]
+    [InlineData(new byte[0], new byte[0])]
+    public async Task Given_input_with_or_without_a_utf8_bom_When_read_Then_only_a_whole_bom_is_skipped(byte[] input, byte[] expected)
     {
         await using Utf8BomSkippingStream stream = new(new MemoryStream(input));
+        using MemoryStream read = new();
 
-        (await ReadAllAsync(stream)).ShouldBe(input);
+        await stream.CopyToAsync(read, TestContext.Current.CancellationToken);
+
+        read.ToArray().ShouldBe(expected);
     }
 
     [Fact]

@@ -167,15 +167,4 @@ public sealed class PromoteAndAdoptTests
         await repo.InitGitAsync();
         return repo;
     }
-
-    private sealed class FakePullRequests : IRulePullRequests
-    {
-        public List<RulePullRequest> Opened { get; } = [];
-
-        public Task<(string? Url, string? Error)> OpenAsync(RulePullRequest request, CancellationToken cancellationToken)
-        {
-            Opened.Add(request);
-            return Task.FromResult<(string?, string?)>(("https://github.com/contoso/shop/pull/7", null));
-        }
-    }
 }
