@@ -9,7 +9,7 @@ using StreamJsonRpc;
 namespace Sagaro.Rules.Cli.Serve;
 
 /// <summary>
-/// <c>sagaro-rules serve</c>: protocol v1 (docs/protocol.md) over JSON-RPC 2.0 with LSP <c>Content-Length</c> framing.
+/// <c>sagaro-rules serve</c>: the protocol in docs/protocol.md over JSON-RPC 2.0 with LSP <c>Content-Length</c> framing.
 /// <c>initialize</c> answers at once and the workspace loads in the background (<see cref="WorkspaceSession"/>); every other
 /// request waits for it. The server exits on <c>exit</c> or when its input closes.
 /// </summary>

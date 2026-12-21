@@ -16,6 +16,9 @@ internal sealed class McpServer(McpTools tools, TextWriter log) : IDisposable
 
     private static readonly JsonSerializerOptions WireOptions = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    /// <summary>Otherwise a message with a key twice parses, and then throws when it is first read.</summary>
+    private static readonly JsonDocumentOptions NoDuplicateKeys = new() { AllowDuplicateProperties = false };
+
     private readonly SemaphoreSlim _write = new(1, 1);
 
     public void Dispose() => _write.Dispose();
@@ -101,7 +104,7 @@ internal sealed class McpServer(McpTools tools, TextWriter log) : IDisposable
         JsonObject? response;
         try
         {
-            response = JsonNode.Parse(line) is JsonObject message
+            response = JsonNode.Parse(line, documentOptions: NoDuplicateKeys) is JsonObject message
                 ? await HandleAsync(message, cancellationToken)
                 : Error(null, -32600, "Invalid request");
         }

@@ -48,6 +48,7 @@ public sealed class McpServerTests(SharedStoreShop shop) : IClassFixture<SharedS
     [InlineData("""{"jsonrpc":"2.0","id":"a"}""", """{"jsonrpc":"2.0","id":"a","error":{"code":-32601,"message":"Method not found: "}}""")]
     [InlineData("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nope"}}""", """{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"There's no tool 'nope'."}}""")]
     [InlineData("""{"jsonrpc":"2.0","id":1,""", """{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}""")]
+    [InlineData("""{"jsonrpc":"2.0","id":1,"id":2,"method":"ping"}""", """{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}""")]
     [InlineData("""{"jsonrpc":"2.0","id":1,"method":5}""", """{"jsonrpc":"2.0","id":1,"error":{"code":-32600,"message":"Invalid request"}}""")]
     [InlineData("""{"jsonrpc":"2.0","method":{}}""", """{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid request"}}""")]
     [InlineData("""[1]""", """{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid request"}}""")]
