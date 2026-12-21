@@ -56,6 +56,11 @@ internal sealed class McpServer : IDisposable
     internal async Task<JsonObject?> HandleAsync(JsonObject message, CancellationToken cancellationToken)
     {
         JsonNode? id = message["id"]?.DeepClone();
+        if (message["method"] is { } given && given.GetValueKind() != JsonValueKind.String)
+        {
+            return Error(id, -32600, "Invalid request");
+        }
+
         string method = message["method"]?.GetValue<string>() ?? "";
         JsonObject parameters = message["params"] as JsonObject ?? [];
         if (id is null)
