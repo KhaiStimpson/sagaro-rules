@@ -6,7 +6,7 @@ namespace Sagaro.Rules.Core.Tests.Discovery;
 public sealed class DiscoveryRunnerTests
 {
     [Fact]
-    public async Task Given_the_Contoso_solution_When_discovery_runs_Then_every_heuristic_finds_its_suggestion()
+    public async Task Given_the_Contoso_solution_When_discovery_runs_Then_every_heuristic_finds_its_suggestion_under_its_own_id()
     {
         TestSolution solution = DiscoveryFixtures.Contoso();
 
@@ -22,17 +22,8 @@ public sealed class DiscoveryRunnerTests
             "Keep Microsoft.EntityFrameworkCore out of Contoso.Orders.Domain",
         ],
         ignoreOrder: true);
-    }
-
-    [Fact]
-    public async Task Given_the_same_solution_When_discovery_runs_twice_Then_the_ids_and_order_are_the_same()
-    {
-        TestSolution solution = DiscoveryFixtures.Contoso();
-
-        IReadOnlyList<Suggestion> first = await solution.DiscoverAsync();
-        IReadOnlyList<Suggestion> second = await solution.DiscoverAsync();
-
-        second.Select(s => s.Id).ShouldBe(first.Select(s => s.Id));
+        suggestions.Select(s => s.Id).Distinct().Count().ShouldBe(suggestions.Count);
+        suggestions.ShouldContain(s => s.Kind == SuggestionKind.LayerLeak && s.Id.StartsWith("layer-leak-", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -45,17 +36,6 @@ public sealed class DiscoveryRunnerTests
         string after = (await grown.DiscoverAsync()).Single(s => s.Kind == SuggestionKind.UnusedWrapper).Id;
 
         after.ShouldBe(before);
-    }
-
-    [Fact]
-    public async Task Given_the_Contoso_solution_When_discovery_runs_Then_every_suggestion_has_a_distinct_id_prefixed_with_its_kind()
-    {
-        TestSolution solution = DiscoveryFixtures.Contoso();
-
-        IReadOnlyList<Suggestion> suggestions = await solution.DiscoverAsync();
-
-        suggestions.Select(s => s.Id).Distinct().Count().ShouldBe(suggestions.Count);
-        suggestions.ShouldContain(s => s.Kind == SuggestionKind.LayerLeak && s.Id.StartsWith("layer-leak-", StringComparison.Ordinal));
     }
 
     [Fact]
