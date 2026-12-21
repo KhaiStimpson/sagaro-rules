@@ -1,18 +1,11 @@
 namespace Sagaro.Rules.Core.Inference;
 
 /// <summary>One way to read an ambiguous before snippet.</summary>
-public sealed class InferenceAlternative
+public sealed class InferenceAlternative(string description, string match, string replace)
 {
-    public InferenceAlternative(string description, string match, string replace)
-    {
-        Description = description;
-        Match = match;
-        Replace = replace;
-    }
+    public string Description { get; } = description;
 
-    public string Description { get; }
+    public string Match { get; } = match;
 
-    public string Match { get; }
-
-    public string Replace { get; }
+    public string Replace { get; } = replace;
 }

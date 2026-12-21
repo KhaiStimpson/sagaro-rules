@@ -19,7 +19,7 @@ public enum SagaroFileKind
 /// <c>SagaroLayer</c> (<see cref="RuleLayers.ToName"/>) and <c>SagaroBaseDirectory</c> (the repo root or project folder
 /// the file applies to). Files without metadata are classified by their path, as before.
 /// </summary>
-public readonly struct SagaroFileMetadata
+public readonly struct SagaroFileMetadata(SagaroFileKind? kind, RuleLayer? layer, string? baseDirectory)
 {
     public const string KindName = "SagaroKind";
     public const string LayerName = "SagaroLayer";
@@ -27,18 +27,11 @@ public readonly struct SagaroFileMetadata
 
     private const string Prefix = "build_metadata.AdditionalFiles.";
 
-    public SagaroFileMetadata(SagaroFileKind? kind, RuleLayer? layer, string? baseDirectory)
-    {
-        Kind = kind;
-        Layer = layer;
-        BaseDirectory = baseDirectory;
-    }
+    public SagaroFileKind? Kind { get; } = kind;
 
-    public SagaroFileKind? Kind { get; }
+    public RuleLayer? Layer { get; } = layer;
 
-    public RuleLayer? Layer { get; }
-
-    public string? BaseDirectory { get; }
+    public string? BaseDirectory { get; } = baseDirectory;
 
     /// <summary>The metadata on <paramref name="file"/>; all null without <paramref name="options"/> or metadata.</summary>
     public static SagaroFileMetadata Of(AdditionalText file, AnalyzerConfigOptionsProvider? options)

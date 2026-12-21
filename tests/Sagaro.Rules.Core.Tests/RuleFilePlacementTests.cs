@@ -2,7 +2,7 @@ using Sagaro.Rules.Core.Authoring;
 
 namespace Sagaro.Rules.Core.Tests;
 
-/// <summary>Where the lightbulb writes a new rule, and under which id and name. The folder has to be a folder the package reads for that project.</summary>
+/// <summary>Where the lightbulb writes a new rule, and under which id and name: the folder has to be one the package reads for that project.</summary>
 public sealed class RuleFilePlacementTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "sagaro-folder-" + Guid.NewGuid().ToString("N"));

@@ -11,22 +11,15 @@ public enum RuleShadowKind
 }
 
 /// <summary>A store rule that an in-repo rule hides (docs/store.md, "Shadowing").</summary>
-public sealed class RuleShadowing
+public sealed class RuleShadowing(Rule shadowed, Rule by, RuleShadowKind kind)
 {
-    public RuleShadowing(Rule shadowed, Rule by, RuleShadowKind kind)
-    {
-        Shadowed = shadowed;
-        By = by;
-        Kind = kind;
-    }
-
     /// <summary>The store rule that doesn't run.</summary>
-    public Rule Shadowed { get; }
+    public Rule Shadowed { get; } = shadowed;
 
     /// <summary>The repo or project rule that runs instead.</summary>
-    public Rule By { get; }
+    public Rule By { get; } = by;
 
-    public RuleShadowKind Kind { get; }
+    public RuleShadowKind Kind { get; } = kind;
 
     public override string ToString() => Kind == RuleShadowKind.SameId
         ? $"{By.Id} in {By.FileName} shadows your store rule {Shadowed.FileName}: the store rule never runs in this repo. Give one of them another id."

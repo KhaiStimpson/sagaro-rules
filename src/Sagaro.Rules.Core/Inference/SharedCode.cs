@@ -3,15 +3,10 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Sagaro.Rules.Core.Inference;
 
 /// <summary>Code that appears in both snippets and becomes one placeholder.</summary>
-internal sealed class SharedCode
+internal sealed class SharedCode(string key)
 {
-    public SharedCode(string key)
-    {
-        Key = key;
-    }
-
     /// <summary>Whitespace-normalized text; equal keys mean equivalent code.</summary>
-    public string Key { get; }
+    public string Key { get; } = key;
 
     /// <summary>Occurrences in the before snippet, in source order.</summary>
     public List<ExpressionSyntax> Before { get; } = [];

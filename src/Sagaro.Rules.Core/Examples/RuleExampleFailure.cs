@@ -1,17 +1,11 @@
 namespace Sagaro.Rules.Core.Examples;
 
 /// <summary>One failed example check, with the reason in plain words.</summary>
-public sealed class RuleExampleFailure
+public sealed class RuleExampleFailure(RuleExampleKind example, string reason)
 {
-    public RuleExampleFailure(RuleExampleKind example, string reason)
-    {
-        Example = example;
-        Reason = reason;
-    }
+    public RuleExampleKind Example { get; } = example;
 
-    public RuleExampleKind Example { get; }
-
-    public string Reason { get; }
+    public string Reason { get; } = reason;
 
     public override string ToString() => Reason;
 }
