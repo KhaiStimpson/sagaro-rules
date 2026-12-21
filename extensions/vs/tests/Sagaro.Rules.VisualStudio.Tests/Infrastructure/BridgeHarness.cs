@@ -33,9 +33,7 @@ internal sealed class BridgeHarness : IBridgeHost, IDisposable
 
     public ConcurrentQueue<(string Path, LspRange? Range)> Opened { get; } = new();
 
-    public ConcurrentQueue<IReadOnlyList<string>> RulesCreated { get; } = new();
-
-    public ConcurrentQueue<IReadOnlyList<string>> DismissalsCreated { get; } = new();
+    public ConcurrentQueue<IReadOnlyList<string>> ProjectsReloaded { get; } = new();
 
     public ConcurrentQueue<(string Message, string Kind)> Infos { get; } = new();
 
@@ -77,9 +75,7 @@ internal sealed class BridgeHarness : IBridgeHost, IDisposable
 
     public void SetState(JToken? state) => State = state;
 
-    public void RuleCreated(IReadOnlyList<string> projectsToReload) => RulesCreated.Enqueue(projectsToReload);
-
-    public void DismissalFileCreated(IReadOnlyList<string> projectsToReload) => DismissalsCreated.Enqueue(projectsToReload);
+    public void ReloadProjects(IReadOnlyList<string> projectFiles) => ProjectsReloaded.Enqueue(projectFiles);
 
     public void Dispose() => Session.Dispose();
 }

@@ -8,6 +8,7 @@ import { LoadingIndicator } from "../ui/LoadingIndicator";
 import { LAYER_TEXT } from "../ui/layers";
 import { plural, splitPath } from "../ui/paths";
 import { isNotRunning, ruleStatus } from "../ui/ruleStatus";
+import { SEVERITY_TEXT } from "../ui/severities";
 import { useListKeys } from "../ui/useListKeys";
 
 export type RulesPanelProps = {
@@ -23,13 +24,6 @@ type LoadState =
   | { status: "error"; message: string };
 
 type Loaded = { rules: RuleSummary[]; errors: RuleFileError[] };
-
-const SEVERITY_TEXT: Record<string, { label: string; className: string }> = {
-  error: { label: "Error", className: "g-sev g-sev--crit" },
-  warning: { label: "Warning", className: "g-sev g-sev--warn" },
-  info: { label: "Info", className: "g-sev" },
-  hidden: { label: "Hidden", className: "g-sev" },
-};
 
 /** Every rule the projects load (repo, project and the user store), with its layer and whether it runs. */
 export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps) {

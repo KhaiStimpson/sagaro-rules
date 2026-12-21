@@ -33,3 +33,6 @@ export function isUnder(child: string, parent: string, platform: Platform): bool
 export function isIgnoredPath(p: string): boolean {
   return /[\\/](bin|obj|node_modules|\.git|\.vs)[\\/]/i.test(p);
 }
+
+/** The same folders as `isIgnoredPath`, for `vscode.workspace.findFiles`. */
+export const EXCLUDE_GLOB = "**/{bin,obj,node_modules,.git,.vs}/**";

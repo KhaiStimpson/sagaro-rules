@@ -94,10 +94,6 @@ public sealed class InitialStateBuilderTests
         state.Properties().Select(p => p.Name).ShouldBe(["view", "theme"]);
         ((string?)state["view"]!["mode"]).ShouldBe("create");
     }
-
-    [Fact]
-    public void Given_a_solution_file_When_its_workspace_root_is_read_Then_it_is_its_folder() =>
-        InitialStateBuilder.WorkspaceRootOf(@"C:\nowhere-sagaro\Shop.sln").ShouldBe(@"C:\nowhere-sagaro");
 }
 
 public sealed class ViewsTests

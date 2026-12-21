@@ -63,10 +63,6 @@ export class HostClient {
     this.unlisten = transport.listen((raw) => this.receive(raw));
   }
 
-  get hostKind(): HostTransport["kind"] {
-    return this.transport.kind;
-  }
-
   request<M extends RequestMethod>(
     method: M,
     params: ParamsOf<M>,

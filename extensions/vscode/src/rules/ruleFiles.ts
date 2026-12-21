@@ -1,7 +1,9 @@
 import { parse } from "yaml";
+import { errorMessage } from "../errorMessage";
 import type { Platform } from "../paths";
 import { isUnder, pathApi, samePath } from "../paths";
 import type { ProjectInfo, RuleDraft, RuleLayer } from "../protocol";
+import { isRecord, SEVERITIES } from "../protocol";
 
 /** `.sagaro/rules/<file>.yaml` (or `.yml`), on either separator. */
 export const RULE_FILE_PATTERN = /[\\/]\.sagaro[\\/]rules[\\/][^\\/]+\.ya?ml$/i;
@@ -52,10 +54,6 @@ export function ruleIdFromFileName(rulePath: string): string | undefined {
   return /(?:^|[\\/])(SR\d{4})(?:[-.][^\\/]*)?$/i.exec(rulePath)?.[1]?.toUpperCase();
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function str(value: unknown): string | undefined {
   return typeof value === "string" ? value : typeof value === "number" ? String(value) : undefined;
 }
@@ -66,8 +64,6 @@ function list(value: unknown): string[] | undefined {
   if (Array.isArray(value)) return value.filter((v): v is string => typeof v === "string");
   return undefined;
 }
-
-const SEVERITIES = ["error", "warning", "info", "hidden"] as const;
 
 export type ParsedRule = { ok: true; draft: RuleDraft } | { ok: false; message: string };
 
@@ -82,7 +78,7 @@ export function parseRuleFile(text: string): ParsedRule {
   } catch (error) {
     return {
       ok: false,
-      message: `The rule file isn't valid YAML: ${error instanceof Error ? error.message : String(error)}`,
+      message: `The rule file isn't valid YAML: ${errorMessage(error)}`,
     };
   }
   if (!isRecord(doc))

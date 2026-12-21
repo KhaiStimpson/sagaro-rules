@@ -1,6 +1,7 @@
 import type { RuleEditorView, ViewState } from "../bridge/messages";
 import type { RuleForm } from "../editor/ruleForm";
 import { EMPTY_FORM, isSeverity } from "../editor/ruleForm";
+import { isRecord } from "../protocol/isRecord";
 import { isRuleLayer } from "../protocol/types";
 
 /** What the UI saves with `setState` so a reloaded webview comes back as it was. */
@@ -13,10 +14,6 @@ export type PersistedState = {
 
 export function viewKey(view: ViewState): string {
   return JSON.stringify(view);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }
 
 function parseView(value: unknown): ViewState | undefined {

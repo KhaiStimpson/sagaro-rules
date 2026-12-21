@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RuleSummary } from "../protocol/types";
-import { isNotRunning, isSagaroRuleId, ruleForId, ruleStatus, statusLine } from "./ruleStatus";
+import type { RuleStatus } from "./ruleStatus";
+import { isNotRunning, isSagaroRuleId, ruleForId, ruleStatus } from "./ruleStatus";
 
 const RULE: RuleSummary = {
   id: "SR4001",
@@ -15,7 +16,7 @@ const RULE: RuleSummary = {
 
 describe("ruleStatus", () => {
   it("says a rule that applies to projects runs", () => {
-    expect(statusLine(ruleStatus(RULE))).toBe("Runs");
+    expect(ruleStatus(RULE)).toEqual({ kind: "runs", text: "Runs" });
     expect(isNotRunning(ruleStatus(RULE))).toBe(false);
   });
 
@@ -25,19 +26,28 @@ describe("ruleStatus", () => {
       projects: [],
       shadowedBy: "C:/src/shop/.sagaro/rules/SR0001-x.yaml",
     });
-    expect(status).toMatchObject({ kind: "shadowed", by: "C:/src/shop/.sagaro/rules/SR0001-x.yaml" });
-    expect(statusLine(status)).toBe("Shadowed by SR0001-x.yaml");
+    expect(status).toEqual({
+      kind: "shadowed",
+      text: "Shadowed by",
+      by: "C:/src/shop/.sagaro/rules/SR0001-x.yaml",
+    });
     expect(isNotRunning(status)).toBe(true);
   });
 
   const WINNER = "C:/src/shop/Shop.Core/.sagaro/rules/SR4001-y.yaml";
 
-  it.each<[string, Partial<RuleSummary>]>([
-    ["Overridden by SR4001-y.yaml", { projects: [], overriddenBy: [WINNER] }],
-    ["Runs; overridden by SR4001-y.yaml in other projects", { overriddenBy: [WINNER] }],
-    ["Runs in no project (check its scope)", { projects: [] }],
-  ])("says '%s'", (line, overrides) => {
-    expect(statusLine(ruleStatus({ ...RULE, ...overrides }))).toBe(line);
+  it.each<[RuleStatus, Partial<RuleSummary>]>([
+    [
+      { kind: "overridden", text: "Overridden by", by: WINNER },
+      { projects: [], overriddenBy: [WINNER] },
+    ],
+    [
+      { kind: "partly", text: "Runs; overridden by", by: WINNER, after: " in other projects" },
+      { overriddenBy: [WINNER] },
+    ],
+    [{ kind: "nowhere", text: "Runs in no project (check its scope)" }, { projects: [] }],
+  ])("says '$text'", (status, overrides) => {
+    expect(ruleStatus({ ...RULE, ...overrides })).toEqual(status);
   });
 
   it("says when a rule is off", () => {

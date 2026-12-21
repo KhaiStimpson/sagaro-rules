@@ -4,10 +4,12 @@
  * server requests to the `sagaro-rules serve` JSON-RPC process and answers host-only messages
  * itself. README.md describes the contract for host authors.
  */
+import { isRecord } from "../protocol/isRecord";
 import type { ServerMethods, ServerNotifications } from "../protocol/methods";
 import type {
   Position,
   ProgressParams,
+  ProjectInfo,
   Range,
   RuleDraft,
   RuleLayer,
@@ -15,13 +17,6 @@ import type {
 } from "../protocol/types";
 
 export type Theme = "dark" | "light";
-
-export type ProjectInfo = {
-  /** Assembly name, as shown to the user. */
-  name: string;
-  /** Absolute path to the .csproj; this is what `createRule` takes as `projectPath`. */
-  path: string;
-};
 
 export type RuleEditorView = {
   view: "ruleEditor";
@@ -184,10 +179,6 @@ export type HostNotificationMessage = {
 };
 
 export type HostToUiMessage = ResponseMessage | HostNotificationMessage;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 function isResponseError(value: unknown): value is ResponseError {
   return isRecord(value) && typeof value["code"] === "number" && typeof value["message"] === "string";

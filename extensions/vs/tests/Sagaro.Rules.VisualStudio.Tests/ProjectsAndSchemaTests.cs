@@ -1,3 +1,5 @@
+using Newtonsoft.Json.Linq;
+using Sagaro.Rules.VisualStudio.Host.Bridge;
 using Sagaro.Rules.VisualStudio.Host.Projects;
 using Sagaro.Rules.VisualStudio.Host.Schema;
 
@@ -44,6 +46,31 @@ public sealed class AutoStartPolicyTests
 
         public IEnumerable<string> GetDirectories(string path) =>
             directories.Where(d => string.Equals(Path.GetDirectoryName(d), path.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
+    }
+}
+
+public sealed class WorkspaceFolderTests
+{
+    [Fact]
+    public void Given_a_solution_file_When_its_folder_is_read_Then_it_is_the_one_holding_it() =>
+        WorkspaceFolder.Of(@"C:\nowhere-sagaro\Shop.sln").ShouldBe(@"C:\nowhere-sagaro");
+}
+
+public sealed class SolutionStateTests
+{
+    [Fact]
+    public void Given_projects_and_a_draft_When_the_solution_is_forgotten_Then_neither_is_left_for_the_next_one()
+    {
+        SolutionState solution = new()
+        {
+            Projects = [new ProjectInfo("Shop.Web", @"C:\repo\Shop.Web\Shop.Web.csproj")],
+            Persisted = new JObject { ["draft"] = "half-written" },
+        };
+
+        solution.Forget();
+
+        solution.Projects.ShouldBeNull();
+        solution.Persisted.ShouldBeNull();
     }
 }
 

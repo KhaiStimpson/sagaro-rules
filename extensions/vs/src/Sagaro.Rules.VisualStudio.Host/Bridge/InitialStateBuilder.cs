@@ -1,4 +1,5 @@
 using Newtonsoft.Json.Linq;
+using Sagaro.Rules.VisualStudio.Host.Protocol;
 using Sagaro.Rules.VisualStudio.Host.Server;
 using Sagaro.Rules.VisualStudio.Host.Webview;
 
@@ -16,9 +17,11 @@ public sealed class ProjectInfo(string name, string path)
     /// <summary>Reads <c>listProjects</c>' result (<c>{ projects: [{ name, path }] }</c>); entries without both are skipped.</summary>
     public static IReadOnlyList<ProjectInfo> ParseList(JToken? listProjectsResult) =>
         listProjectsResult?["projects"] is JArray projects
-            ? [.. projects.OfType<JObject>()
-                .Where(p => p["name"]?.Type == JTokenType.String && p["path"]?.Type == JTokenType.String)
-                .Select(p => new ProjectInfo((string)p["name"]!, (string)p["path"]!))]
+            ? [.. from project in projects.OfType<JObject>()
+                  let name = project.StringOrNull("name")
+                  let path = project.StringOrNull("path")
+                  where name is not null && path is not null
+                  select new ProjectInfo(name, path)]
             : [];
 }
 
@@ -72,16 +75,5 @@ public static class InitialStateBuilder
         }
 
         return state;
-    }
-
-    /// <summary>The folder paths are shown relative to: the folder holding the solution, or the folder itself.</summary>
-    public static string? WorkspaceRootOf(string? workspace)
-    {
-        if (string.IsNullOrEmpty(workspace))
-        {
-            return null;
-        }
-
-        return Directory.Exists(workspace) ? workspace : System.IO.Path.GetDirectoryName(workspace);
     }
 }

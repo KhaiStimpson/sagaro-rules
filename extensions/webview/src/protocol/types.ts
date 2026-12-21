@@ -449,9 +449,9 @@ export type ValidateRuleResult = {
 // listProjects / readRule
 
 export type ProjectInfo = {
-  /** Assembly name (what scope.projects globs match). */
+  /** Assembly name, as shown to the user (what scope.projects globs match). */
   name: string;
-  /** Absolute .csproj path. */
+  /** Absolute .csproj path; this is what createRule takes as projectPath. */
   path: string;
 };
 

@@ -21,8 +21,6 @@ internal sealed class ServerHost : IServerSessionListener, IDisposable
     private readonly VsOutputLog _log;
     private readonly CrashInfoBar _infoBar;
     private readonly ServerSession _session;
-    private JToken? _persistedState;
-    private IReadOnlyList<ProjectInfo>? _serverProjects;
 
     public ServerHost(SagaroRulesPackage package, VsOutputLog log)
     {
@@ -53,15 +51,7 @@ internal sealed class ServerHost : IServerSessionListener, IDisposable
 
     public string? Workspace => _session.Workspace;
 
-    /// <summary>The projects the server analyzes (<c>listProjects</c>), once the workspace has loaded; null before.</summary>
-    public IReadOnlyList<ProjectInfo>? ServerProjects => _serverProjects;
-
-    /// <summary>The webview's <c>setState</c> value; it comes back as <c>InitialState.persisted</c>.</summary>
-    public JToken? PersistedState
-    {
-        get => _persistedState;
-        set => _persistedState = value?.DeepClone();
-    }
+    public SolutionState Solution { get; } = new();
 
     /// <summary>A solution finished loading (or was already loaded when the package loaded): start if the option says so.</summary>
     public async Task OnSolutionOpenedAsync()
@@ -114,7 +104,7 @@ internal sealed class ServerHost : IServerSessionListener, IDisposable
     public async Task StopAsync()
     {
         await TaskScheduler.Default;
-        ForgetSolution();
+        Solution.Forget();
         await _session.StopAsync();
     }
 
@@ -194,7 +184,7 @@ internal sealed class ServerHost : IServerSessionListener, IDisposable
         try
         {
             JToken? result = await _session.RequestAsync(ProtocolNames.ListProjects, new JObject(), CancellationToken.None);
-            _serverProjects = ProjectInfo.ParseList(result);
+            Solution.Projects = ProjectInfo.ParseList(result);
         }
         catch (BridgeException ex)
         {
@@ -207,17 +197,10 @@ internal sealed class ServerHost : IServerSessionListener, IDisposable
         await TaskScheduler.Default;
         if (!string.Equals(_session.Workspace, workspace, StringComparison.OrdinalIgnoreCase))
         {
-            ForgetSolution();
+            Solution.Forget();
         }
 
         await _session.StartAsync(workspace);
-    }
-
-    /// <summary>The next solution's page mustn't open with this one's projects or half-written rule.</summary>
-    private void ForgetSolution()
-    {
-        _serverProjects = null;
-        _persistedState = null;
     }
 
     private ServerLaunchResult ResolveLaunch(string workingDirectory)

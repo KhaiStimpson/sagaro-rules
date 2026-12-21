@@ -91,8 +91,7 @@ public static class AutoStartPolicy
             return SolutionStartAction.AlreadyRunning;
         }
 
-        string? folder = probe.DirectoryExists(workspace!) ? workspace : Path.GetDirectoryName(workspace);
-        return ShouldStart(mode, folder, probe) ? SolutionStartAction.Start : SolutionStartAction.SkippedByPolicy;
+        return ShouldStart(mode, WorkspaceFolder.Of(workspace, probe), probe) ? SolutionStartAction.Start : SolutionStartAction.SkippedByPolicy;
     }
 
     public static bool ShouldStart(AutoStartMode mode, string? solutionDirectory, IDirectoryProbe probe) => mode switch
