@@ -6,6 +6,8 @@ public sealed class BaselineUpdateTests
 {
     private static BaselineEntry Entry(string fingerprint) => new("src/A.cs", fingerprint, "DateTime.Now");
 
+    private static BaselineEntry[] Entries(string fingerprints) => [.. fingerprints.Split(' ').Select(Entry)];
+
     [Fact]
     public void Given_fixed_and_new_violations_When_compared_Then_the_baseline_only_shrinks()
     {
@@ -18,21 +20,13 @@ public sealed class BaselineUpdateTests
         update.New.ShouldHaveSingleItem().Fingerprint.ShouldBe("d");
     }
 
-    [Fact]
-    public void Given_fixed_and_new_violations_When_summarized_Then_it_reads_as_a_burn_down()
+    [Theory]
+    [InlineData("a b c", "a d e", "SR0001: 3 baselined → 1 (2 fixed). 2 new violations are NOT baselined.")]
+    [InlineData("a", "a", "SR0001: 1 baselined → 1 (0 fixed).")]
+    public void Given_a_baseline_and_the_current_violations_When_summarized_Then_it_reads_as_a_burn_down(string baselined, string current, string expected)
     {
-        Baseline previous = new("SR0001", [Entry("a"), Entry("b"), Entry("c")]);
+        BaselineUpdate update = BaselineUpdate.Compare(new Baseline("SR0001", Entries(baselined)), Entries(current));
 
-        BaselineUpdate update = BaselineUpdate.Compare(previous, [Entry("a"), Entry("d"), Entry("e")]);
-
-        update.Summary.ShouldBe("SR0001: 3 baselined → 1 (2 fixed). 2 new violations are NOT baselined.");
-    }
-
-    [Fact]
-    public void Given_nothing_changed_When_summarized_Then_no_new_violations_are_mentioned()
-    {
-        Baseline previous = new("SR0001", [Entry("a")]);
-
-        BaselineUpdate.Compare(previous, [Entry("a")]).Summary.ShouldBe("SR0001: 1 baselined → 1 (0 fixed).");
+        update.Summary.ShouldBe(expected);
     }
 }

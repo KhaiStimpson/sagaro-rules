@@ -27,7 +27,7 @@ public sealed class LayerLeakDiscoveryTests
     }
 
     [Fact]
-    public async Task Given_a_domain_project_using_EF_Core_in_one_file_When_discovery_runs_Then_it_suggests_forbidding_EF_Core_there()
+    public async Task Given_a_domain_project_using_EF_Core_in_one_file_When_discovery_runs_Then_it_suggests_forbidding_EF_Core_there_and_names_the_file_and_the_sibling()
     {
         TestSolution solution = DiscoveryFixtures.Contoso();
 
@@ -38,6 +38,11 @@ public sealed class LayerLeakDiscoveryTests
         draft.ForbidNamespaces.ShouldBe(["Microsoft.EntityFrameworkCore"]);
         draft.ScopeProjects.ShouldBe(["Contoso.Orders.Domain"]);
         draft.Match.ShouldBe("");
+        suggestion.Title.ShouldBe("Keep Microsoft.EntityFrameworkCore out of Contoso.Orders.Domain");
+        suggestion.Explanation.ShouldBe(
+            "Contoso.Orders.Domain uses Microsoft.EntityFrameworkCore in only 1 of its 12 files (OrderConfiguration.cs), "
+            + "and its sibling Contoso.Billing.Domain never does. Forbid it in Contoso.Orders.Domain?");
+        suggestion.Evidence.Locations.ShouldAllBe(l => l.FilePath.EndsWith("OrderConfiguration.cs", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -58,54 +63,22 @@ public sealed class LayerLeakDiscoveryTests
         suggestions.ShouldNotContain(s => s.Kind == SuggestionKind.LayerLeak);
     }
 
-    [Fact]
-    public async Task Given_a_domain_project_using_EF_Core_in_one_file_When_discovery_runs_Then_the_evidence_names_the_file_and_the_sibling()
+    [Theory]
+    [InlineData("Contoso.Domain", 3, 20)] // EF Core is used in too many files to be a slip
+    [InlineData("Contoso.Domain", 1, 4)] // the project is too small to tell
+    [InlineData("Contoso.Infrastructure", 1, 12)] // not a core layer
+    public async Task Given_EF_Core_use_that_is_not_clearly_a_leak_When_discovery_runs_Then_there_is_no_suggestion(string project, int filesUsingEf, int plainFiles)
     {
-        TestSolution solution = DiscoveryFixtures.Contoso();
+        TestSolution solution = new TestSolution().WithProject(project, p =>
+        {
+            p.ReferencesAssembly(TestAssemblies.EntityFrameworkCore);
+            for (int i = 1; i <= filesUsingEf; i++)
+            {
+                p.WithSource($"Ef{i}.cs", EfConfiguration.Replace("Thing", $"Thing{i}", StringComparison.Ordinal));
+            }
 
-        IReadOnlyList<Suggestion> suggestions = await solution.DiscoverAsync();
-
-        Suggestion suggestion = suggestions.Single(s => s.Kind == SuggestionKind.LayerLeak);
-        suggestion.Title.ShouldBe("Keep Microsoft.EntityFrameworkCore out of Contoso.Orders.Domain");
-        suggestion.Explanation.ShouldBe(
-            "Contoso.Orders.Domain uses Microsoft.EntityFrameworkCore in only 1 of its 12 files (OrderConfiguration.cs), "
-            + "and its sibling Contoso.Billing.Domain never does. Forbid it in Contoso.Orders.Domain?");
-        suggestion.Evidence.Locations.ShouldAllBe(l => l.FilePath.EndsWith("OrderConfiguration.cs", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task Given_a_domain_project_using_EF_Core_in_many_files_When_discovery_runs_Then_there_is_no_suggestion()
-    {
-        TestSolution solution = new TestSolution().WithProject("Contoso.Domain", p => WithPlainFiles(
-            p.ReferencesAssembly(TestAssemblies.EntityFrameworkCore)
-                .WithSource("A.cs", EfConfiguration)
-                .WithSource("B.cs", EfConfiguration.Replace("Thing", "Other", StringComparison.Ordinal))
-                .WithSource("C.cs", EfConfiguration.Replace("Thing", "Third", StringComparison.Ordinal)),
-            20));
-
-        IReadOnlyList<Suggestion> suggestions = await solution.DiscoverAsync();
-
-        suggestions.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task Given_a_domain_project_with_few_files_When_one_uses_EF_Core_Then_there_is_no_suggestion()
-    {
-        TestSolution solution = new TestSolution().WithProject("Contoso.Domain", p => WithPlainFiles(
-            p.ReferencesAssembly(TestAssemblies.EntityFrameworkCore).WithSource("A.cs", EfConfiguration),
-            4));
-
-        IReadOnlyList<Suggestion> suggestions = await solution.DiscoverAsync();
-
-        suggestions.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task Given_a_project_that_is_not_a_core_layer_When_it_uses_EF_Core_in_one_file_Then_there_is_no_suggestion()
-    {
-        TestSolution solution = new TestSolution().WithProject("Contoso.Infrastructure", p => WithPlainFiles(
-            p.ReferencesAssembly(TestAssemblies.EntityFrameworkCore).WithSource("A.cs", EfConfiguration),
-            12));
+            WithPlainFiles(p, plainFiles);
+        });
 
         IReadOnlyList<Suggestion> suggestions = await solution.DiscoverAsync();
 

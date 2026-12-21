@@ -16,7 +16,7 @@ public sealed class UnusedWrapperDiscoveryTests
         """;
 
     [Fact]
-    public async Task Given_a_wrapper_in_a_shared_project_When_other_projects_call_the_api_directly_Then_calls_are_counted_across_projects()
+    public async Task Given_a_shared_wrapper_without_the_apis_attribute_When_other_projects_call_the_api_Then_all_calls_count_and_the_draft_replaces_them()
     {
         TestSolution solution = DiscoveryFixtures.Contoso();
 
@@ -25,16 +25,8 @@ public sealed class UnusedWrapperDiscoveryTests
         Suggestion suggestion = suggestions.Single(s => s.Kind == SuggestionKind.UnusedWrapper);
         suggestion.Evidence.Count.ShouldBe(3);
         suggestion.Evidence.Locations.Select(l => RulePaths.FileName(l.FilePath)).ShouldBe(["Invoice.cs", "OrdersController.cs", "Order.cs"], ignoreOrder: true);
-    }
-
-    [Fact]
-    public async Task Given_a_wrapper_that_call_sites_bypass_When_discovery_runs_Then_the_draft_replaces_the_api_with_the_wrapper()
-    {
-        TestSolution solution = DiscoveryFixtures.Contoso();
-
-        IReadOnlyList<Suggestion> suggestions = await solution.DiscoverAsync();
-
-        RuleDraft draft = suggestions.Single(s => s.Kind == SuggestionKind.UnusedWrapper).Draft.ShouldNotBeNull();
+        suggestion.Explanation.ShouldContain("first copy [NotNullWhen(false)] to IsBlank's value parameter");
+        RuleDraft draft = suggestion.Draft.ShouldNotBeNull();
         draft.Title.ShouldBe("Use IsBlank() instead of string.IsNullOrWhiteSpace");
         draft.Match.ShouldBe("string.IsNullOrWhiteSpace($value:string$)");
         draft.Replace.ShouldBe("$value$.IsBlank()");
@@ -55,17 +47,6 @@ public sealed class UnusedWrapperDiscoveryTests
         Suggestion suggestion = suggestions.Single(s => s.Kind == SuggestionKind.UnusedWrapper);
         suggestion.Evidence.Count.ShouldBe(1);
         suggestion.Draft.ShouldNotBeNull().ScopeProjects.ShouldBe(["App", "Common"]);
-    }
-
-    [Fact]
-    public async Task Given_a_wrapper_without_the_apis_nullability_attribute_When_discovery_runs_Then_the_suggestion_says_to_copy_it_first()
-    {
-        TestSolution solution = DiscoveryFixtures.Contoso();
-
-        IReadOnlyList<Suggestion> suggestions = await solution.DiscoverAsync();
-
-        suggestions.Single(s => s.Kind == SuggestionKind.UnusedWrapper).Explanation
-            .ShouldContain("first copy [NotNullWhen(false)] to IsBlank's value parameter");
     }
 
     [Fact]
