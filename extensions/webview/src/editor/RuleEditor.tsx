@@ -289,7 +289,6 @@ export function RuleEditor({ view, savedForm, onFormChange, onBack, backLabel }:
             hint="Namespaces the replacement needs, one per line. Added only where missing."
             rows={1}
             placeholder="e.g. Contoso.Orders.Extensions"
-            markInvalid={false}
           />
 
           <div class="field-row">

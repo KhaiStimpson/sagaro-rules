@@ -15,8 +15,6 @@ export type TextFieldProps = Omit<FormFieldProps, "children"> & {
   autocomplete?: "off";
   /** An element that also describes the control, read before its hint and error. */
   describedBy?: string;
-  /** False for a field that shows its error without being outlined as invalid. */
-  markInvalid?: boolean;
 };
 
 /** A labelled text input or code box, with its hint and inline error tied to it for screen readers. */
@@ -29,7 +27,7 @@ export function TextField(props: TextFieldProps) {
     placeholder: props.placeholder,
     autocomplete: props.autocomplete,
     onInput: props.onInput,
-    "aria-invalid": error && props.markInvalid !== false ? true : undefined,
+    "aria-invalid": error ? true : undefined,
     "aria-describedby": descriptions.length > 0 ? descriptions.join(" ") : undefined,
   };
   return (

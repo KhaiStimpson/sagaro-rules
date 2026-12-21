@@ -14,6 +14,7 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 - `check --changed-since` and the pre-PR check see files with spaces in their path, and work with git's `diff.mnemonicPrefix`.
 - PR bot: ignores `/rule` inside nested code fences, replies when GitHub times out, no longer counts disabled rules as covering a request, and deletes its branch when a pull request can't be opened.
 - Visual Studio: the rule editor no longer opens with the previous solution's projects or draft.
+- Rule editor: the Usings field is outlined like the others when the server finds a problem in it.
 
 ## [0.1.0] - 2026-12-16
 

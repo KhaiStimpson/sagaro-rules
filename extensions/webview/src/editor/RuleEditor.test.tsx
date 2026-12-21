@@ -94,6 +94,20 @@ describe("RuleEditor live preview", () => {
     });
   });
 
+  it("puts the server's error on the field it is about", async () => {
+    const message = "'My App' is not a namespace.";
+    await preview("System.DateTime.Now", {
+      fail: {
+        createRule: { message: "The rule has errors.", data: { errors: [{ field: "usings", message }] } },
+      },
+    });
+    type("Title", "Use the clock");
+    await createRule();
+    const usings = screen.getByLabelText("Usings");
+    expect(usings.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById("usings-err")?.textContent).toContain(message);
+  });
+
   it("shows the server's parse errors inline", async () => {
     await preview("string.IsNullOrWhiteSpace($value");
     expect(screen.getByText("The pattern has a problem.")).toBeTruthy();
