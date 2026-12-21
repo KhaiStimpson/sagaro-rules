@@ -29,7 +29,7 @@ public static class RuleDocsRenderer
     {
         string id = RuleIds.Normalize(rule.Id);
         string title = string.IsNullOrWhiteSpace(rule.Title) ? id : rule.Title.Trim();
-        string file = DisplayPath(rule.Path, relativeTo);
+        string file = RulePaths.DisplayPath(rule.Path, relativeTo);
         StringBuilder sb = new();
 
         sb.Append("# ").Append(id).Append(": ").Append(Inline(title)).Append("\n\n");
@@ -84,13 +84,13 @@ public static class RuleDocsRenderer
 
                 if (!string.IsNullOrWhiteSpace(require.WithAttribute))
                 {
-                    sb.Append(" marked `[").Append(AttributeName(require.WithAttribute!)).Append("]`");
+                    sb.Append(" marked `[").Append(SymbolNames.WithoutAttributeSuffix(require.WithAttribute!.Trim())).Append("]`");
                 }
 
                 sb.Append(" must carry ").Append(require.AnyAttribute.Count == 1 ? "this attribute" : "at least one of these attributes").Append(":\n\n");
                 foreach (string attribute in require.AnyAttribute)
                 {
-                    sb.Append("- `[").Append(AttributeName(attribute)).Append("]`\n");
+                    sb.Append("- `[").Append(SymbolNames.WithoutAttributeSuffix(attribute.Trim())).Append("]`\n");
                 }
 
                 sb.Append('\n');
@@ -264,27 +264,6 @@ public static class RuleDocsRenderer
         }
 
         return string.Join("; ", parts);
-    }
-
-    private static string AttributeName(string attribute)
-    {
-        string name = attribute.Trim();
-        return name.EndsWith("Attribute", StringComparison.Ordinal) && name.Length > "Attribute".Length ? name.Substring(0, name.Length - "Attribute".Length) : name;
-    }
-
-    private static string DisplayPath(string path, string? relativeTo)
-    {
-        string p = path.Replace('\\', '/');
-        if (!string.IsNullOrEmpty(relativeTo))
-        {
-            string root = relativeTo!.Replace('\\', '/').TrimEnd('/') + "/";
-            if (p.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-            {
-                return p.Substring(root.Length);
-            }
-        }
-
-        return p;
     }
 
     /// <summary>Text for a table cell: inline-escaped, with pipes escaped too.</summary>

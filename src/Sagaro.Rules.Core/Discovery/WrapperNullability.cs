@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Sagaro.Rules.Core.Matching;
 
 namespace Sagaro.Rules.Core.Discovery;
 
@@ -72,8 +73,6 @@ public static class WrapperNullability
 
     private static bool Has(IEnumerable<AttributeData> attributes, string name) => attributes.Any(a => a.AttributeClass?.Name == name);
 
-    private static string ShortName(string name) => name.Substring(0, name.Length - "Attribute".Length);
-
     /// <summary>
     /// <c>[NotNullWhen(false)]</c>; the bool is flipped for a negated wrapper (its return is the API's, inverted), and a
     /// <c>NotNullIfNotNull</c> parameter name is mapped to the wrapper's own parameter. Null when it can't be mapped.
@@ -104,7 +103,7 @@ public static class WrapperNullability
             }
         }
 
-        string body = ShortName(name) + (args.Count == 0 ? "" : "(" + string.Join(", ", args) + ")");
+        string body = SymbolNames.WithoutAttributeSuffix(name) + (args.Count == 0 ? "" : "(" + string.Join(", ", args) + ")");
         return "[" + (target is null ? "" : target + ": ") + body + "]";
     }
 }

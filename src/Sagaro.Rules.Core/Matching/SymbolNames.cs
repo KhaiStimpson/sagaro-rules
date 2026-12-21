@@ -1,6 +1,6 @@
 using Microsoft.CodeAnalysis;
 
-namespace Sagaro.Rules.Core.Evaluation;
+namespace Sagaro.Rules.Core.Matching;
 
 /// <summary>How rule files name types: <c>Namespace.Outer.Type</c>, without type arguments or <c>global::</c>.</summary>
 internal static class SymbolNames
@@ -39,10 +39,18 @@ internal static class SymbolNames
     {
         string simple = WithoutTypeArguments(name);
         simple = simple.Substring(simple.LastIndexOf('.') + 1);
-        return simple.Length > AttributeSuffix.Length && simple.EndsWith(AttributeSuffix, StringComparison.Ordinal)
-            ? simple.Substring(0, simple.Length - AttributeSuffix.Length)
-            : simple;
+        return WithoutAttributeSuffix(simple);
     }
+
+    /// <summary><c>ObsoleteAttribute</c> → <c>Obsolete</c>; a qualified name keeps its namespace.</summary>
+    public static string WithoutAttributeSuffix(string name) =>
+        name.Length > AttributeSuffix.Length && name.EndsWith(AttributeSuffix, StringComparison.Ordinal)
+            ? name.Substring(0, name.Length - AttributeSuffix.Length)
+            : name;
+
+    /// <summary><paramref name="ns"/> is <paramref name="parent"/> or below it.</summary>
+    public static bool IsNamespaceUnder(string ns, string parent) =>
+        ns == parent || (ns.StartsWith(parent, StringComparison.Ordinal) && ns[parent.Length] == '.');
 
     /// <summary>The namespace part of a full type name (empty for a type in the global namespace).</summary>
     public static string NamespaceOf(string name)

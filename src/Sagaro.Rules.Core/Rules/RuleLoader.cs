@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Sagaro.Rules.Core.Authoring;
+using Sagaro.Rules.Core.Text;
 
 namespace Sagaro.Rules.Core.Rules;
 
@@ -90,7 +91,7 @@ public static class RuleLoader
         HashSet<string> usedIds = new(all.Select(r => r.Id), StringComparer.OrdinalIgnoreCase);
         foreach (Rule rule in all.Where(r => !RuleIds.IsInPool(r.Id)))
         {
-            errors.Add(Error(rule, "id",
+            errors.Add(rule.ErrorAt("id",
                 $"Id '{rule.Id}' can't be used: rule ids must be {RuleIds.PoolFirstId}-{RuleIds.PoolLastId} ({RuleIds.SuggestionId} and {RuleIds.InvalidRuleId} are reserved for Sagaro Rules itself). "
                 + $"Change it to an unused id in that range, e.g. {NextFree(usedIds, rule.IsFromStore)}."));
             broken.Add(rule);
@@ -98,11 +99,10 @@ public static class RuleLoader
 
         foreach (Rule rule in all.Where(r => r.IsFromStore && RuleIds.IsInPool(r.Id) && !RuleIds.IsInStorePool(r.Id)))
         {
-            Rule.KeyLocation location = rule.LocationOf("id");
-            errors.Add(new RuleLoadError(rule.Path,
+            errors.Add(rule.ErrorAt("id",
                 $"{rule.Id} is a store rule with an id from the repo range. Store rules use {RuleIds.StorePoolFirstId}-{RuleIds.PoolLastId} so they never collide with the repo's own rules; "
                 + "give it an unused id from that range (sagaro-rules list shows the ids in use).",
-                location.Span, location.LineSpan, isWarning: true));
+                isWarning: true));
         }
 
         foreach (IGrouping<(string Id, int Rank), Rule> sameLayer in all.Where(r => RuleIds.IsInPool(r.Id)).GroupBy(r => (r.Id, Rank(r))))
@@ -114,10 +114,10 @@ public static class RuleLoader
             }
 
             bool sameNames = claimants.Select(r => r.FileName).Distinct(StringComparer.OrdinalIgnoreCase).Count() < claimants.Count;
-            string names = JoinAnd(claimants.Select(r => sameNames ? r.Path : r.FileName));
+            string names = WordList.And([.. claimants.Select(r => sameNames ? r.Path : r.FileName)]);
             foreach (Rule rule in claimants)
             {
-                errors.Add(Error(rule, "id",
+                errors.Add(rule.ErrorAt("id",
                     $"{rule.Id} is claimed by {claimants.Count} rule files at the same level ({names}), so none of them runs. "
                     + $"Give all but one of them another id; {NextFree(usedIds, rule.IsFromStore)} is free."));
                 broken.Add(rule);
@@ -212,12 +212,6 @@ public static class RuleLoader
 
     private static int DepthOf(string path) => RulePaths.BaseDirectoryOf(path).Count(c => c == '/');
 
-    private static RuleLoadError Error(Rule rule, string key, string message)
-    {
-        Rule.KeyLocation location = rule.LocationOf(key);
-        return new RuleLoadError(rule.Path, message, location.Span, location.LineSpan, isWarning: false);
-    }
-
     private static string NextFree(HashSet<string> used, bool store)
     {
         (int first, int last) = RuleIds.RangeFor(store);
@@ -231,11 +225,5 @@ public static class RuleLoader
         }
 
         return RuleIds.Format(last);
-    }
-
-    private static string JoinAnd(IEnumerable<string> items)
-    {
-        List<string> list = [.. items];
-        return list.Count <= 2 ? string.Join(" and ", list) : string.Join(", ", list.Take(list.Count - 1)) + " and " + list[list.Count - 1];
     }
 }

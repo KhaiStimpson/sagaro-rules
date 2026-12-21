@@ -1,12 +1,11 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Rules;
+using Sagaro.Rules.Core.Text;
 
 namespace Sagaro.Rules.Core.Baselines;
 
@@ -32,15 +31,7 @@ public static class BaselineFingerprint
     public static string Compute(string ruleId, string relativeFile, string member, string normalizedCode, int occurrence)
     {
         string input = string.Join("\n", RuleIds.Normalize(ruleId), RulePaths.Normalize(relativeFile), member, normalizedCode, occurrence.ToString(CultureInfo.InvariantCulture));
-        using SHA256 sha = SHA256.Create();
-        byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(input));
-        StringBuilder hex = new(32);
-        for (int i = 0; i < 16; i++)
-        {
-            hex.Append(hash[i].ToString("x2", CultureInfo.InvariantCulture));
-        }
-
-        return hex.ToString();
+        return HashPrefix.Of(input, bytes: 16);
     }
 
     /// <summary>The node's tokens joined by single spaces.</summary>

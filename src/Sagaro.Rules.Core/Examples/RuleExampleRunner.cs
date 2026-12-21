@@ -8,6 +8,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Matching;
 using Sagaro.Rules.Core.Rules;
+using Sagaro.Rules.Core.Text;
 
 namespace Sagaro.Rules.Core.Examples;
 
@@ -98,7 +99,7 @@ public static class RuleExampleRunner
         }
 
         List<string> lines = [.. analysis.Findings.Select(f => analysis.Wrapped.SnippetLine(f.Location).ToString(CultureInfo.InvariantCulture)).Distinct()];
-        string where = lines.Count == 1 ? "line " + lines[0] : "lines " + string.Join(", ", lines.Take(lines.Count - 1)) + " and " + lines[lines.Count - 1];
+        string where = (lines.Count == 1 ? "line " : "lines ") + WordList.And(lines);
         return $"{analysis.Findings.Length} ({where})";
     }
 

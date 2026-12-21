@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Sagaro.Rules.Core.Matching;
 
 namespace Sagaro.Rules.Core.Evaluation;
 
@@ -75,8 +76,7 @@ internal sealed class ForbidCheck
         (CompiledRule, string)? result = null;
         foreach (CompiledRule rule in _rules)
         {
-            string? forbidden = rule.Rule.Forbid!.Namespaces.Select(n => n.Trim()).FirstOrDefault(n => n.Length > 0
-                && (name == n || name.StartsWith(n + ".", StringComparison.Ordinal)));
+            string? forbidden = rule.Rule.Forbid!.Namespaces.Select(n => n.Trim()).FirstOrDefault(n => n.Length > 0 && SymbolNames.IsNamespaceUnder(name, n));
             if (forbidden is not null)
             {
                 result = (rule, forbidden);

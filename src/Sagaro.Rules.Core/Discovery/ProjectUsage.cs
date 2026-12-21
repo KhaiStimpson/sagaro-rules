@@ -1,3 +1,5 @@
+using Sagaro.Rules.Core.Matching;
+
 namespace Sagaro.Rules.Core.Discovery;
 
 /// <summary>Which namespaces of referenced assemblies one project uses, and where.</summary>
@@ -12,10 +14,6 @@ internal sealed class ProjectUsage(string name)
 
     /// <summary>The first two segments (<c>Newtonsoft.Json</c>) of namespaces that come from packages, not from the solution's own projects.</summary>
     public HashSet<string> PackageRoots { get; } = new(StringComparer.Ordinal);
-
-    /// <summary><paramref name="ns"/> is <paramref name="family"/> or below it.</summary>
-    public static bool IsUnder(string ns, string family) =>
-        ns == family || (ns.StartsWith(family, StringComparison.Ordinal) && ns.Length > family.Length && ns[family.Length] == '.');
 
     public void Add(string ns, bool fromPackage, string file, SuggestionLocation location)
     {
@@ -40,7 +38,7 @@ internal sealed class ProjectUsage(string name)
     /// <summary>Files that use <paramref name="family"/> or a namespace below it, in path order.</summary>
     public List<string> FilesUsing(string family) =>
         _byNamespace
-            .Where(n => IsUnder(n.Key, family))
+            .Where(n => SymbolNames.IsNamespaceUnder(n.Key, family))
             .SelectMany(n => n.Value.Keys)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
@@ -48,6 +46,6 @@ internal sealed class ProjectUsage(string name)
 
     public IEnumerable<SuggestionLocation> LocationsIn(string file, string family) =>
         _byNamespace
-            .Where(n => IsUnder(n.Key, family))
+            .Where(n => SymbolNames.IsNamespaceUnder(n.Key, family))
             .SelectMany(n => n.Value.TryGetValue(file, out List<SuggestionLocation>? l) ? l : []);
 }

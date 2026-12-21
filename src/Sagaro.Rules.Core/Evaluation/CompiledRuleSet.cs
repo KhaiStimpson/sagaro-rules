@@ -73,7 +73,7 @@ public sealed class CompiledRuleSet
                 {
                     if (problem is not null)
                     {
-                        errors.Add(Error(rule.Rule, "match", problem));
+                        errors.Add(rule.Rule.ErrorAt("match", problem));
                     }
                 }
             }
@@ -108,7 +108,7 @@ public sealed class CompiledRuleSet
             // require / forbid: checked by RequireCheck / ForbidCheck, no pattern.
             if (MessagePlaceholders.Problem(rule) is { } problem)
             {
-                errors.Add(Error(rule, "message", problem));
+                errors.Add(rule.ErrorAt("message", problem));
                 return null;
             }
 
@@ -125,7 +125,7 @@ public sealed class CompiledRuleSet
             PatternCompileResult compiled = CompiledPattern.Compile(rule, match);
             if (compiled.Error is not null)
             {
-                errors.Add(Error(rule, "match", several ? $"Pattern {i + 1} of 'match' ({match.Trim()}): {compiled.Error}" : compiled.Error));
+                errors.Add(rule.ErrorAt("match", several ? $"Pattern {i + 1} of 'match' ({match.Trim()}): {compiled.Error}" : compiled.Error));
             }
             else
             {
@@ -138,7 +138,7 @@ public sealed class CompiledRuleSet
                 CheckPlaceholders(rule, "replace", replace, label, bound, errors);
                 if (!string.IsNullOrWhiteSpace(replace) && ReplaceProblem(replace, compiled.Pattern?.Kind) is { } problem)
                 {
-                    errors.Add(Error(rule, "replace", several ? $"{problem} (Pattern {i + 1} of 'match' is {match.Trim()}.)" : problem));
+                    errors.Add(rule.ErrorAt("replace", several ? $"{problem} (Pattern {i + 1} of 'match' is {match.Trim()}.)" : problem));
                 }
             }
 
@@ -150,7 +150,7 @@ public sealed class CompiledRuleSet
 
         if (rule.Replace is { } empty && string.IsNullOrWhiteSpace(empty))
         {
-            errors.Add(Error(rule, "replace", "'replace' is empty. Write the code that replaces each match, e.g. $value$.IsBlank(), or remove 'replace' for a rule that only reports."));
+            errors.Add(rule.ErrorAt("replace", "'replace' is empty. Write the code that replaces each match, e.g. $value$.IsBlank(), or remove 'replace' for a rule that only reports."));
         }
 
         return errors.Count == before && patterns.Count > 0 ? new CompiledRule(rule, patterns.MoveToImmutable(), CompiledScope.Create(rule)) : null;
@@ -198,14 +198,8 @@ public sealed class CompiledRuleSet
 
             string subject = label == "'match'" ? "'match'" : "it";
             string available = bound.Count == 0 ? subject + " has no placeholders" : subject + " binds " + string.Join(", ", bound.Select(b => "$" + b + "$"));
-            errors.Add(Error(rule, key, $"'{key}' uses ${name}$, but {label} doesn't bind it, so there's nothing to fill it with ({available}). "
+            errors.Add(rule.ErrorAt(key, $"'{key}' uses ${name}$, but {label} doesn't bind it, so there's nothing to fill it with ({available}). "
                 + $"Use a placeholder from 'match', or add ${name}$ to 'match'."));
         }
-    }
-
-    private static RuleLoadError Error(Rule rule, string key, string message)
-    {
-        Rule.KeyLocation location = rule.LocationOf(key);
-        return new RuleLoadError(rule.Path, message, location.Span, location.LineSpan, isWarning: false);
     }
 }

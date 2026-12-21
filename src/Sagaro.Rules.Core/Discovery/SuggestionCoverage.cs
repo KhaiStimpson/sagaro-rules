@@ -1,3 +1,4 @@
+using Sagaro.Rules.Core.Matching;
 using Sagaro.Rules.Core.Rules;
 using Sagaro.Rules.Core.Scoping;
 
@@ -25,7 +26,7 @@ public static class SuggestionCoverage
     public static bool HasForbidRule(IEnumerable<Rule> rules, string project, string ns) =>
         rules.Any(r => r.Enabled
             && r.Forbid is { } forbid
-            && forbid.Namespaces.Any(f => ns == f || ns.StartsWith(f + ".", StringComparison.Ordinal))
+            && forbid.Namespaces.Any(f => SymbolNames.IsNamespaceUnder(ns, f))
             && AppliesToProject(r, project));
 
     private static bool AppliesToProject(Rule rule, string project)

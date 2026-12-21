@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Sagaro.Rules.Core.Matching;
 using Sagaro.Rules.Core.Rules;
+using Sagaro.Rules.Core.Text;
 
 namespace Sagaro.Rules.Core.Evaluation;
 
@@ -40,27 +42,22 @@ internal static class RequireCheck
     /// <summary>The message when the rule has none: <c>OrdersController has neither [Authorize] nor [AllowAnonymous]. Add one</c>.</summary>
     public static string DefaultMessage(string target, IList<string> attributes)
     {
-        List<string> names = [.. attributes.Select(a => "[" + SymbolNames.ShortAttributeName(a) + "]")];
+        List<string> names = InBrackets(attributes);
         return names.Count switch
         {
             1 => $"{target} doesn't have {names[0]}. Add it",
             2 => $"{target} has neither {names[0]} nor {names[1]}. Add one",
-            _ => $"{target} has none of {string.Join(", ", names.Take(names.Count - 1))} or {names[names.Count - 1]}. Add one",
+            _ => $"{target} has none of {WordList.Or(names)}. Add one",
         };
     }
 
-    /// <summary><c>[Authorize] or [AllowAnonymous]</c>; <c>[A], [B] or [C]</c>.</summary>
-    private static string AttributeList(IList<string> attributes)
-    {
-        List<string> names = [.. attributes.Select(a => "[" + SymbolNames.ShortAttributeName(a) + "]")];
-        return names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " or " + names[names.Count - 1];
-    }
+    private static List<string> InBrackets(IList<string> attributes) => [.. attributes.Select(a => "[" + SymbolNames.ShortAttributeName(a) + "]")];
 
     private static RuleFinding Finding(CompiledRule compiled, SyntaxNode declaration, Microsoft.CodeAnalysis.Text.TextSpan span, string target)
     {
         Rule rule = compiled.Rule;
         string message = rule.Message is { Length: > 0 } m
-            ? MessagePlaceholders.Fill(m, new Dictionary<string, string>(StringComparer.Ordinal) { ["target"] = target, ["attributes"] = AttributeList(rule.Require!.AnyAttribute) })
+            ? MessagePlaceholders.Fill(m, new Dictionary<string, string>(StringComparer.Ordinal) { ["target"] = target, ["attributes"] = WordList.Or(InBrackets(rule.Require!.AnyAttribute)) })
             : DefaultMessage(target, rule.Require!.AnyAttribute);
         return new RuleFinding(rule, declaration, message, null, ImmutableArray<string>.Empty, span, rule.Require!.AnyAttribute.Select(a => a.Trim()).ToImmutableArray());
     }
