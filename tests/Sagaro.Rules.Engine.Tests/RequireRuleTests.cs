@@ -21,16 +21,13 @@ public sealed class RequireRuleTests
 
     private static Task<ImmutableArray<Diagnostic>> DiagnoseAsync(RuleBuilder rule, string code) => Host(rule, code).DiagnosticsAsync(new SagaroRulesAnalyzer());
 
-    private static string Text(Diagnostic d) => d.Location.SourceTree!.ToString().Substring(d.Location.SourceSpan.Start, d.Location.SourceSpan.Length);
-
     [Fact]
     public async Task Given_a_controller_rule_When_a_controller_has_neither_attribute_Then_it_is_reported_on_its_name_saying_what_is_missing()
     {
         ImmutableArray<Diagnostic> diagnostics = await DiagnoseAsync(ControllersNeedAuth(), "public class OrdersController : ControllerBase { }");
 
-        Diagnostic diagnostic = diagnostics.ShouldHaveSingleItem();
-        Text(diagnostic).ShouldBe("OrdersController");
-        diagnostic.GetMessage(CultureInfo.InvariantCulture).ShouldBe("OrdersController has neither [Authorize] nor [AllowAnonymous]. Add one (SR0010, SR0010-rule.yaml)");
+        TestHost.ReportedCode(diagnostics).ShouldBe(["OrdersController"]);
+        diagnostics[0].GetMessage(CultureInfo.InvariantCulture).ShouldBe("OrdersController has neither [Authorize] nor [AllowAnonymous]. Add one (SR0010, SR0010-rule.yaml)");
     }
 
     [Theory]
@@ -38,55 +35,24 @@ public sealed class RequireRuleTests
     [InlineData("[AllowAnonymous] public class OrdersController : ControllerBase { }")]
     [InlineData("[Authorize(\"admin\")] public class OrdersController : ControllerBase { }")]
     [InlineData("public sealed class AdminAttribute : AuthorizeAttribute { } [Admin] public class OrdersController : ControllerBase { }")]
-    public async Task Given_a_controller_rule_When_a_controller_has_one_of_the_attributes_Then_it_is_not_reported(string code)
+    [InlineData("[Authorize] public abstract class SecureController : Controller { } public class OrdersController : SecureController { }")]
+    [InlineData("public abstract class BaseController : ControllerBase { }")]
+    [InlineData("public class OrderService { }")]
+    public async Task Given_a_controller_rule_When_a_class_has_or_inherits_an_attribute_or_is_not_a_concrete_controller_Then_it_is_not_reported(string code)
     {
         ImmutableArray<Diagnostic> diagnostics = await DiagnoseAsync(ControllersNeedAuth(), code);
 
         diagnostics.ShouldBeEmpty();
     }
 
-    [Fact]
-    public async Task Given_a_controller_rule_When_the_attribute_is_inherited_from_a_base_controller_Then_it_is_not_reported()
+    [Theory]
+    [InlineData("public abstract class CrudController<T> : ControllerBase { } public class OrdersController : CrudController<int> { }")]
+    [InlineData("public partial class OrdersController : ControllerBase { } public partial class OrdersController { }")]
+    public async Task Given_a_controller_rule_When_a_controller_has_a_generic_base_or_two_parts_Then_it_is_reported_once(string code)
     {
-        ImmutableArray<Diagnostic> diagnostics = await DiagnoseAsync(ControllersNeedAuth(), """
-            [Authorize] public abstract class SecureController : Controller { }
-            public class OrdersController : SecureController { }
-            """);
+        ImmutableArray<Diagnostic> diagnostics = await DiagnoseAsync(ControllersNeedAuth(), code);
 
-        diagnostics.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task Given_a_controller_rule_When_a_class_derives_through_a_generic_base_Then_it_is_checked()
-    {
-        ImmutableArray<Diagnostic> diagnostics = await DiagnoseAsync(ControllersNeedAuth(), """
-            public abstract class CrudController<T> : ControllerBase { }
-            public class OrdersController : CrudController<int> { }
-            """);
-
-        Text(diagnostics.ShouldHaveSingleItem()).ShouldBe("OrdersController");
-    }
-
-    [Fact]
-    public async Task Given_a_controller_rule_When_a_class_is_abstract_or_does_not_derive_from_the_base_Then_it_is_not_reported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = await DiagnoseAsync(ControllersNeedAuth(), """
-            public abstract class BaseController : ControllerBase { }
-            public class OrderService { }
-            """);
-
-        diagnostics.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task Given_a_partial_controller_When_neither_part_has_the_attribute_Then_it_is_reported_once()
-    {
-        ImmutableArray<Diagnostic> diagnostics = await DiagnoseAsync(ControllersNeedAuth(), """
-            public partial class OrdersController : ControllerBase { }
-            public partial class OrdersController { }
-            """);
-
-        diagnostics.ShouldHaveSingleItem();
+        TestHost.ReportedCode(diagnostics).ShouldBe(["OrdersController"]);
     }
 
     [Fact]
@@ -96,7 +62,7 @@ public sealed class RequireRuleTests
 
         ImmutableArray<Diagnostic> diagnostics = await DiagnoseAsync(rule, "public class Plain { } [ApiController] public class Api { }");
 
-        Text(diagnostics.ShouldHaveSingleItem()).ShouldBe("Api");
+        TestHost.ReportedCode(diagnostics).ShouldBe(["Api"]);
     }
 
     [Fact]

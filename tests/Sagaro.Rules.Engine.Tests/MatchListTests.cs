@@ -5,26 +5,22 @@ namespace Sagaro.Rules.Engine.Tests;
 
 public sealed class MatchListTests
 {
-    private const string ClockCode = """
-        using System;
-        public class C
-        {
-            public object A() => DateTime.Now;
-            public object B() => DateTime.UtcNow;
-            public object D() => DateTimeOffset.Now;
-            public object E() => DateTimeOffset.UtcNow;
-            public object F() => DateTime.Today;
-        }
-        """;
-
     [Fact]
     public async Task Given_a_rule_with_a_list_of_patterns_When_code_matches_each_Then_each_is_reported_under_the_one_id()
     {
-        TestHost host = new TestHost()
-            .WithRule(A.Rule().WithId("SR0001").MatchingAny("System.DateTime.Now", "System.DateTime.UtcNow", "System.DateTimeOffset.Now", "System.DateTimeOffset.UtcNow"))
-            .WithSource("Code.cs", ClockCode);
+        RuleBuilder rule = A.Rule().WithId("SR0001").MatchingAny("System.DateTime.Now", "System.DateTime.UtcNow", "System.DateTimeOffset.Now", "System.DateTimeOffset.UtcNow");
 
-        ImmutableArray<Diagnostic> diagnostics = await host.DiagnosticsAsync(new SagaroRulesAnalyzer());
+        ImmutableArray<Diagnostic> diagnostics = await TestHost.DiagnoseAsync(rule, """
+            using System;
+            public class C
+            {
+                public object A() => DateTime.Now;
+                public object B() => DateTime.UtcNow;
+                public object D() => DateTimeOffset.Now;
+                public object E() => DateTimeOffset.UtcNow;
+                public object F() => DateTime.Today;
+            }
+            """);
 
         diagnostics.Select(d => d.Id).ShouldBe(["SR0001", "SR0001", "SR0001", "SR0001"]);
     }
@@ -32,11 +28,9 @@ public sealed class MatchListTests
     [Fact]
     public async Task Given_two_patterns_that_match_the_same_code_When_analyzed_Then_it_is_reported_once()
     {
-        TestHost host = new TestHost()
-            .WithRule(A.Rule().WithId("SR0002").MatchingAny("System.DateTime.Now", "$type$.Now"))
-            .WithSource("Code.cs", "public class C { public object A() => System.DateTime.Now; }");
+        RuleBuilder rule = A.Rule().WithId("SR0002").MatchingAny("System.DateTime.Now", "$type$.Now");
 
-        ImmutableArray<Diagnostic> diagnostics = await host.DiagnosticsAsync(new SagaroRulesAnalyzer());
+        ImmutableArray<Diagnostic> diagnostics = await TestHost.DiagnoseAsync(rule, "public class C { public object A() => System.DateTime.Now; }");
 
         diagnostics.Count(d => d.Id == "SR0002").ShouldBe(1);
     }

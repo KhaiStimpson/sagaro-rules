@@ -29,45 +29,37 @@ public sealed class BaselineTests
         diagnostic.Properties[SagaroRulesAnalyzer.PropBaselined].ShouldBe("true");
     }
 
-    [Fact]
-    public async Task Given_a_baselined_violation_When_lines_are_added_above_it_Then_it_is_still_hidden()
+    [Theory]
+    [InlineData("lines added above", """
+        // a new comment
+
+        using System;
+
+        public class C
+        {
+
+
+            public System.DateTime M() => System.DateTime.Now;
+        }
+        """, DiagnosticSeverity.Hidden)]
+    [InlineData("an identical one in the same member", """
+        public class C
+        {
+            public System.DateTime M() => System.DateTime.Now > System.DateTime.Now ? default : default;
+        }
+        """, DiagnosticSeverity.Hidden, DiagnosticSeverity.Warning)]
+    [InlineData("an identical one in another member", """
+        public class C
+        {
+            public System.DateTime M() => System.DateTime.Now;
+            public System.DateTime N() => System.DateTime.Now;
+        }
+        """, DiagnosticSeverity.Hidden, DiagnosticSeverity.Warning)]
+    public async Task Given_a_baselined_violation_When_the_file_changes_Then_it_stays_hidden_and_new_ones_have_full_severity(string change, string code, params DiagnosticSeverity[] expected)
     {
-        string shifted = "// a new comment\n\nusing System;\n\n" + OneViolation.Replace("public System.DateTime M()", "\n\n    public System.DateTime M()", StringComparison.Ordinal);
+        ImmutableArray<Diagnostic> diagnostics = await DiagnosticsAsync(code, BaselinedM());
 
-        ImmutableArray<Diagnostic> diagnostics = await DiagnosticsAsync(shifted, BaselinedM());
-
-        diagnostics.ShouldHaveSingleItem().Severity.ShouldBe(DiagnosticSeverity.Hidden);
-    }
-
-    [Fact]
-    public async Task Given_a_baselined_violation_When_an_identical_one_is_added_in_the_same_member_Then_the_new_one_has_full_severity()
-    {
-        const string Twice = """
-            public class C
-            {
-                public System.DateTime M() => System.DateTime.Now > System.DateTime.Now ? default : default;
-            }
-            """;
-
-        ImmutableArray<Diagnostic> diagnostics = await DiagnosticsAsync(Twice, BaselinedM());
-
-        diagnostics.Select(d => d.Severity).ShouldBe([DiagnosticSeverity.Hidden, DiagnosticSeverity.Warning]);
-    }
-
-    [Fact]
-    public async Task Given_a_baselined_violation_When_an_identical_one_is_added_in_another_member_Then_the_new_one_has_full_severity()
-    {
-        const string WithN = """
-            public class C
-            {
-                public System.DateTime M() => System.DateTime.Now;
-                public System.DateTime N() => System.DateTime.Now;
-            }
-            """;
-
-        ImmutableArray<Diagnostic> diagnostics = await DiagnosticsAsync(WithN, BaselinedM());
-
-        diagnostics.Select(d => d.Severity).ShouldBe([DiagnosticSeverity.Hidden, DiagnosticSeverity.Warning]);
+        diagnostics.Select(d => d.Severity).ShouldBe(expected, change);
     }
 
     [Fact]
