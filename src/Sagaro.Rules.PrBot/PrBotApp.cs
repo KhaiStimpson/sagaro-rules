@@ -57,7 +57,7 @@ public static class PrBotApp
         services.AddHttpClient(GitHubAppTokenSource.HttpClientName, (sp, http) =>
             http.BaseAddress = sp.GetRequiredService<IOptions<PrBotOptions>>().Value.GitHubApiUrl);
         services.AddSingleton(sp => GitHubAppCredentials.FromOptions(sp.GetRequiredService<IOptions<PrBotOptions>>().Value));
-        services.AddSingleton<IInstallationTokenSource, GitHubAppTokenSource>();
+        services.AddSingleton<GitHubAppTokenSource>();
         services.AddSingleton<IGitHubApi, GitHubRestApi>();
 
         return services;

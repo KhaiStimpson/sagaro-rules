@@ -17,7 +17,7 @@ public static class FakeGitHubSeed
         {
             string owner = repo.GetProperty("owner").GetString()!;
             string name = repo.GetProperty("name").GetString()!;
-            github.AddRepository(owner, name, OptionalString(repo, "defaultBranch") ?? "main");
+            github.AddRepository(owner, name);
             foreach (JsonElement commit in Array(repo, "commits"))
             {
                 Dictionary<string, string> files = new(StringComparer.Ordinal);

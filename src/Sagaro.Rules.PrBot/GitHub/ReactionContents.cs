@@ -19,12 +19,4 @@ public static class ReactionContents
         "+1" => ReactionContent.PlusOne,
         _ => null,
     };
-
-    public static string Emoji(this ReactionContent content) => content switch
-    {
-        ReactionContent.Eyes => "👀",
-        ReactionContent.Rocket => "🚀",
-        ReactionContent.Confused => "😕",
-        _ => "👍",
-    };
 }

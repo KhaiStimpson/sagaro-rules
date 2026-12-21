@@ -90,7 +90,7 @@ internal sealed record PullRequestEventJson(
     UserJson Sender,
     InstallationJson? Installation = null);
 
-internal sealed record ContentJson(string Type, string Name, string Path, string Sha, string? Content = null, string? Encoding = null);
+internal sealed record ContentJson(string Type, string Name, string Path, string Sha, string? Content = null);
 
 internal sealed record RefObjectJson(string Sha);
 

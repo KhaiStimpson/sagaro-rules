@@ -1,3 +1,3 @@
 namespace Sagaro.Rules.PrBot.GitHub;
 
-public sealed record FileCommit(string Branch, string Path, string CommitSha);
+public sealed record FileCommit(string CommitSha);

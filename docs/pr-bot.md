@@ -126,7 +126,7 @@ Section `PrBot` (or environment variables `PrBot__<Name>`). Secrets are never lo
 
 ## How it's built
 
-- **GitHub port** `IGitHubApi`: get a file at a ref, list a folder, get a PR, list branches by prefix, create a branch, create or update a file on a branch, open a PR, reply to a review comment, add a reaction, list a PR's review comments, list a repo's review comments since a date. Expected failures (not found, conflict, forbidden, unavailable) are values (`GitHubResult<T>`), never exceptions.
+- **GitHub port** `IGitHubApi`: get a file at a ref, list a folder, list branches by prefix, create or delete a branch, create or update a file on a branch, open a PR, reply to a review comment, add a reaction, list a PR's review comments. Expected failures (not found, conflict, forbidden, unavailable) are values (`GitHubResult<T>`), never exceptions.
 - **`GitHubRestApi`**: the real adapter on `HttpClient`. Signs an RS256 JWT with the App key (`System.Security.Cryptography`), exchanges it for an installation token, and caches the token until five minutes before it expires.
 - **`FakeGitHubApi`**: GitHub in memory (branches, commit snapshots, PRs, comments), for the tests and the replay tool (`tests/Sagaro.Rules.PrBot.Testing`); it isn't part of the app.
 - **One contract suite** (`GitHubApiContract`) runs against the fake and against the REST adapter talking to a local REST stub (`GitHubRestStub`, an in-process `HttpMessageHandler` that speaks GitHub's JSON and status codes and checks the JWT and token). No test touches the network.
@@ -163,5 +163,4 @@ With more than one instance, swap the in-memory delivery store and the mining st
 - Duplicate detection reads the repo-level rules folder at the base branch, not project-level folders.
 - The engine runs statement patterns now, but no replay payload covers a suggestion whose minimal change is a whole statement, so that path is untested end to end.
 - Delivery ids and mined suggestions are per instance (in memory, or one JSON file).
-- `ListReviewCommentsSinceAsync` is in the port for `sagaro-rules pr-scan` (batch mining); no webhook flow uses it yet.
 - The REST adapter has been exercised only against the local stub, never against GitHub.

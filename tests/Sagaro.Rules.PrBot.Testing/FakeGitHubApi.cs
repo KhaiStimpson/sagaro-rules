@@ -14,6 +14,9 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
 {
     private static readonly Uri Web = new("https://github.com/");
 
+    /// <summary>The account replies are posted as.</summary>
+    private static readonly GitHubUser BotUser = new("sagaro-rules[bot]", "Bot");
+
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Repository> _repos = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<FakeGitHubActivity> _activity = [];
@@ -24,9 +27,6 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
         : this(TimeProvider.System)
     {
     }
-
-    /// <summary>The account replies are posted as.</summary>
-    public GitHubUser BotUser { get; set; } = new("sagaro-rules[bot]", "Bot");
 
     /// <summary>Everything the bot did, oldest first.</summary>
     public IReadOnlyList<FakeGitHubActivity> Activity
@@ -45,11 +45,11 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
     /// <summary>Makes <see cref="OpenPullRequestAsync"/> fail, as when the App may not open pull requests.</summary>
     public bool RefusePullRequests { get; set; }
 
-    public void AddRepository(string owner, string name, string defaultBranch = "main")
+    public void AddRepository(string owner, string name)
     {
         lock (_gate)
         {
-            _repos.TryAdd(owner + "/" + name, new Repository(owner, name, defaultBranch));
+            _repos.TryAdd(owner + "/" + name, new Repository(owner, name));
         }
     }
 
@@ -125,16 +125,6 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
         }
     }
 
-    public Task<GitHubResult<PullRequestInfo>> GetPullRequestAsync(GitHubRepo repo, int number, CancellationToken cancellationToken)
-    {
-        lock (_gate)
-        {
-            return Done(Find(repo) is { } r && r.Pulls.FirstOrDefault(p => p.Number == number) is { } pull
-                ? GitHubResult<PullRequestInfo>.Success(ToInfo(r, pull))
-                : GitHubResult<PullRequestInfo>.Failure(GitHubErrorKind.NotFound, $"No pull request #{number} in {repo.FullName}."));
-        }
-    }
-
     public Task<GitHubResult<IReadOnlyList<GitRef>>> ListBranchesAsync(GitHubRepo repo, string prefix, CancellationToken cancellationToken)
     {
         lock (_gate)
@@ -172,7 +162,7 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
             }
 
             r.Branches[branch] = sha;
-            _activity.Add(new FakeGitHubActivity(FakeGitHubActivityKind.BranchCreated, repo.FullName, Branch: branch, Sha: sha));
+            _activity.Add(new FakeGitHubActivity(FakeGitHubActivityKind.BranchCreated, Branch: branch, Sha: sha));
             return Done(GitHubResult<GitRef>.Success(new GitRef(branch, sha)));
         }
     }
@@ -198,8 +188,8 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
 
             string normalized = Normalize(path);
             string sha = CommitLocked(r, branch, parent, new Dictionary<string, string> { [normalized] = text }, null);
-            _activity.Add(new FakeGitHubActivity(FakeGitHubActivityKind.FileCommitted, repo.FullName, Branch: branch, Sha: sha, Path: normalized, Text: text, Message: message));
-            return Done(GitHubResult<FileCommit>.Success(new FileCommit(branch, normalized, sha)));
+            _activity.Add(new FakeGitHubActivity(FakeGitHubActivityKind.FileCommitted, Branch: branch, Sha: sha, Path: normalized, Text: text, Message: message));
+            return Done(GitHubResult<FileCommit>.Success(new FileCommit(sha)));
         }
     }
 
@@ -231,7 +221,7 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
             Pull pull = new(number, request.Title, request.Body, request.Head, headSha, request.Base, baseSha, false);
             r.Pulls.Add(pull);
             PullRequestInfo info = ToInfo(r, pull);
-            _activity.Add(new FakeGitHubActivity(FakeGitHubActivityKind.PullRequestOpened, repo.FullName, Branch: request.Head, PullRequest: info));
+            _activity.Add(new FakeGitHubActivity(FakeGitHubActivityKind.PullRequestOpened, Branch: request.Head, PullRequest: info));
             return Done(GitHubResult<PullRequestInfo>.Success(info));
         }
     }
@@ -256,7 +246,7 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
                 CreatedAt = timeProvider.GetUtcNow(),
             };
             r.Comments.Add(reply);
-            _activity.Add(new FakeGitHubActivity(FakeGitHubActivityKind.Replied, repo.FullName, Text: body, CommentId: commentId));
+            _activity.Add(new FakeGitHubActivity(FakeGitHubActivityKind.Replied, Text: body, CommentId: commentId));
             return Done(GitHubResult<ReviewComment>.Success(reply));
         }
     }
@@ -270,7 +260,7 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
                 return Done(GitHubResult<ReactionContent>.Failure(GitHubErrorKind.NotFound, $"No review comment {commentId} in {repo.FullName}."));
             }
 
-            _activity.Add(new FakeGitHubActivity(FakeGitHubActivityKind.Reacted, repo.FullName, CommentId: commentId, Reaction: content));
+            _activity.Add(new FakeGitHubActivity(FakeGitHubActivityKind.Reacted, CommentId: commentId, Reaction: content));
             return Done(GitHubResult<ReactionContent>.Success(content));
         }
     }
@@ -285,20 +275,6 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
             }
 
             IReadOnlyList<ReviewComment> comments = [.. r.Comments.Where(c => c.PullRequestNumber == pullRequestNumber).OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)];
-            return Done(GitHubResult<IReadOnlyList<ReviewComment>>.Success(comments));
-        }
-    }
-
-    public Task<GitHubResult<IReadOnlyList<ReviewComment>>> ListReviewCommentsSinceAsync(GitHubRepo repo, DateTimeOffset since, CancellationToken cancellationToken)
-    {
-        lock (_gate)
-        {
-            if (Find(repo) is not { } r)
-            {
-                return Done(GitHubResult<IReadOnlyList<ReviewComment>>.Failure(GitHubErrorKind.NotFound, $"No repository {repo.FullName}."));
-            }
-
-            IReadOnlyList<ReviewComment> comments = [.. r.Comments.Where(c => c.CreatedAt >= since).OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)];
             return Done(GitHubResult<IReadOnlyList<ReviewComment>>.Success(comments));
         }
     }
@@ -353,13 +329,11 @@ public sealed class FakeGitHubApi(TimeProvider timeProvider) : IGitHubApi
         return commitSha;
     }
 
-    private sealed class Repository(string owner, string name, string defaultBranch)
+    private sealed class Repository(string owner, string name)
     {
         public string Owner { get; } = owner;
 
         public string Name { get; } = name;
-
-        public string DefaultBranch { get; } = defaultBranch;
 
         public Dictionary<string, string> Branches { get; } = new(StringComparer.Ordinal);
 

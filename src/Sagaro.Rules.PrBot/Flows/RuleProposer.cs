@@ -59,7 +59,7 @@ public sealed partial class RuleProposer(IGitHubApi github, IOptions<PrBotOption
             return ProposalResult.Failed($"The rule I worked out doesn't compile, so I didn't open a PR: {problem?.Message ?? "it doesn't load"}");
         }
 
-        ProposedRule rule = new(id, proposal.Draft.Title, path, branch, proposal.BaseBranch, yaml);
+        ProposedRule rule = new(id, proposal.Draft.Title, path);
         GitHubResult<GitRef> created = await github.CreateBranchAsync(repo, branch, baseBranch.Sha, cancellationToken);
         if (!created.IsSuccess)
         {
@@ -85,7 +85,7 @@ public sealed partial class RuleProposer(IGitHubApi github, IOptions<PrBotOption
         return new ProposalResult(ProposalStatus.Opened, rule, pull.Value);
     }
 
-    public static string Title(ProposedRule rule) => $"feat(rules): add {rule.Id} {rule.Title}";
+    private static string Title(ProposedRule rule) => $"feat(rules): add {rule.Id} {rule.Title}";
 
     private static string Render(string id, string path, RuleDraft draft, RuleExamples? examples)
     {

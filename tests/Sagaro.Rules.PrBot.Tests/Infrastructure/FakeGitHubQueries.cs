@@ -18,9 +18,6 @@ internal static class FakeGitHubQueries
 
     public static IReadOnlyList<FakeGitHubActivity> Commits(this FakeGitHubApi github) => github.ActivityOf(FakeGitHubActivityKind.FileCommitted);
 
-    public static IReadOnlyList<string> CreatedBranches(this FakeGitHubApi github) =>
-        [.. github.ActivityOf(FakeGitHubActivityKind.BranchCreated).Select(a => a.Branch!)];
-
     /// <summary>The single rule file the bot committed, parsed.</summary>
     public static Rule CommittedRule(this FakeGitHubApi github)
     {

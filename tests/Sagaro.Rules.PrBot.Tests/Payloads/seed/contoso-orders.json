@@ -3,7 +3,6 @@
     {
       "owner": "contoso",
       "name": "orders",
-      "defaultBranch": "main",
       "commits": [
         {
           "branch": "main",

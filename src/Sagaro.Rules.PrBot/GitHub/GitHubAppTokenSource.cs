@@ -10,7 +10,6 @@ namespace Sagaro.Rules.PrBot.GitHub;
 /// until five minutes before it expires.
 /// </summary>
 public sealed class GitHubAppTokenSource(IHttpClientFactory httpClients, GitHubAppCredentials credentials, TimeProvider timeProvider)
-    : IInstallationTokenSource
 {
     public const string HttpClientName = "github";
 
