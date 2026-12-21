@@ -82,7 +82,7 @@ public sealed class BridgeRouter
 
         foreach (CancellationTokenSource cts in pending)
         {
-            cts.Cancel();
+            Cancel(cts);
         }
     }
 
@@ -240,9 +240,17 @@ public sealed class BridgeRouter
             _pending.TryGetValue((long)idToken, out cts);
         }
 
+        if (cts is not null)
+        {
+            Cancel(cts);
+        }
+    }
+
+    private static void Cancel(CancellationTokenSource cts)
+    {
         try
         {
-            cts?.Cancel();
+            cts.Cancel();
         }
         catch (ObjectDisposedException)
         {

@@ -114,6 +114,7 @@ internal sealed class ServerHost : IServerSessionListener, IDisposable
     public async Task StopAsync()
     {
         await TaskScheduler.Default;
+        ForgetSolution();
         await _session.StopAsync();
     }
 
@@ -204,7 +205,19 @@ internal sealed class ServerHost : IServerSessionListener, IDisposable
     private async Task StartAsync(string workspace)
     {
         await TaskScheduler.Default;
+        if (!string.Equals(_session.Workspace, workspace, StringComparison.OrdinalIgnoreCase))
+        {
+            ForgetSolution();
+        }
+
         await _session.StartAsync(workspace);
+    }
+
+    /// <summary>The next solution's page mustn't open with this one's projects or half-written rule.</summary>
+    private void ForgetSolution()
+    {
+        _serverProjects = null;
+        _persistedState = null;
     }
 
     private ServerLaunchResult ResolveLaunch(string workingDirectory)
