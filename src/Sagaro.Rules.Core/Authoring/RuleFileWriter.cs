@@ -265,14 +265,15 @@ public static class RuleFileWriter
             return Path.Combine(projectDir, ".sagaro", "rules");
         }
 
-        DirectoryInfo dir = new(projectDir);
-        for (DirectoryInfo? d = dir; d is not null; d = d.Parent)
+        // A project's own .sagaro only counts as the repo's when the project sits at the repo root.
+        if (SagaroRoot.ForProject(projectDir) is { } root && (root != projectDir || SagaroRoot.HasGit(projectDir)))
         {
-            if (Directory.Exists(Path.Combine(d.FullName, ".sagaro", "rules")) && d.FullName != projectDir)
-            {
-                return Path.Combine(d.FullName, ".sagaro", "rules");
-            }
+            return Path.Combine(root, ".sagaro", "rules");
+        }
 
+        // The repo's first rule: next to the shared build settings, never outside the repo.
+        for (DirectoryInfo? d = new(projectDir); d is not null; d = SagaroRoot.HasGit(d.FullName) ? null : d.Parent)
+        {
             if (File.Exists(Path.Combine(d.FullName, "Directory.Build.props")))
             {
                 return Path.Combine(d.FullName, ".sagaro", "rules");
