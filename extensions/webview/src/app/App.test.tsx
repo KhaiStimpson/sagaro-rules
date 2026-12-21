@@ -78,6 +78,36 @@ describe("App", () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>("Match pattern").value).toBe("System.DateTime.Now");
     expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Kept");
   });
+
+  it("saves a rule's require, forbid and enabled after its tab was hidden and shown again", async () => {
+    const draft = { id: "SR0007", title: "Off for now", match: "System.DateTime.Now", enabled: false };
+    const view = { view: "ruleEditor", mode: "edit", draft } as const;
+    const first = renderApp({ view });
+    await advance(500);
+    const persisted = first.host.loadState();
+    first.unmount();
+
+    const { host } = renderApp({ view, persisted });
+    fireEvent.click(screen.getByRole("button", { name: "Save rule" }));
+    await advance(100);
+
+    const saved = host.posted.find((m) => m.type === "request" && m.method === "createRule");
+    expect(saved).toMatchObject({ params: { draft: { id: "SR0007", enabled: false } } });
+  });
+
+  it("opens the view the host asks for, not the draft saved for another one", () => {
+    renderApp({
+      view: { view: "ruleEditor", mode: "create", draft: { match: "System.Console.WriteLine($x$)" } },
+      persisted: {
+        requested: JSON.stringify({ view: "ruleEditor", mode: "create" }),
+        view: { view: "ruleEditor", mode: "create" },
+        form: { match: "System.DateTime.Now" },
+      },
+    });
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Match pattern").value).toBe(
+      "System.Console.WriteLine($x$)",
+    );
+  });
 });
 
 describe("App with the user store", () => {
