@@ -30,6 +30,7 @@ Or highlight code, press Ctrl+. and pick *Sagaro Rules: …*.
 |---|---|
 | `<repo root>/.sagaro/rules/**/*.yaml` | every project under the repo root |
 | `<project folder>/.sagaro/rules/**/*.yaml` | only that project (the same id here overrides the repo rule) |
+| a rule pack you reference (a NuGet package of rules) | projects that reference it (the repo's rules override it) |
 
 The repo root is the nearest folder above the project that has a `.sagaro` folder, never above the folder holding `.git`. Set `<SagaroRulesRoot>` to choose it yourself, or `<SagaroRulesAutoInclude>false</SagaroRulesAutoInclude>` to wire the files in by hand. Severity overrides use `.editorconfig` (`dotnet_diagnostic.SR0001.severity = error`).
 

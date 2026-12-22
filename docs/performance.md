@@ -61,6 +61,20 @@ while another build was finishing, gave +0.8 s (7%) on the best run; its first r
 
 The whole of eShop (32 projects) loads in 12.5–13.4 s, with a first preview in 2.7–3.0 s and 12 ms once warm.
 
+### Declaring the rule pack ids
+
+Measured 2026-12-22. [Rule packs](packs.md) raised the ids the analyzer declares up front from 4,999 to 8,999. The same
+code was compiled with the analyzer from before and after that change, in alternating order, first run of each dropped:
+
+| Measure | 4,999 ids | 8,999 ids |
+|---|---|---|
+| `csc`, 1 file, 1 rule (16 runs) | median 461 ms, best 405 ms | median 439 ms, best 393 ms |
+| `csc`, 300 files, 15 rules, an `.editorconfig` (14 runs) | median 3,862 ms, best 3,306 ms | median 3,827 ms, best 3,146 ms |
+| Full rebuild of eShop.Web, 22 projects (7 runs) | median 14.5 s, best 12.5 s | median 14.9 s, best 14.3 s |
+
+**No measurable cost.** On 300 files the paired difference is −47 ms ± 100 ms (standard error). The eShop rebuilds vary by
+±2 s from run to run, so they only rule out a large slowdown; the direct compiles are the sharper test.
+
 ## Conclusions
 
 - **The analyzer is cheap enough to leave on everywhere.** The pre-filter (pattern root kind + key name) means a document

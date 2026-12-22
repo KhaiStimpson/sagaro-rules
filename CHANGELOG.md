@@ -4,6 +4,16 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Rule packs: a NuGet package of rule files that runs in `dotnet build`, the IDEs and the CLI of every repo that references it. Pack rules use `SR5000`–`SR8999`, rank above your user store and below the repo's rules, and findings name the pack ([docs/packs.md](docs/packs.md)).
+- A rule file with only `id` and `enabled: true` switches on a rule that a lower layer has switched off, such as one a pack ships off.
+- `sagaro-rules list` and `serve`'s `listRules` show each pack rule's pack, and which rule a switch-on file switches on.
+
+### Changed
+
+- The Rules view says which file switches a rule off, instead of "Runs in no project".
+
 ### Fixed
 
 - The "create rule" lightbulb writes repo rules to the root the package reads, not to a nested folder that has a `Directory.Build.props`.

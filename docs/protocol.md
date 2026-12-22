@@ -20,6 +20,9 @@ Version 2 adds the user store's layers ([store.md](store.md)). The server speaks
   or user repo rule.
 - `readRule` → `layer` says which store layer a store file is at.
 
+[Rule packs](packs.md) added the `pack` layer to `listRules` in both versions. It is never in `capabilities.layers`: those
+are the layers `createRule` can write to. A client that doesn't know a layer should show its name.
+
 ## Transport
 
 - JSON-RPC 2.0 over the server's stdin/stdout with LSP framing (`Content-Length: n\r\n\r\n{json}`). Logs go to stderr;
@@ -211,6 +214,7 @@ field answered `null`; treat that as empty.
 - A new rule gets the next free id (across the root's, every project's and the store's rules) and goes in the root's
   `.sagaro/rules/` (`layer: "repo"`, `projectPath: null`), next to `projectPath` (`layer: "project"`), or (v2) in a store
   layer: `global`, `userRepo`, or `userProject` with `projectPath`. Repo and project ids come from `SR0001`–`SR3999`, store ids from `SR4000`–`SR4999`.
+  A draft may have a rule pack's id (`SR5000`–`SR8999`) at the repo and project layers, when a loaded project references a pack with that rule: it overrides it.
 - **Editing**: a draft whose `id` is an existing rule's overwrites that rule's file (wherever it is) instead of taking a new id.
 - The draft is parsed and compiled first; problems fail the request with code `-32001` and `data.errors` (see Errors).
 - `projectsToReload`: the csproj files the rule applies to (the project, or every project the repo rule reaches and its
@@ -227,9 +231,11 @@ field answered `null`; treat that as empty.
     "errors": [ { "path": "C:/src/shop/.sagaro/rules/SR0009-broken.yaml", "message": "'match' is empty. ...", "line": 2, "severity": "error" } ] }
 ```
 
-Every rule file the projects load, sorted by id. `layer`: `repo`, `project`, or (v2) `global`, `userRepo`, `userProject`.
+Every rule file the projects load, sorted by id. `layer`: `repo`, `project`, `pack`, or (v2) `global`, `userRepo`, `userProject`.
+`pack`: for the `pack` layer, the package id. `turnsOn`: for a file with only `id` and `enabled: true`, the rule file it switches on.
+`enabled`: for a pack rule shipped off, true when a file here switches it on.
 `projects`: where this file is the effective rule (and its scope allows the project). `overriddenBy`: files that win
-over it in some project (same id, higher layer). `shadowedBy` (v2): the in-repo rule that hides this store rule.
+over it in some project (same id, higher layer), or switch it off there. `shadowedBy` (v2): the in-repo rule that hides this store rule.
 `errors`: the SR9999 problems.
 
 ### `listProjects`
@@ -246,6 +252,7 @@ touching csproj files after `createRule`.
 ### `readRule`
 
 A rule file as a draft, to edit it: send the draft back to `createRule` (it keeps its `id`, so the file is overwritten).
+A rule pack's file reads as `layer: "repo"`: sending it back writes the repo's override, never the package.
 
 ```json
 → { "path": "C:/src/shop/src/Shop.Web/.sagaro/rules/SR0003-no-new-httpclient.yaml" }

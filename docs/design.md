@@ -11,7 +11,8 @@ What Sagaro Rules is, how it fits together, and the decisions behind it. What ha
 | Name | **Sagaro Rules**, part of the Sagaro dev-tools brand (Sagaro + product name). Package `Sagaro.Rules`, diagnostic prefix `SR`, CLI `sagaro-rules`. |
 | Rule location | `.sagaro/rules/*.yaml` (not `.rules/`: Zed already uses a `.rules` file at repo root). `.sagaro/` also holds `baseline/` and `dismissed.yaml`. |
 | PR platform | **GitHub** (GitHub App for the PR bot). |
-| Rule packs / NuGet feed / repo layout | **Deferred.** Not in the MVP. The engine ships as a local `.nupkg` until a feed is chosen. |
+| Rule packs | **Built** ([packs.md](packs.md)): a NuGet package of rule files, ranked between the user store and the repo. `pack diff` isn't built. |
+| NuGet feed / repo layout | **Deferred.** Not in the MVP. The engine ships as a local `.nupkg` until a feed is chosen. |
 | Brand surfaces (README, docs site, icon, Marketplace listing) | Sagaro brand: cream `#F4EFE5`, slate `#34495A`, sand, rust `#A4513B`; Georgia headlines; no Gauge sky blue. Icon: the Sagaro kelpie crop with its own product symbol and tile colour (symbol still to be chosen). |
 | UI inside the tool (extension panels, rule editor, discovery list) | **Gauge** (`KhaiStimpson/gauge-design-kit`): dark-first greys, sky-blue accent only for links, focus and the primary action, severity always written as text, **no rust**. Webview panels load Gauge's `theme.css`/`components.css`. Native IDE UI (lightbulb, Error List) stays the host's own. The IDE owns the window, settings, About, theme and keybindings: see [the webview README, "Sagaro standard: host-owned parts"](../extensions/webview/README.md#sagaro-standard-host-owned-parts). |
 | Voice | Sagaro's: a plain answer first, the evidence one click away. For example, a diagnostic says what to do and names the rule file it came from. |
@@ -38,10 +39,10 @@ The full design is [store.md](store.md); the Claude Code side is [extensions/cla
 
 | Question | Decision |
 |---|---|
-| Rules without the package or a `.sagaro` folder | **A user store at `~/.sagaro`** (`SAGARO_HOME` overrides it) with three layers under the repo's two: global → user repo → user project → repo → project. A higher layer replaces the same id. Baselines and `dismissed.yaml` get store equivalents, merged with the repo's. |
+| Rules without the package or a `.sagaro` folder | **A user store at `~/.sagaro`** (`SAGARO_HOME` overrides it) with three layers under the repo's two: global → user repo → user project → (rule packs) → repo → project. A higher layer replaces the same id. Baselines and `dismissed.yaml` get store equivalents, merged with the repo's. |
 | Precedence | **Explicit layers, not path depth.** Every rule file is loaded with its layer (`RuleFile.Layer`; `SagaroLayer` metadata on `AdditionalFiles` for the analyzer). Files without a layer keep the old depth rule, and among in-repo files the deepest `.sagaro` folder still wins. `SagaroRoot` and its `.git` boundary are unchanged: the store is a separate lookup by repo key. |
 | Repo key | **The normalized `origin` URL** (`github.com/owner/repo`), so clones and worktrees share rules; a hash of the root path without a remote. `~/.sagaro/repos.yaml` indexes keys to names and paths. |
-| Ids | New repo and project rules take `SR0001`–`SR3999`; new store rules `SR4000`–`SR4999`. `promote` renumbers into the repo range. |
+| Ids | New repo and project rules take `SR0001`–`SR3999`; new store rules `SR4000`–`SR4999`; rule packs `SR5000`–`SR8999`, in blocks of 100. `promote` renumbers into the repo range. |
 | Shadowing | A repo rule with a store rule's id shadows it, and `check` warns. A store rule identical to a repo rule is skipped (no double reports after `promote --pr` or `adopt`). |
 | Settings | **`~/.sagaro/config.yaml`, overridden per repo by `~/.sagaro/repos/<key>/config.yaml`.** Nothing in the repo. Every feature can be switched off. Defaults: findings reach Claude mechanically (the post-edit check is on, the pre-PR check reports only) and the rules stay out of the prompt (MCP tools only; a SessionStart summary is the alternative); silencing an SR rule asks the user. |
 | Local builds | The package adds the store's rules to local builds (opt out: `SagaroRulesUseStore=false`). `sagaro-rules install-local` adds them, and the analyzer, to repos without the package through MSBuild's per-user `ImportBefore` folder, only in repos linked to the store and never twice. CI has no store. |
@@ -91,8 +92,8 @@ Roslyn can enforce all of these, but writing an analyzer means syntax trees, the
 | **Placeholder** | `$name$` (any expression) or `$name:Type$` (expression of that type). The same name used twice must bind to equivalent code. |
 | **Ban rule** | A rule without `replace`. It only reports. |
 | **Replace rule** | A rule with `replace`. It reports and offers a code fix. |
-| **Layer** | Where a rule comes from: pack, repo or project. |
-| **Rule pack** | A NuGet package that contains only rule files. |
+| **Layer** | Where a rule comes from: the user store, a pack, the repo or the project. |
+| **Rule pack** | A NuGet package that contains only rule files ([packs.md](packs.md)). |
 | **Suggestion** | A rule that discovery or the PR bot proposes but nobody has accepted yet. |
 
 ## 4. Rule file format
@@ -114,10 +115,10 @@ usings:                      # namespaces the replacement needs; added only when
 
 ### Diagnostic IDs: a deliberate constraint
 
-Roslyn requires an analyzer to declare **every diagnostic ID up front** (`SupportedDiagnostics`), before it has seen any rule files. The engine therefore declares a **fixed pool of IDs**, and each rule claims one ID from the pool (`SR0001`–`SR4999`; the prototype used `SR0001`–`SR0999`).
+Roslyn requires an analyzer to declare **every diagnostic ID up front** (`SupportedDiagnostics`), before it has seen any rule files. The engine therefore declares a **fixed pool of IDs**, and each rule claims one ID from the pool (`SR0001`–`SR8999`; the prototype used `SR0001`–`SR0999`).
 
 - Why not a single shared ID? Per-rule IDs are what make `.editorconfig` overrides, `#pragma warning disable SR0042` and `<NoWarn>` work the way developers expect.
-- MVP plan: `SR0001`–`SR4999` for repo/project rules, and `SR5000`–`SR8999` for rule packs, where each pack reserves a block of 100 in a registry file so packs never collide with each other or with repo rules.
+- `SR0001`–`SR4999` are for repo, project and store rules, and `SR5000`–`SR8999` for rule packs, where each pack reserves a block of 100 in [`packs/registry.yaml`](../packs/registry.yaml) so packs never collide with each other or with repo rules.
 - Reserved: `SR9000` = rule suggestion (discovery), `SR9999` = invalid rule file.
 
 ## 5. Pattern language and matching
@@ -148,7 +149,7 @@ Rule packs (NuGet)            company-wide, versioned            e.g. Contoso.Ru
 ```
 
 - Rule files reach the analyzer as `AdditionalFiles`. The engine package ships a `buildTransitive` `.props` that globs `$(RepoRoot)/.sagaro/rules/**/*.yaml` and `$(MSBuildProjectDirectory)/.sagaro/rules/**/*.yaml`, so no csproj edits are needed.
-- **Same id at two layers: the most specific wins** (project beats repo beats pack). A project can also set `enabled: false` to switch an inherited rule off.
+- **Same id at two layers: the most specific wins** (project beats repo beats pack). A project can also set `enabled: false` to switch an inherited rule off, or, with only the `id`, `enabled: true` to switch on one that is off.
 - **Severity overrides use `.editorconfig`**, which every tool and every developer already understands, so there's no custom override system to learn.
 - **Personal rules** live in the user store (`~/.sagaro`, [store.md](store.md)): global, user repo and user project layers below the repo's two. CI can't see them, so anything that should fail CI must be promoted into the repo (or a pack).
 
@@ -157,7 +158,7 @@ Rule packs (NuGet)            company-wide, versioned            e.g. Contoso.Ru
 ```
 ┌──── Sagaro.Rules package (NuGet: analyzers/dotnet/cs + buildTransitive props/targets) ───────────────────┐
 │ Sagaro.Rules.Engine (netstandard2.0, Roslyn 4.8)                                                         │
-│   SagaroRulesAnalyzer            rules, dismissed.yaml, baselines (AdditionalFiles); SR0001-4999, SR9999 │
+│   SagaroRulesAnalyzer            rules, dismissed.yaml, baselines (AdditionalFiles); SR0001-8999, SR9999 │
 │   SagaroRulesCodeFixProvider     replace (one-pass Fix All), require "Add [X]"                           │
 │   CreateRuleRefactoringProvider  Ctrl+. on selected code → writes .sagaro/rules/SRxxxx-<slug>.yaml       │
 │   DiscoveryAnalyzer              SR9000 (unused wrapper, wrapper nullability) + its code fixes           │
@@ -284,12 +285,14 @@ The bot never commits rules directly. It always opens a PR, because rules are co
 
 ## 9. Rule packs
 
-**Deferred** (not in 0.1.0). The `SR5000`–`SR8999` ids are kept free for them.
+How to use and write one: **[packs.md](packs.md)**.
 
 - A pack is **a NuGet package of YAML files** plus a `buildTransitive/*.props` that adds them as `AdditionalFiles`. It contains no DLLs, so it can't run code.
-- Published to the internal feed and versioned like any other dependency.
+- Versioned like any other dependency, on whichever feed the team uses.
+- **Packs rank above the user store and below the repo.** The repo references a pack in committed files, so CI runs it; a personal store that outranked it would make local builds and CI disagree.
+- **A pack can ship a rule off** (`enabled: false`). A repo switches it on with a file that has only `id` and `enabled: true`, and gets the pack's rule, not a copy. Such a file used to be an error, so no existing file changes meaning. Partial overrides (only a new `message`, say) stay an error: severity has `.editorconfig`, and anything else is a new rule.
 - Packs carry their `examples`, and `sagaro-rules test` runs them in CI for the pack itself.
-- **Upgrade preview:** `sagaro-rules pack diff Contoso.Rules.Core 1.3 1.4` → "adds 2 rules, 41 new warnings in this repo".
+- **Upgrade preview (not built):** `sagaro-rules pack diff Contoso.Rules.Core 1.3 1.4` → "adds 2 rules, 41 new warnings in this repo".
 - Candidate packs: *Sagaro Rules Core* (company standards), *EF Core footguns*, *ASP.NET security*, *Async hygiene*.
 
 ## 10. Baselines (legacy code)
@@ -318,7 +321,7 @@ Commands: `sagaro-rules baseline <id> | --all | --update | status` ([cli.md](cli
 | Marketplace publisher | VS Code `publisher: "sagaro"` and VSIX `Publisher="Sagaro"` are placeholders. **Open.** |
 | PR bot: GitHub App registration and hosting | Built and tested on replayed payloads and a local REST stub; never contacted GitHub. Registering the App, its key and secret, and the host (App Service, Container Apps or a VM) aren't done yet. **Open.** ([pr-bot.md](pr-bot.md#setting-up-a-real-github-app-not-done)) |
 | Dogfood on a real team repo | Bookings is a realistic stand-in, written to the team's standards. Running on a real team repo is deferred. **Open.** |
-| Rule packs | Deferred: format, `SR5000`–`SR8999` block registry, `pack diff`. Many repos vs monorepo decides how much weight they carry. **Open.** |
+| Rule packs | The format and the id registry are built. `pack diff`, and the PR bot seeing packs, aren't. **Open.** |
 | A rule's examples are often written as whole methods (Bookings F3) | The examples runner turns an undeclared name into a parameter only when its placeholder has a type; `$x$` examples need a method-shaped snippet. Open: infer a type from use, or at least say so in the failure. |
 | One error-severity rule hides the rest of the build (F5) | `dotnet build` stops at the first project with an error. The CLI already analyzes every project's compilation and sees past it; what's left is docs advice (warnings in rule files, errors through a CI-only `.globalconfig`). |
 | Discovery misses wrappers that fix an argument (F8) | `EqualsIgnoreCase(a, b) => string.Equals(a, b, OrdinalIgnoreCase)` isn't found, because a constant argument disqualifies the wrapper. Open. |
@@ -328,7 +331,7 @@ Commands: `sagaro-rules baseline <id> | --all | --update | status` ([cli.md](cli
 | SR9999 repeats once per project (F4) | Roslyn has no per-solution diagnostics. Kept (the IDE needs it per project); whole-solution tools dedupe on `RuleLoadError.Key`. |
 | Server load time and memory | eShop.Web: 6 s to load, ~700 MB. Mitigated by background load, warm-up and `.slnf`; VS starts the server only for solutions that use Sagaro Rules. |
 | Pattern language too weak for real rules | Statements, attributes, `require`, `forbid` and `match` lists covered every standard in the Bookings dogfood except F10. Keep collecting. |
-| Diagnostic ID pool size | Thousands of declared descriptors cost little, and 4,999 repo rules is plenty. Packs reserve blocks. |
+| Diagnostic ID pool size | 8,999 declared descriptors cost nothing measurable ([performance.md](performance.md#declaring-the-rule-pack-ids)), and 4,999 repo rules is plenty. Packs reserve blocks. |
 
 ## 14. Lessons behind the design
 

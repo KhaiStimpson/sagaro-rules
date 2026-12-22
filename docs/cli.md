@@ -41,6 +41,8 @@ never with `NO_COLOR` set) or `--format json` for machines. Progress and warning
 Runs every rule's `examples` (bad → exactly one finding, good → none, fix(bad) == good) and checks every rule file for
 the problems the analyzer reports as SR9999. Each rule's examples compile against the references of a project the rule
 applies to; when they need that project's own code (an internal wrapper such as `IsBlank()`), they run again with its source.
+In a [rule pack](packs.md)'s own project it tests every rule in the pack, also those shipped with `enabled: false`. A project
+that only references a pack doesn't run the pack's examples; the output names the packs it left out.
 
 ```text
 > sagaro-rules test samples
@@ -249,7 +251,7 @@ commented range in `commit_id`; null when the comment is outdated), `original_li
 
 ## `check`
 
-The rules' findings, as the analyzer would report them: repo, project and user store rules, with baselined findings
+The rules' findings, as the analyzer would report them: repo, project, [rule pack](packs.md) and user store rules, with baselined findings
 (repo and store baselines) left out. It is what Claude's pre-PR hook runs. Store rules' findings end in `[user store]`
 and name the store file; a repo rule that shadows a store rule is a warning on stderr.
 
@@ -273,10 +275,11 @@ src/Shop.Web/OrderClient.cs(18,56): warning SR0002: Use TimeProvider instead of 
 
 ## `list`
 
-Every rule file in the repo and in your store for it, with its layer and whether it runs: `runs`, `overridden` (a higher
-layer has the id), `SHADOWED` (a repo rule with the same id hides a store rule; also a warning), `duplicate` (a store
+Every rule file in the repo, in the [rule packs](packs.md) its projects reference and in your store for it, with its layer
+and whether it runs: `runs`, `switches on` (the file only switches on the rule it names), `overridden` (a higher layer has the id), `SHADOWED` (a repo rule with the same id hides a store rule; also a warning), `duplicate` (a store
 rule that is the same rule as a repo rule, skipped), `disabled` or `broken`. It reads the files only, so it is fast and
-needs no restore. `--format json` adds the patterns and messages.
+needs no restore, except to show packs: it finds those in `obj/project.assets.json`. `--format json` adds the patterns and
+messages, `pack`, and `turnsOn` (the file a switch-on file switches on).
 
 ```text
 > sagaro-rules list

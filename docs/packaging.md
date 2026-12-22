@@ -8,8 +8,8 @@ Sagaro Rules ships as one NuGet package, **`Sagaro.Rules`**, built by `src/Sagar
 |---|---|
 | `analyzers/dotnet/cs/Sagaro.Rules.Engine.dll` | Analyzer, code fixes, create-rule refactoring, discovery. |
 | `analyzers/dotnet/cs/Sagaro.Rules.Core.dll` | Rules, matcher, discovery heuristics; loads next to the Engine in the host's analyzer context. |
-| `buildTransitive/Sagaro.Rules.props` | Defaults (`SagaroRulesAutoInclude`), `CompilerVisibleProperty` for `SagaroRulesRoot`. |
-| `buildTransitive/Sagaro.Rules.targets` | Finds the repo root and adds the `.sagaro` files as `AdditionalFiles`. |
+| `buildTransitive/Sagaro.Rules.props` | Defaults (`SagaroRulesAutoInclude`), `CompilerVisibleProperty` for `SagaroRulesRoot`, `CompilerVisibleItemMetadata` for the rule files' metadata. |
+| `buildTransitive/Sagaro.Rules.targets` | Finds the repo root, adds the `.sagaro` files as `AdditionalFiles`, and gives rule packs their scope base. |
 | `buildTransitive/Sagaro.Rules.Store.targets` | Adds the user rule store's files (`~/.sagaro`, [store.md](store.md)) in local builds. |
 | `build/Sagaro.Rules.props`, `build/Sagaro.Rules.targets` | Import the `buildTransitive` files, for NuGet clients that don't read `buildTransitive/`. |
 | `README.md` | The package readme. |
@@ -31,8 +31,22 @@ A project needs only the `PackageReference`. The `.targets` add these as `Additi
 | `<root>/.sagaro/baseline/*.json` | baselines |
 
 Rule files are removed from `None`, so Solution Explorer shows them once (as `AdditionalFiles`). Each rule file carries
-`SagaroLayer` metadata (`repo`, `project`), and the props make `SagaroKind`, `SagaroLayer` and `SagaroBaseDirectory`
-visible to the analyzer (`CompilerVisibleItemMetadata`), so layering is explicit.
+`SagaroLayer` metadata (`repo`, `project`), and the props make `SagaroKind`, `SagaroLayer`, `SagaroBaseDirectory` and
+`SagaroPack` visible to the analyzer (`CompilerVisibleItemMetadata`), so layering is explicit.
+
+### Rule packs
+
+A [rule pack](packs.md) is a separate package that adds its own `AdditionalFiles`, from `buildTransitive/<package id>.props`:
+
+| Metadata | Value |
+|---|---|
+| `SagaroKind` | `rule` |
+| `SagaroLayer` | `pack` |
+| `SagaroPack` | the package id, shown in findings |
+| `SagaroBaseDirectory` | set by `Sagaro.Rules.targets`, for scope globs: the folder holding `.git`, else the root below, else the project folder |
+
+Its rule files are in `sagaro/rules/` in the package. The CLI looks for that folder in restored packages, so it is part of
+the contract. `SagaroRulesAutoInclude=false` doesn't leave packs out: remove the reference instead.
 
 ### The user store in local builds
 
@@ -71,7 +85,7 @@ MSBuild has no loops and `GetDirectoryNameOfFileAbove` only finds files, so the 
 | Property | Default | Effect |
 |---|---|---|
 | `SagaroRulesRoot` | found as above | The folder whose `.sagaro/` applies to every project. Visible to the analyzer as `build_property.SagaroRulesRoot`. |
-| `SagaroRulesAutoInclude` | `true` | `false` adds no `.sagaro` files; wire `AdditionalFiles` yourself. |
+| `SagaroRulesAutoInclude` | `true` | `false` adds no `.sagaro` files (rule packs still add theirs); wire `AdditionalFiles` yourself. |
 | `SagaroRulesUseStore` | `true` | `false` leaves the user rule store out of local builds. |
 | `SagaroStoreHome` | `SAGARO_HOME`, else `~/.sagaro` | Where the store is. |
 
