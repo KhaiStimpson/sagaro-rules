@@ -41,8 +41,8 @@ internal static class Descriptors
 
     private static ImmutableArray<DiagnosticDescriptor> CreatePool()
     {
-        ImmutableArray<DiagnosticDescriptor>.Builder builder = ImmutableArray.CreateBuilder<DiagnosticDescriptor>(RuleIds.PoolLast - RuleIds.PoolFirst + 1);
-        for (int i = RuleIds.PoolFirst; i <= RuleIds.PoolLast; i++)
+        ImmutableArray<DiagnosticDescriptor>.Builder builder = ImmutableArray.CreateBuilder<DiagnosticDescriptor>(RuleIds.PackPoolLast - RuleIds.PoolFirst + 1);
+        for (int i = RuleIds.PoolFirst; i <= RuleIds.PackPoolLast; i++)
         {
             string id = RuleIds.Format(i);
             builder.Add(new DiagnosticDescriptor(id, "Sagaro rule " + id, "{0}", Category, DiagnosticSeverity.Warning, isEnabledByDefault: true));

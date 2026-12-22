@@ -82,7 +82,7 @@ public sealed class TestHost
     /// Adds a store file the way the package and install-local wire it: an AdditionalFiles entry with <c>SagaroKind</c>,
     /// <c>SagaroLayer</c> and <c>SagaroBaseDirectory</c> metadata (read through <c>CompilerVisibleItemMetadata</c>).
     /// </summary>
-    public TestHost WithStoreFile(string path, string text, string kind, string? layer, string baseDirectory)
+    public TestHost WithStoreFile(string path, string text, string kind, string? layer, string baseDirectory, string? pack = null)
     {
         Dictionary<string, string> metadata = new()
         {
@@ -94,15 +94,20 @@ public sealed class TestHost
             metadata["build_metadata.AdditionalFiles.SagaroLayer"] = layer;
         }
 
+        if (pack is not null)
+        {
+            metadata["build_metadata.AdditionalFiles.SagaroPack"] = pack;
+        }
+
         _metadata[path] = metadata;
         return WithRuleFile(path, text);
     }
 
-    /// <summary>Adds a store rule (built with <see cref="RuleBuilder.InStore"/>) with its layer metadata.</summary>
+    /// <summary>Adds a store or pack rule (built with <see cref="RuleBuilder.InStore"/> or <see cref="RuleBuilder.InPack"/>) with its layer metadata.</summary>
     public TestHost WithStoreRule(RuleBuilder rule)
     {
         RuleFile file = rule.ToRuleFile();
-        return WithStoreFile(file.Path, file.Text, "rule", RuleLayers.ToName(file.Layer!.Value), file.BaseDirectory!);
+        return WithStoreFile(file.Path, file.Text, "rule", RuleLayers.ToName(file.Layer!.Value), file.BaseDirectory!, file.Pack);
     }
 
     /// <summary>Analyzer diagnostics in source order. With no analyzers given, runs every Sagaro analyzer.</summary>

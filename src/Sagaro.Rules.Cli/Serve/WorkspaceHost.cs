@@ -150,6 +150,11 @@ internal sealed class WorkspaceHost : IDisposable
     public static ChangeKind Classify(string path)
     {
         string p = path.Replace('\\', '/');
+        if (p.EndsWith("/project.assets.json", StringComparison.OrdinalIgnoreCase))
+        {
+            return ChangeKind.Project; // a restore finished: rule packs (and references) may have come, gone or changed version
+        }
+
         if (p.Contains("/bin/", StringComparison.OrdinalIgnoreCase) || p.Contains("/obj/", StringComparison.OrdinalIgnoreCase) || p.Contains("/.git/", StringComparison.OrdinalIgnoreCase))
         {
             return ChangeKind.Ignored;

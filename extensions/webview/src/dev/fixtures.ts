@@ -262,6 +262,7 @@ export const STORE: StoreInfo = {
 };
 
 const STORE_REPO = `${STORE.home}/repos/${STORE.repoKey}`;
+const PACK_RULES = "C:/Users/dev/.nuget/packages/contoso.rules/1.2.0/sagaro/rules";
 const ALL_PROJECTS = PROJECTS.map((p) => p.name);
 
 export const RULES: RuleSummary[] = [
@@ -331,6 +332,42 @@ export const RULES: RuleSummary[] = [
     kind: "require",
     projects: ["Contoso.Billing"],
     overriddenBy: [],
+  },
+  {
+    id: "SR5001",
+    title: "Don't block on async code",
+    severity: "warning",
+    path: `${PACK_RULES}/SR5001-no-sync-over-async.yaml`,
+    layer: "pack",
+    pack: "Contoso.Rules",
+    enabled: true,
+    kind: "match",
+    projects: ALL_PROJECTS,
+    overriddenBy: [],
+  },
+  {
+    id: "SR5002",
+    title: "Don't write to the console",
+    severity: "warning",
+    path: `${PACK_RULES}/SR5002-no-console-writeline.yaml`,
+    layer: "pack",
+    pack: "Contoso.Rules",
+    enabled: true,
+    kind: "match",
+    projects: ALL_PROJECTS,
+    overriddenBy: [],
+  },
+  {
+    id: "SR5002",
+    title: "SR5002",
+    severity: "warning",
+    path: `${ROOT}/.sagaro/rules/SR5002-on.yaml`,
+    layer: "repo",
+    enabled: true,
+    kind: "match",
+    projects: [],
+    overriddenBy: [],
+    turnsOn: `${PACK_RULES}/SR5002-no-console-writeline.yaml`,
   },
 ];
 

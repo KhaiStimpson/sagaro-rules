@@ -76,9 +76,9 @@ internal sealed class RuleWorkbench(WorkspaceSession session)
     public async Task<CreateRuleResult> CreateRuleAsync(CreateRuleParams parameters, CancellationToken cancellationToken)
     {
         LoadedWorkspace workspace = await session.WorkspaceAsync(cancellationToken);
-        if (!RuleLayers.TryParse(parameters.Layer, out RuleLayer layer) || (RuleLayers.IsStore(layer) && !session.SeesStore))
+        if (!RuleLayers.TryParse(parameters.Layer, out RuleLayer layer) || layer == RuleLayer.Pack || (RuleLayers.IsStore(layer) && !session.SeesStore))
         {
-            throw InvalidDraft([new ProtocolError { Field = "layer", Message = session.SeesStore ? $"'{parameters.Layer}' isn't a layer." : "The user store is off, so the rule can go in the repo or a project only." }]);
+            throw InvalidDraft([new ProtocolError { Field = "layer", Message = layer == RuleLayer.Pack ? "A rule pack's files belong to its package. Override the rule in the repo or project layer." : session.SeesStore ? $"'{parameters.Layer}' isn't a layer." : "The user store is off, so the rule can go in the repo or a project only." }]);
         }
 
         if (RuleLayers.IsProjectLayer(layer) && string.IsNullOrWhiteSpace(parameters.ProjectPath))
@@ -136,6 +136,7 @@ internal sealed class RuleWorkbench(WorkspaceSession session)
                         Severity = rule.Severity,
                         Path = file.Path,
                         Layer = RuleLayers.ToName(rule.Layer),
+                        Pack = rule.Pack,
                         ShadowedBy = loaded.Shadowed.FirstOrDefault(x => string.Equals(x.Shadowed.Path, rule.Path, StringComparison.OrdinalIgnoreCase))?.By.Path,
                         Enabled = rule.Enabled,
                         Kind = ProtocolMapper.Camel(rule.Kind.ToString()),
@@ -145,6 +146,10 @@ internal sealed class RuleWorkbench(WorkspaceSession session)
                     byPath[file.Path] = summary;
                 }
 
+                // Another project may have switched an off-by-default pack rule on.
+                summary.Enabled |= rule.Enabled;
+                summary.TurnsOn ??= rule.TurnsOn?.Path;
+
                 if (effective.TryGetValue(id, out Rule? winner) && string.Equals(winner.Path, file.Path, StringComparison.OrdinalIgnoreCase))
                 {
                     if (CompiledScope.Create(rule).AppliesToProject(project.AssemblyName) && !summary.Projects!.Contains(project.AssemblyName))
@@ -152,7 +157,7 @@ internal sealed class RuleWorkbench(WorkspaceSession session)
                         summary.Projects.Add(project.AssemblyName);
                     }
                 }
-                else if (effective.TryGetValue(id, out Rule? other) && !summary.OverriddenBy!.Contains(other.Path, StringComparer.OrdinalIgnoreCase))
+                else if (rule.TurnsOn is null && (winner ?? SwitchedOffBy(rule, loaded)) is { } other && !summary.OverriddenBy!.Contains(other.Path, StringComparer.OrdinalIgnoreCase))
                 {
                     summary.OverriddenBy!.Add(other.Path);
                 }
@@ -165,6 +170,12 @@ internal sealed class RuleWorkbench(WorkspaceSession session)
             Errors = [.. errors.Values],
         };
     }
+
+    /// <summary>The higher layer's <c>enabled: false</c> file that keeps <paramref name="rule"/> from running, when nothing with its id runs.</summary>
+    private static Rule? SwitchedOffBy(Rule rule, RuleLoadResult loaded) =>
+        loaded.All
+            .Where(r => !r.Enabled && RuleLayers.Precedence(r.Layer) > RuleLayers.Precedence(rule.Layer) && string.Equals(r.Id, rule.Id, StringComparison.OrdinalIgnoreCase))
+            .MaxBy(r => RuleLayers.Precedence(r.Layer));
 
     public async Task<ReadRuleResult> ReadRuleAsync(ReadRuleParams parameters, CancellationToken cancellationToken)
     {
@@ -182,7 +193,8 @@ internal sealed class RuleWorkbench(WorkspaceSession session)
             throw new LocalRpcException($"{Path.GetFileName(path)} has no id, so it can't be edited here. Add a line like 'id: SR0001'.") { ErrorCode = ErrorCodes.InvalidParams };
         }
 
-        // Where the file is decides its layer: a store folder, a project's .sagaro, or the root's.
+        // Where the file is decides its layer: a store folder, a project's .sagaro, or the root's. A pack's file reads as a repo
+        // rule: saving the draft writes the repo's override of it.
         IReadOnlyList<Project> all = workspace.ProjectsIn(session.Current.Solution);
         RuleFile? known = session.SeesStore ? all.SelectMany(workspace.Rules.FilesFor).FirstOrDefault(f => string.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase)) : null;
         string baseDirectory = (known?.BaseDirectory ?? rule.BaseDirectory).Replace('/', Path.DirectorySeparatorChar).TrimEnd(Path.DirectorySeparatorChar);

@@ -57,6 +57,8 @@ public sealed class SagaroDiagnosticTests
     [Theory]
     [InlineData("SR0001", true)]
     [InlineData("sr4999", true)]
+    [InlineData("SR5000", true)]
+    [InlineData("SR8999", true)]
     [InlineData("SR0000", false)]
     [InlineData("SR9000", false)]
     [InlineData("SR9999", false)]

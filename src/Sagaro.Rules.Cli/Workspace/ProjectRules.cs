@@ -75,16 +75,20 @@ internal static class ProjectRules
         return files;
     }
 
-    /// <summary>The repo's rule files for <paramref name="project"/>: its own folder is the project layer, the others the repo layer. The store is added by <see cref="RuleSources"/>.</summary>
-    public static IReadOnlyList<RuleFile> FilesFor(Project project) => Read(BaseDirectories(project), Path.GetDirectoryName(project.FilePath));
+    /// <summary>The repo's rule files for <paramref name="project"/>: its own folder is the project layer, the others the repo layer. The rule packs it references come first. The store is added by <see cref="RuleSources"/>.</summary>
+    public static IReadOnlyList<RuleFile> FilesFor(Project project) =>
+        [.. RulePacks.FilesFor(project), .. Read(BaseDirectories(project), Path.GetDirectoryName(project.FilePath))];
 
     /// <summary>Folders under <paramref name="root"/> holding <c>.sagaro/rules</c> (when no workspace is loaded), skipping build output.</summary>
-    public static IEnumerable<string> FoldersWithRules(string root, int depth)
+    public static IEnumerable<string> FoldersWithRules(string root, int depth) =>
+        SourceFolders(root, depth).Where(HasRules);
+
+    public static bool HasRules(string folder) => Directory.Exists(SagaroRoot.RulesFolder(folder));
+
+    /// <summary><paramref name="root"/> and the folders below it that can hold projects (build output and tool folders skipped).</summary>
+    public static IEnumerable<string> SourceFolders(string root, int depth)
     {
-        if (Directory.Exists(SagaroRoot.RulesFolder(root)))
-        {
-            yield return Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
-        }
+        yield return Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
 
         if (depth == 0)
         {
@@ -109,7 +113,7 @@ internal static class ProjectRules
                 continue;
             }
 
-            foreach (string folder in FoldersWithRules(child, depth - 1))
+            foreach (string folder in SourceFolders(child, depth - 1))
             {
                 yield return folder;
             }

@@ -78,7 +78,7 @@ internal sealed class SagaroServer : IDisposable
                 Methods = [.. Methods],
                 Notifications = [.. Notifications],
                 StoreLayers = store,
-                Layers = [.. (store ? RuleLayers.All : [RuleLayer.Repo, RuleLayer.Project]).Select(RuleLayers.ToName)],
+                Layers = [.. (store ? RuleLayers.Writable : [RuleLayer.Repo, RuleLayer.Project]).Select(RuleLayers.ToName)],
             },
         };
     }

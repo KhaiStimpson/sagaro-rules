@@ -190,9 +190,11 @@ internal sealed class McpTools : IDisposable
             files = entries.Select(e => new
             {
                 layer = RuleLayers.ToName(e.Rule.Layer),
+                pack = e.Rule.Pack,
                 layerLabel = RuleLayers.ToLabel(e.Rule.Layer),
                 status = e.Status.ToString().ToLowerInvariant(),
                 hiddenBy = e.HiddenBy is null ? null : inventory.Display(e.HiddenBy),
+                turnsOn = e.TurnsOn is null ? null : inventory.Display(e.TurnsOn),
                 file = inventory.Display(e.Rule),
                 path = e.Rule.Path,
                 appliesTo = inventory.AppliesTo(e),
@@ -245,7 +247,7 @@ internal sealed class McpTools : IDisposable
         RuleDraftDto draft = DraftOf(args);
         StoreSettings settings = Settings;
         string layerName = args["layer"]?.GetValue<string>() ?? RuleLayers.ToName(settings.NewRuleLayer);
-        if (!RuleLayers.TryParse(layerName, out RuleLayer layer))
+        if (!RuleLayers.TryParse(layerName, out RuleLayer layer) || layer == RuleLayer.Pack)
         {
             return new ToolFailure($"'{layerName}' isn't a layer: use userRepo, userProject, global, repo or project.");
         }

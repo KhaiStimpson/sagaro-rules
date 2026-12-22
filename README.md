@@ -46,8 +46,9 @@ Matching follows symbols, not text: `string.`, `String.`, `System.String.`, `usi
 |---|---|
 | **Rule kinds** | `match` an expression, a statement or an attribute (or a list of them), optionally with `replace` for a code fix and Fix All. `require`: every controller has `[Authorize]` or `[AllowAnonymous]`. `forbid`: the Domain project doesn't use EF Core. ([rule format](docs/rule-format.md)) |
 | **Layers** | Rules in the repo root's `.sagaro/rules/` apply to every project; a project's own `.sagaro/rules/` adds to them and overrides the same id. No csproj edits. |
+| **Rule packs** | Share rules across repos as a NuGet package of YAML files. A repo can override a pack's rule, switch it off, or switch on one the pack ships off. ([packs](docs/packs.md)) |
 | **Your own rules** | A user store at `~/.sagaro` adds global, per-repo and per-project layers below the repo's, with no package and no `.sagaro` folder in the repo. Repo rules still win; `promote` moves a rule into the repo, `adopt` copies the repo's into the store. ([store](docs/store.md)) |
-| **Ordinary diagnostics** | Each rule has its own id from `SR0001`–`SR4999`, so `.editorconfig` severity, `#pragma` and `NoWarn` work as usual. Help links go to a page per diagnostic, or to the rule's own `helpUrl`. |
+| **Ordinary diagnostics** | Each rule has its own id from `SR0001`–`SR8999`, so `.editorconfig` severity, `#pragma` and `NoWarn` work as usual. Help links go to a page per diagnostic, or to the rule's own `helpUrl`. |
 | **Baselines** | `sagaro-rules baseline SR0001` records today's violations; they're reported as hidden, new ones at full severity, and the file only shrinks. |
 | **Discovery** | Rules your code already implies: a wrapper that call sites bypass (`SR9000` in the IDE), inconsistencies such as `""` vs `string.Empty`, and layer leaks. Accept one as a rule, or dismiss it to `.sagaro/dismissed.yaml`. |
 | **Before → after inference** | Paste the code before and after a change, and the rule is worked out from the difference. No LLM: the same input always gives the same rule. |
@@ -123,6 +124,7 @@ Neither IDE updates the VSIXs by itself; install the next release's files over t
 | [cli.md](docs/cli.md) | The `sagaro-rules` commands, exit codes, baselines and fingerprints |
 | [protocol.md](docs/protocol.md) | The `serve` JSON-RPC protocol (v2) between the server and the extensions |
 | [pr-bot.md](docs/pr-bot.md) | The GitHub App: commands, replay, configuration, setup |
+| [packs.md](docs/packs.md) | Rule packs: use one, override it, write one |
 | [packaging.md](docs/packaging.md) | What's in the package and how rule files reach the analyzer |
 | [releasing.md](docs/releasing.md) | Versioning and cutting a release |
 | [performance.md](docs/performance.md) | Measured cost: per document, on `dotnet build`, and in the server |
@@ -147,12 +149,13 @@ extensions/claude/            the Claude Code plugin: MCP server config, hooks, 
 extensions/marketplace/       Marketplace listing copy
 schema/                       JSON schemas for rule files and the user store's config.yaml and repos.yaml
 tests/                        Core, Engine, Package, Cli, PrBot and Samples tests, plus the shared Testing kit
-samples/                      a stand-in customer repo: Contoso.Orders(.Api), Bookings (the dogfood app), PackageConsumer
+samples/                      a stand-in customer repo: Contoso.Orders(.Api), Bookings (the dogfood app), PackageConsumer, RulePack
+packs/                        registry.yaml: which rule pack owns which ids
 tools/                        pack-and-verify.ps1, prbot-replay, bench, screenshots
 assets/icon/                  the product icon
 ```
 
-Core and Engine target `netstandard2.0` on Roslyn 4.8.0, so they load in VS 2026, C# Dev Kit and `dotnet build`. Rule ids come from the pool `SR0001`–`SR4999` (new repo rules take `SR0001`–`SR3999`, new store rules `SR4000`–`SR4999`); `SR5000`–`SR8999` are kept for rule packs; `SR9000` is a discovery suggestion and `SR9999` an invalid rule file.
+Core and Engine target `netstandard2.0` on Roslyn 4.8.0, so they load in VS 2026, C# Dev Kit and `dotnet build`. Rule ids come from the pool `SR0001`–`SR4999` (new repo rules take `SR0001`–`SR3999`, new store rules `SR4000`–`SR4999`); `SR5000`–`SR8999` are for [rule packs](docs/packs.md), in blocks reserved in [`packs/registry.yaml`](packs/registry.yaml); `SR9000` is a discovery suggestion and `SR9999` an invalid rule file.
 
 ## Build and test
 
@@ -175,7 +178,7 @@ The extensions build with npm (`extensions/webview`, `extensions/vscode`) and MS
 **0.1.0, released on GitHub, not on the public feeds.**
 
 - The package, CLI and both extensions install from the [GitHub release](#install-from-a-github-release): no NuGet feed or Marketplace publisher has been chosen.
-- Rule packs (NuGet packages of rule files, `SR5000`–`SR8999`) are deferred.
+- [Rule packs](docs/packs.md) work, but none is published yet.
 - The PR bot is built and tested against replayed webhooks, but the GitHub App isn't registered or hosted anywhere.
 - Open findings from dogfooding are in [FINDINGS.md](samples/Bookings/FINDINGS.md); open questions are in [design section 13](docs/design.md#13-risks-and-open-questions).
 

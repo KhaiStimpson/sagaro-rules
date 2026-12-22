@@ -55,7 +55,7 @@ Tool names in Claude Code are `mcp__plugin_sagaro-rules_sagaro-rules__<tool>`.
 | Tool | Arguments | Same as |
 |---|---|---|
 | `check` | `files?`, `changedSince?`, `wholeFiles?` | `sagaro-rules check` |
-| `list_rules` | | `sagaro-rules list --format json` (with layers) |
+| `list_rules` | | `sagaro-rules list --format json` (with layers, and the [rule pack](packs.md) a rule came in) |
 | `explain_rule` | `id` | the rule's file(s), layer, status, and how to promote it |
 | `preview_matches` | `rule` (a draft) or `pattern` + `replace`; `projectPath?`, `maxResults?` | serve's `previewMatches` |
 | `infer_rule` | `before`, `after`; `path?`, `line?`, `character?` | serve's `inferRule` |

@@ -31,11 +31,12 @@ switches an inherited rule off.
 | 1 | global | `~/.sagaro/global/rules/` | every repo the store knows | `global` | `global` |
 | 2 | user repo | `~/.sagaro/repos/<key>/rules/` | every project in that repo | `user-repo` | `userRepo` |
 | 3 | user project | `~/.sagaro/repos/<key>/projects/<folder>/rules/` | that project | `user-project` | `userProject` |
-| 4 | repo | `<root>/.sagaro/rules/` | every project under the root | `repo` | `repo` |
-| 5 | project | `<project>/.sagaro/rules/` | that project | `project` | `project` |
+| 4 | pack | a [rule pack](packs.md) (NuGet package) | projects that reference it | (not writable) | `pack` |
+| 5 | repo | `<root>/.sagaro/rules/` | every project under the root | `repo` | `repo` |
+| 6 | project | `<project>/.sagaro/rules/` | that project | `project` | `project` |
 
 Precedence is **explicit**, by layer, not by how deep a file sits on disk: store files live outside the repo, so the
-old "deepest folder wins" rule can't order them. Inside the repo it still holds: every in-repo file outranks the store,
+old "deepest folder wins" rule can't order them. Inside the repo it still holds: every in-repo file outranks the store and packs,
 and among them the deepest `.sagaro` folder wins (root, then `src`, then `src/App`), whether a tool labels a folder repo
 or project; two files with one id in folders at the same depth clash and neither runs. Every tool hands the loader `(path, text, layer)`; the analyzer gets
 the layer from `AdditionalFiles` metadata (`SagaroLayer`). A rule file without a layer (wired in by hand) is
@@ -49,7 +50,7 @@ project), exactly as if the file were in that folder's `.sagaro/rules/`.
 - **A repo or project rule with the same id as a store rule shadows it.** That's usually a mistake (the store rule
   never runs in this repo), so `sagaro-rules check` and `sagaro-rules list` warn: *"SR4001 in .sagaro/rules/SR4001-x.yaml
   shadows your store rule ~/.sagaro/global/rules/SR4001-y.yaml"*.
-- **A store rule that is the same rule as a repo rule** (same kind, patterns, replacement, `require`/`forbid`) is
+- **A store rule that is the same rule as a repo or pack rule** (same kind, patterns, replacement, `require`/`forbid`) is
   skipped in that repo, so a rule that was promoted with `--pr`, or adopted from this repo, doesn't report twice.
   `list` shows it as a duplicate.
 - Store-on-store shadowing (a user project rule over a user repo rule) is what layers are for, and isn't warned about.
@@ -78,10 +79,10 @@ paths seen. Every `sagaro-rules` command that touches the store records the clon
 |---|---|
 | `SR0001`–`SR3999` | New repo and project rules (`discover --accept`, `createRule`, `promote`, the Ctrl+. refactoring, the PR bot) |
 | `SR4000`–`SR4999` | New store rules |
-| `SR5000`–`SR8999` | Rule packs (deferred) |
+| `SR5000`–`SR8999` | [Rule packs](packs.md); in the repo, only to override or switch a pack's rule |
 | `SR9000`, `SR9999` | Discovery suggestions, invalid rule files |
 
-The analyzer still declares and accepts the whole pool `SR0001`–`SR4999` at every layer (existing repo rules in
+The analyzer accepts `SR0001`–`SR4999` at every layer but packs (existing repo rules in
 `SR4000`+ keep working). A store rule outside `SR4000`–`SR4999` loads with an SR9999 warning, because it can collide
 with the repo's own rules. A new global id is unique across the whole store; a new user repo or user project id is
 unique across the global layer, that repo's store, and the repo's own rules.

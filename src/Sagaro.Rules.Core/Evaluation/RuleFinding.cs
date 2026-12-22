@@ -39,10 +39,11 @@ public sealed class RuleFinding
 
     /// <summary>
     /// The message with the rule id and file it came from, as diagnostics show it: <c>... (SR0001, SR0001-x.yaml)</c>, or for
-    /// a store rule <c>... (SR4001, user store: repos/github.com/o/r/rules/SR4001-x.yaml)</c>.
+    /// a store rule <c>... (SR4001, user store: repos/github.com/o/r/rules/SR4001-x.yaml)</c>, or for a rule pack's rule
+    /// <c>... (SR5001, pack Sagaro.Rules.Essentials: SR5001-x.yaml)</c>.
     /// </summary>
-    public string DisplayMessage => Rule.IsFromStore
-        ? $"{Message} ({Rule.Id}, user store: {RulePaths.StoreDisplayPath(Rule.Path)})"
+    public string DisplayMessage => Rule.IsFromStore ? $"{Message} ({Rule.Id}, user store: {RulePaths.StoreDisplayPath(Rule.Path)})"
+        : Rule.Pack is { } pack ? $"{Message} ({Rule.Id}, pack {pack}: {Rule.FileName})"
         : $"{Message} ({Rule.Id}, {Rule.FileName})";
 
     /// <summary>The filled <c>replace</c> template; null for a ban rule.</summary>

@@ -172,11 +172,13 @@ RuleSummary
   kind: String?
   layer: String
   overriddenBy: List<String>?
+  pack: String?
   path: String
   projects: List<String>?
   severity: String
   shadowedBy: String?
   title: String
+  turnsOn: String?
 RulesChangedParams
   paths: List<String>
 RunExamplesParams

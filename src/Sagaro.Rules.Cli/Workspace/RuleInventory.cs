@@ -5,7 +5,7 @@ using Sagaro.Rules.Core.Rules;
 namespace Sagaro.Rules.Cli.Workspace;
 
 /// <summary>
-/// Every rule in a repo and in the store for it, with its layer and whether it runs, found from disk without loading
+/// Every rule in a repo, in the rule packs its restored projects reference, and in the store for it, with its layer and whether it runs, found from disk without loading
 /// the solution (so it is fast enough for <c>list</c>, <c>export</c> and Claude's session hook). Project layers are found
 /// by their folders: a <c>.sagaro/rules/</c> below the root, or a user project folder in the store.
 /// </summary>
@@ -46,7 +46,9 @@ internal sealed class RuleInventory(string root, RepoIdentity? repo, UserStore? 
         string rootFull = root.TrimEnd(Path.DirectorySeparatorChar);
         List<RuleFile> repoWide = [.. ProjectRules.Read([rootFull]).Select(f => new RuleFile(f.Path, f.Text, RuleLayer.Repo))];
         Dictionary<string, List<RuleFile>> byProject = new(StringComparer.OrdinalIgnoreCase);
-        foreach (string folder in ProjectRules.FoldersWithRules(root, depth: 6).Where(f => !string.Equals(f, rootFull, StringComparison.OrdinalIgnoreCase)))
+        List<string> folders = [.. ProjectRules.SourceFolders(root, depth: 6)];
+        IReadOnlyDictionary<string, IReadOnlyList<RuleFile>> packs = RulePacks.FindRestored(folders);
+        foreach (string folder in folders.Where(f => ProjectRules.HasRules(f) && !string.Equals(f, rootFull, StringComparison.OrdinalIgnoreCase)))
         {
             byProject[folder] = [.. ProjectRules.Read([folder]).Select(f => new RuleFile(f.Path, f.Text, RuleLayer.Project))];
         }
@@ -76,6 +78,7 @@ internal sealed class RuleInventory(string root, RepoIdentity? repo, UserStore? 
         HashSet<string> active = new(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, RuleShadowing> shadowed = new(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, RuleLoadError> errors = new(StringComparer.Ordinal);
+        Dictionary<string, Rule> turnsOn = new(StringComparer.OrdinalIgnoreCase);
         void Take(IReadOnlyList<RuleFile> files, string? projectDirectory)
         {
             RuleLoadResult loaded = RuleLoader.Load(files);
@@ -84,6 +87,11 @@ internal sealed class RuleInventory(string root, RepoIdentity? repo, UserStore? 
                 if (!all.ContainsKey(rule.Path) || (projectDirectory is not null && RuleLayers.IsProjectLayer(rule.Layer)))
                 {
                     all[rule.Path] = (rule, RuleLayers.IsProjectLayer(rule.Layer) ? projectDirectory : null);
+                }
+
+                if (rule.TurnsOn is { } switchedOn)
+                {
+                    turnsOn[rule.Path] = switchedOn;
                 }
             }
 
@@ -99,10 +107,12 @@ internal sealed class RuleInventory(string root, RepoIdentity? repo, UserStore? 
             }
         }
 
-        Take(repoWide, null);
-        foreach (KeyValuePair<string, List<RuleFile>> project in byProject.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
+        // A folder that isn't a restored project (rules above several projects, or not restored yet) sees every pack in the repo.
+        IReadOnlyList<RuleFile> allPacks = RulePacks.Newest(packs.Values.SelectMany(p => p));
+        Take([.. allPacks, .. repoWide], null);
+        foreach (string project in byProject.Keys.Union(packs.Keys, StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
         {
-            Take([.. repoWide, .. project.Value], project.Key);
+            Take([.. packs.GetValueOrDefault(project, allPacks), .. repoWide, .. byProject.GetValueOrDefault(project, [])], project);
         }
 
         List<InventoryRule> rules = [];
@@ -110,12 +120,13 @@ internal sealed class RuleInventory(string root, RepoIdentity? repo, UserStore? 
         {
             RuleShadowing? hidden = shadowed.Values.FirstOrDefault(s => string.Equals(s.Shadowed.Path, rule.Path, StringComparison.OrdinalIgnoreCase));
             InventoryStatus status = active.Contains(rule.Path) ? InventoryStatus.Active
+                : rule.IsSwitchOn ? InventoryStatus.Switch
                 : !rule.Enabled ? InventoryStatus.Disabled
                 : hidden is { Kind: RuleShadowKind.Duplicate } ? InventoryStatus.Duplicate
                 : hidden is not null ? InventoryStatus.Shadowed
                 : errors.Values.Any(e => !e.IsWarning && string.Equals(e.Path, rule.Path, StringComparison.OrdinalIgnoreCase)) ? InventoryStatus.Broken
                 : InventoryStatus.Overridden;
-            rules.Add(new InventoryRule(rule, project, status, hidden?.By));
+            rules.Add(new InventoryRule(rule, project, status, hidden?.By, turnsOn.GetValueOrDefault(rule.Path)));
         }
 
         return new RuleInventory(
@@ -127,25 +138,26 @@ internal sealed class RuleInventory(string root, RepoIdentity? repo, UserStore? 
             [.. errors.Values.OrderBy(e => e.Path, StringComparer.OrdinalIgnoreCase).ThenBy(e => e.Line)]);
     }
 
-    /// <summary>Where a rule file is, as people read it: repo-relative, or <c>user store: repos/.../x.yaml</c>.</summary>
+    /// <summary>Where a rule file is, as people read it: repo-relative, <c>user store: repos/.../x.yaml</c> or <c>pack Contoso.Rules 1.2.0: x.yaml</c>.</summary>
     public string Display(Rule rule) =>
         rule.IsFromStore && Store is not null
             ? Store.Display(rule.Path)
-            : RepoPath.Relative(Root, rule.Path);
+            : RulePacks.Display(Root, rule.Path, rule.Pack);
 
     /// <summary>Any rule file's path as people read it (store files as <c>user store: ...</c>).</summary>
     public string DisplayPath(string path) =>
         Store is not null && Path.GetFullPath(path).StartsWith(Store.Home + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
             ? Store.Display(path)
-            : RepoPath.Relative(Root, path);
+            : RulePacks.Display(Root, path, Rules.FirstOrDefault(r => string.Equals(r.Rule.Path, path, StringComparison.OrdinalIgnoreCase))?.Rule.Pack);
 
     /// <summary>The project a project-layer rule applies to (its folder relative to the root), or "all projects".</summary>
     public string AppliesTo(InventoryRule rule) =>
-        rule.ProjectDirectory is null ? "all projects" : RepoPath.Relative(Repo?.Root ?? Root, rule.ProjectDirectory);
+        rule.Rule.Pack is not null ? "projects that reference the pack"
+            : rule.ProjectDirectory is null ? "all projects" : RepoPath.Relative(Repo?.Root ?? Root, rule.ProjectDirectory);
 }
 
 /// <summary>One rule file in the inventory.</summary>
-internal sealed record InventoryRule(Rule Rule, string? ProjectDirectory, InventoryStatus Status, Rule? HiddenBy);
+internal sealed record InventoryRule(Rule Rule, string? ProjectDirectory, InventoryStatus Status, Rule? HiddenBy, Rule? TurnsOn);
 
 internal enum InventoryStatus
 {
@@ -160,6 +172,9 @@ internal enum InventoryStatus
 
     /// <summary>A store rule that is the same rule as an in-repo rule (skipped).</summary>
     Duplicate,
+
+    /// <summary>Not a rule itself: only <c>enabled: true</c> for the inherited rule in <see cref="InventoryRule.TurnsOn"/> (null when nothing here has its id).</summary>
+    Switch,
 
     /// <summary><c>enabled: false</c>.</summary>
     Disabled,

@@ -140,7 +140,8 @@ public sealed class RuleParserTests
     [Theory]
     [InlineData("match: System.DateTime.Now\nseverity: loud", 3, "Unknown severity 'loud'. Use error, warning, info or hidden.")]
     [InlineData("match: System.DateTime.Now\nenabled: maybe", 3, "'enabled' must be true or false, not 'maybe'.")]
-    [InlineData("title: Nothing", 1, "This rule has nothing to check. Add one of 'match' (a C# pattern), 'require' or 'forbid'.")]
+    [InlineData("title: Nothing", 1, "This rule has nothing to check. Add one of 'match' (a C# pattern), 'require' or 'forbid'. (To switch an inherited rule on, the file has only its 'id' and 'enabled: true'.)")]
+    [InlineData("enabled: true\nseverity: error", 1, "This rule has nothing to check. Add one of 'match' (a C# pattern), 'require' or 'forbid'. (To switch an inherited rule on, the file has only its 'id' and 'enabled: true'.)")]
     [InlineData("match: System.DateTime.Now\nforbid:\n  namespaces: [System.Data]", 3, "This rule has both 'match' and 'forbid', but a rule checks one thing. Keep one of them and move the other into its own rule file.")]
     [InlineData("require:\n  on: struct\n  anyAttribute: [System.ObsoleteAttribute]", 3, "'require.on' must be class or method, not 'struct'.")]
     [InlineData("forbid:\n  namespaces: []", 2, "'forbid' needs at least one namespace under 'namespaces', e.g. namespaces: [Microsoft.EntityFrameworkCore].")]
@@ -176,10 +177,12 @@ public sealed class RuleParserTests
         result.Rule.ShouldNotBeNull().HelpUrl.ShouldBeNull();
     }
 
-    [Fact]
-    public void Given_a_disabled_rule_with_nothing_to_check_When_parsed_Then_it_is_valid()
+    [Theory]
+    [InlineData("false")]
+    [InlineData("true")]
+    public void Given_a_file_that_only_switches_a_rule_on_or_off_When_parsed_Then_it_is_valid(string enabled)
     {
-        RuleParseResult result = Parse("id: SR0001\nenabled: false\n");
+        RuleParseResult result = Parse($"id: SR0001\nenabled: {enabled}\n");
 
         result.Errors.ShouldBeEmpty();
     }

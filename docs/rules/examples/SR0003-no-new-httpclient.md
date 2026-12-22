@@ -48,4 +48,4 @@ Rules in the repo root's `.sagaro/rules/` apply to every project in the repo; ru
 - **One project:** add a file with `id: SR0003` and `enabled: false` to that project's `.sagaro/rules/` folder.
 - **Everywhere:** change `severity` or set `enabled: false` in `SR0003-no-new-httpclient.yaml`, in a pull request.
 
-How rule diagnostics work: [SR0001–SR4999](https://github.com/KhaiStimpson/sagaro-rules/blob/main/docs/diagnostics/rule.md).
+How rule diagnostics work: [SR0001–SR8999](https://github.com/KhaiStimpson/sagaro-rules/blob/main/docs/diagnostics/rule.md).

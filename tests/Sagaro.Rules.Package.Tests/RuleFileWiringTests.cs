@@ -25,6 +25,32 @@ public sealed class RuleFileWiringTests
         evaluation.AdditionalFiles.Order(StringComparer.Ordinal).ToArray().ShouldBe(files, scenario);
     }
 
+    [Theory]
+    [InlineData("a clone", "repo/.git/HEAD", "repo")]
+    [InlineData("a worktree, whose .git is a file, inside another clone", "repo/src/.git", "repo/src")]
+    [InlineData("no git: the .sagaro root", "repo/.sagaro/rules/SR0001-repo.yaml", "repo")]
+    [InlineData("neither: the project folder", "repo/README.md", "repo/src/App")]
+    public async Task Given_a_rule_pack_When_evaluating_Then_its_scope_globs_are_relative_to_the_repo_root(string scenario, string marker, string expected)
+    {
+        const string Project = "repo/src/App/App.csproj";
+        using WiringRepo repo = new WiringRepo().WithProject(Project).WithFile("cache/pack/SR5001-x.yaml").WithFile(marker);
+        if (scenario.StartsWith("a worktree", StringComparison.Ordinal))
+        {
+            repo.WithFile("repo/.git/HEAD");
+        }
+
+        repo.WithFile("repo/src/App/App.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+              <ItemGroup><AdditionalFiles Include="$(MSBuildThisFileDirectory)../../../cache/pack/*.yaml" SagaroKind="rule" SagaroLayer="pack" SagaroPack="Contoso.Rules" /></ItemGroup>
+            </Project>
+            """);
+
+        WiringEvaluation evaluation = await repo.EvaluateAsync(Project);
+
+        evaluation.BaseDirectories["cache/pack/SR5001-x.yaml"].ShouldBe(expected, scenario);
+    }
+
     [Fact]
     public async Task Given_a_sagaro_folder_above_the_git_root_When_evaluating_Then_its_rules_are_not_added()
     {

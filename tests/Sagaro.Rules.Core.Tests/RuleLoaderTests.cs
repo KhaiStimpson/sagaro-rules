@@ -42,7 +42,7 @@ public sealed class RuleLoaderTests
 
     [Theory]
     [InlineData("SR0000")]
-    [InlineData("SR5000")]
+    [InlineData("SR9001")]
     [InlineData("SR9000")]
     [InlineData("HR0001")]
     public void Given_an_id_outside_the_pool_When_loaded_Then_the_error_says_which_ids_are_allowed_and_reserved(string id)

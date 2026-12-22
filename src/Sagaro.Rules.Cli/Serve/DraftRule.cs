@@ -27,7 +27,7 @@ internal sealed class DraftRule(RuleFile file, Rule? rule, CompiledRuleSet rules
 
     public static DraftRule Create(RuleDraftDto draft, string baseDirectory)
     {
-        string id = RuleIds.IsInPool(draft.Id) ? RuleIds.Normalize(draft.Id) : PreviewId;
+        string id = RuleIds.IsRuleId(draft.Id) ? RuleIds.Normalize(draft.Id) : PreviewId;
         string path = Path.Combine(SagaroRoot.RulesFolder(baseDirectory), id + "-draft.yaml");
         string yaml = ProtocolMapper.ToYaml(draft, id);
         RuleFile file = new(path, yaml);
@@ -36,10 +36,16 @@ internal sealed class DraftRule(RuleFile file, Rule? rule, CompiledRuleSet rules
         List<ProtocolError> warnings = [];
         foreach (RuleLoadError problem in rules.Errors)
         {
+            // On its own, an override of a pack's rule overrides nothing. Whether a pack has the id is checked when it is written.
+            if (problem.IsWarning && RuleIds.IsInPackPool(id) && ProtocolMapper.ToError(problem, yaml).Field == "id")
+            {
+                continue;
+            }
+
             (problem.IsWarning ? warnings : errors).Add(ProtocolMapper.ToError(problem, yaml));
         }
 
-        if (!string.IsNullOrWhiteSpace(draft.Id) && !RuleIds.IsInPool(draft.Id))
+        if (!string.IsNullOrWhiteSpace(draft.Id) && !RuleIds.IsRuleId(draft.Id))
         {
             errors.Add(new ProtocolError { Field = "id", Message = $"'{draft.Id}' can't be a rule id. Use {RuleIds.PoolFirstId} to {RuleIds.PoolLastId}, or leave it empty for the next free one." });
         }

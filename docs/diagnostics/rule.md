@@ -1,12 +1,14 @@
-# SR0001–SR4999: your team's rules
+# SR0001–SR8999: your team's rules
 
-**This diagnostic comes from a rule file in your repo, not from Sagaro Rules itself. The message ends with the id and the file it came from.**
+**This diagnostic comes from a rule file in your repo or in a rule pack it references, not from Sagaro Rules itself. The message ends with the id and the file it came from.**
 
 ```
 warning SR0002: Use IClock.Now instead of DateTime.Now so time can be faked in tests (SR0002, SR0002-no-datetime-now.yaml)
 ```
 
 So the rule above lives in a file called `SR0002-no-datetime-now.yaml`, in a `.sagaro/rules/` folder: either at the repo root (it applies to every project) or in the project's own folder (it applies only there, and wins over a repo rule with the same id). Open that file to see what the rule looks for and why.
+
+If the message ends with `pack Contoso.Rules: SR5101-x.yaml`, the rule came in the NuGet package `Contoso.Rules`. Don't look for it in the repo: `sagaro-rules list` shows it. To switch it off or replace it, add a file with its id to `.sagaro/rules/` ([rule packs](../packs.md#change-what-a-pack-does)).
 
 ## Reading the rule file
 
@@ -84,6 +86,6 @@ Turning a rule on in a big codebase shouldn't mean 2,000 warnings at once. A bas
 
 ## Why the id is from a pool
 
-The compiler needs every diagnostic id before it has read any rule files, so Sagaro Rules declares SR0001–SR4999 up front and each rule file claims one. That's what lets `.editorconfig`, `#pragma` and `NoWarn` work per rule. SR9000 ([rule suggestion](SR9000.md)) and SR9999 ([invalid rule file](SR9999.md)) are Sagaro Rules' own.
+The compiler needs every diagnostic id before it has read any rule files, so Sagaro Rules declares SR0001–SR8999 up front and each rule file claims one. That's what lets `.editorconfig`, `#pragma` and `NoWarn` work per rule. SR9000 ([rule suggestion](SR9000.md)) and SR9999 ([invalid rule file](SR9999.md)) are Sagaro Rules' own.
 
 See also: [all diagnostics](README.md)

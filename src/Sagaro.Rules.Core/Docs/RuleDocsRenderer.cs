@@ -221,7 +221,7 @@ public static class RuleDocsRenderer
         sb.Append("- **One occurrence:** `#pragma warning disable ").Append(id).Append("` with a comment saying why, then `#pragma warning restore ").Append(id).Append("`.\n");
         sb.Append("- **One project:** add a file with `id: ").Append(id).Append("` and `enabled: false` to that project's `.sagaro/rules/` folder.\n");
         sb.Append("- **Everywhere:** change `severity` or set `enabled: false` in `").Append(RulePaths.FileName(file)).Append("`, in a pull request.\n\n");
-        sb.Append("How rule diagnostics work: [SR0001–SR4999](").Append(RuleIds.HelpUrlBase).Append(RuleIds.RuleHelpPage).Append(").\n");
+        sb.Append("How rule diagnostics work: [SR0001–SR8999](").Append(RuleIds.HelpUrlBase).Append(RuleIds.RuleHelpPage).Append(").\n");
     }
 
     private static void AppendCode(StringBuilder sb, string code)

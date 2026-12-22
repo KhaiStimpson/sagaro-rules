@@ -8,7 +8,7 @@ public sealed class RuleLayersTests
     [Fact]
     public void Given_every_layer_When_ordered_by_precedence_Then_it_runs_global_to_project()
     {
-        RuleLayers.All.OrderBy(RuleLayers.Precedence).ShouldBe([RuleLayer.Global, RuleLayer.UserRepo, RuleLayer.UserProject, RuleLayer.Repo, RuleLayer.Project]);
+        RuleLayers.All.OrderBy(RuleLayers.Precedence).ShouldBe([RuleLayer.Global, RuleLayer.UserRepo, RuleLayer.UserProject, RuleLayer.Pack, RuleLayer.Repo, RuleLayer.Project]);
     }
 
     [Theory]
@@ -16,6 +16,7 @@ public sealed class RuleLayersTests
     [InlineData("user-repo", RuleLayer.UserRepo)]
     [InlineData("userRepo", RuleLayer.UserRepo)]
     [InlineData("USER_PROJECT", RuleLayer.UserProject)]
+    [InlineData("pack", RuleLayer.Pack)]
     [InlineData("repo", RuleLayer.Repo)]
     [InlineData("project", RuleLayer.Project)]
     public void Given_a_layer_name_When_parsed_Then_it_is_that_layer(string name, RuleLayer expected)

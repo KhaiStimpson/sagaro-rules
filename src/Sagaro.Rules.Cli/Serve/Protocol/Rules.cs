@@ -47,8 +47,11 @@ internal sealed class RuleSummary
 
     public string Path { get; set; } = "";
 
-    /// <summary>global | userRepo | userProject (the user store; protocol 2) | repo | project.</summary>
+    /// <summary>global | userRepo | userProject (the user store; protocol 2) | pack | repo | project.</summary>
     public string Layer { get; set; } = "";
+
+    /// <summary>The rule pack (NuGet package id) the rule came in; null at every other layer.</summary>
+    public string? Pack { get; set; }
 
     public bool Enabled { get; set; } = true;
 
@@ -63,6 +66,9 @@ internal sealed class RuleSummary
 
     /// <summary>Protocol 2: for a store rule an in-repo rule hides (same id, or the same rule), that rule's file.</summary>
     public string? ShadowedBy { get; set; }
+
+    /// <summary>For a file that only switches an inherited rule on (<c>id</c> and <c>enabled: true</c>): that rule's file.</summary>
+    public string? TurnsOn { get; set; }
 }
 
 /// <summary>A problem in a rule file.</summary>

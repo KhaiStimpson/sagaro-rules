@@ -9,7 +9,7 @@ internal static class McpToolCatalogue
     [
         Tool("check", "Check code against the repo's and the user's Sagaro rules, like the analyzer would. Without arguments: the whole solution. Use before opening a PR (changedSince: the base branch, e.g. origin/main).",
             Props(("files", ArrayOf("Only these files (every line).")), ("changedSince", Str("Only lines changed since this ref's merge base with HEAD, e.g. origin/main.")), ("wholeFiles", Bool("With changedSince: every finding in a changed file.")))),
-        Tool("list_rules", "Every Sagaro rule that applies in this repo with its layer (global, userRepo, userProject from the user's store; repo, project from the repo), status (active, shadowed, duplicate...), message and pattern.", Props()),
+        Tool("list_rules", "Every Sagaro rule that applies in this repo with its layer (global, userRepo, userProject from the user's store; pack from a NuGet rule pack; repo, project from the repo), status (active, shadowed, duplicate...), message and pattern.", Props()),
         Tool("explain_rule", "One rule in full: its file, layer, what it matches and why, its examples, and whether it runs or is shadowed.", Props(("id", Str("The rule id, e.g. SR0002."))), required: ["id"]),
         Tool("preview_matches", "Run a rule draft (or a bare pattern) over the solution: every place it would flag, with the replacement. Required before create_rule.",
             Props(("rule", Draft()), ("pattern", Str("A bare match pattern, instead of rule.")), ("replace", Str("With pattern: the replacement.")), ("projectPath", Str("For a project rule: its .csproj.")), ("maxResults", Int("At most this many matches (default 50)."))),

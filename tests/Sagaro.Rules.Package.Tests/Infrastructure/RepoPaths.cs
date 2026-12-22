@@ -37,5 +37,8 @@ internal static class RepoPaths
 
     public static string PackageConsumer => Path.Combine(Root, "samples", "PackageConsumer");
 
+    /// <summary>The sample rule pack and the repo that uses it.</summary>
+    public static string RulePackSample => Path.Combine(Root, "samples", "RulePack");
+
     public static string Icon => Path.Combine(Root, "assets", "icon", "sagaro-rules-128.png");
 }

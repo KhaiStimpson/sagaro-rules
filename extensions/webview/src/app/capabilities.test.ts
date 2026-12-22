@@ -16,7 +16,7 @@ describe("protocol v2", () => {
   });
 
   const ALL = ["global", "userRepo", "userProject", "repo", "project"];
-  const SHUFFLED = ["project", "repo", "userProject", "userRepo", "global", "team"];
+  const SHUFFLED = ["project", "repo", "userProject", "userRepo", "global", "pack", "team"];
   const V1 = ["repo", "project"];
 
   it.each([

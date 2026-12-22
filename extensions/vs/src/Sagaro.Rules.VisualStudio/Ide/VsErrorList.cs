@@ -10,7 +10,7 @@ namespace Sagaro.Rules.VisualStudio.Ide;
 internal static class VsErrorList
 {
     /// <summary>
-    /// The rule id (SR0001–SR4999) of the first selected Error List entry that is a Sagaro rule's diagnostic, from its
+    /// The rule id (SR0001–SR8999) of the first selected Error List entry that is a Sagaro rule's diagnostic, from its
     /// code or, for a store rule, the id its message ends with. Null when nothing selected is one.
     /// </summary>
     public static string? SelectedRuleId(IServiceProvider services)

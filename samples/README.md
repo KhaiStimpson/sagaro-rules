@@ -24,3 +24,20 @@ An ASP.NET Core controllers project on top of Contoso.Orders. `dotnet build samp
 | SR0011 | warning | `ReportFormatter.cs` `if (customer == null) throw ...;` | statement pattern → `ArgumentNullException.ThrowIfNull(customer);` (code fix) |
 
 Contoso.Orders is built as a dependency with `RunAnalyzers=false` (its SR0003 error would otherwise stop the API from compiling). For the same reason the API is in `SagaroRules.sln` but not part of the solution build: the solution would build Contoso.Orders twice with different settings.
+
+## RulePack
+
+A [rule pack](../docs/packs.md), `Contoso.Rules.Sample`, and `consumer/`, a repo that uses it. Both use the real packages from `artifacts/packages`, not the engine from source:
+
+```powershell
+dotnet pack src/Sagaro.Rules.Package -c Release
+dotnet pack samples/RulePack/Contoso.Rules.Sample
+dotnet build samples/RulePack/consumer/PackConsumer.slnx
+```
+
+| Id | In the pack | In `consumer/` | Reported |
+|---|---|---|---|
+| SR8900 | on | | `Basket.cs`, by the pack |
+| SR8901 | off | repo: `enabled: true` | `Basket.cs`, by the pack |
+| SR8902 | on | repo rule, and a project rule in Backoffice | `Basket.cs` by the repo's rule, `Refunds.cs` by the project's |
+| SR8903 | on | repo: `enabled: false` | nowhere |

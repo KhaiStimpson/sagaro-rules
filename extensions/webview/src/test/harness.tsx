@@ -8,10 +8,10 @@ import type { HostCapabilities } from "../bridge/messages";
 import { PROJECTS, ROOT } from "../dev/fixtures";
 import type { MockHost, MockHostOptions } from "../dev/mockHost";
 import { createMockHost } from "../dev/mockHost";
-import { RULE_LAYERS } from "../protocol/types";
+import { WRITABLE_LAYERS } from "../protocol/types";
 
 /** A v2 server with the user store on. */
-export const STORE_CAPABILITIES: HostCapabilities = { storeLayers: true, layers: [...RULE_LAYERS] };
+export const STORE_CAPABILITIES: HostCapabilities = { storeLayers: true, layers: [...WRITABLE_LAYERS] };
 
 export type RenderOptions = MockHostOptions & {
   /** What the host says the server offers (default: v1, repo and project only). */

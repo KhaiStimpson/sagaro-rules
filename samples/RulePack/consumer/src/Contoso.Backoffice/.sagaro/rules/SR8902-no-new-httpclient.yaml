@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
+# Project rule: replaces the repo's and the pack's.
+id: SR8902
+title: "Backoffice: don't new up HttpClient"
+severity: warning
+message: "Backoffice calls go through AuditedHttp, not new HttpClient()"
+match: "new System.Net.Http.HttpClient()"

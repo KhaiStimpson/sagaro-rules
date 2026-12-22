@@ -5,14 +5,14 @@ using Sagaro.Rules.Core.Rules;
 
 namespace Sagaro.Rules.Cli.Commands;
 
-/// <summary><c>sagaro-rules list</c>: every rule in the repo and the user store, with its layer and whether it runs. No solution load.</summary>
+/// <summary><c>sagaro-rules list</c>: every rule in the repo, its rule packs and the user store, with its layer and whether it runs. No solution load.</summary>
 internal static class ListCommand
 {
     public static Command Create(CliEnvironment env)
     {
         Argument<string?> path = new("path") { Description = "A folder in the repo (default: the current folder).", Arity = ArgumentArity.ZeroOrOne };
         Option<string> format = CommandSupport.FormatOption("text", "json");
-        Command command = new("list", "List every rule (repo, project and user store layers), which layer it is at, and whether it runs or is shadowed.");
+        Command command = new("list", "List every rule (repo, project, rule pack and user store layers), which layer it is at, and whether it runs or is shadowed.");
         command.Arguments.Add(path);
         command.Options.Add(format);
         command.SetAction((parse, _) => Task.FromResult(Run(env, parse.GetValue(path), parse.GetValue(format)!)));
@@ -30,10 +30,11 @@ internal static class ListCommand
 
         TextWriter o = env.Output;
         int active = inventory.Active.Count();
+        int fromPacks = inventory.Active.Count(r => r.Rule.Pack is not null);
         int fromStore = inventory.Active.Count(r => r.Rule.IsFromStore);
         o.WriteLine(inventory.Rules.Count == 0
             ? "No rules yet." + (env.Store is null ? " (The user store is off.)" : "")
-            : $"{active} of {inventory.Rules.Count} rules run ({fromStore} from your user store{(env.Store is null ? ", which is off" : "")}).");
+            : $"{active} of {inventory.Rules.Count} rules run ({(fromPacks > 0 ? $"{fromPacks} from rule packs, " : "")}{fromStore} from your user store{(env.Store is null ? ", which is off" : "")}).");
         if (inventory.Rules.Count > 0)
         {
             o.WriteLine();
@@ -47,6 +48,7 @@ internal static class ListCommand
                 InventoryStatus.Active => "runs",
                 InventoryStatus.Shadowed => env.Paint("SHADOWED", ConsoleColor.Yellow) + $" by {entry.HiddenBy!.Id} ({inventory.Display(entry.HiddenBy)})",
                 InventoryStatus.Duplicate => env.Paint("duplicate", ConsoleColor.Gray) + $" of {entry.HiddenBy!.Id} ({inventory.Display(entry.HiddenBy)})",
+                InventoryStatus.Switch => entry.TurnsOn is { } on ? $"switches on {on.Id} ({inventory.Display(on)})" : env.Paint($"nothing to switch on: no restored project has {rule.Id}", ConsoleColor.Yellow),
                 InventoryStatus.Disabled => env.Paint("disabled", ConsoleColor.Gray),
                 InventoryStatus.Broken => env.Paint("broken", ConsoleColor.Red),
                 _ => env.Paint("overridden", ConsoleColor.Gray) + " by a higher layer",
@@ -89,11 +91,13 @@ internal static class ListCommand
             severity = r.Rule.Severity,
             kind = r.Rule.Kind.ToString().ToLowerInvariant(),
             layer = RuleLayers.ToName(r.Rule.Layer),
+            pack = r.Rule.Pack,
             path = r.Rule.Path,
             display = inventory.Display(r.Rule),
             appliesTo = inventory.AppliesTo(r),
             status = r.Status.ToString().ToLowerInvariant(),
             hiddenBy = r.HiddenBy?.Path,
+            turnsOn = r.TurnsOn?.Path,
             message = r.Rule.Message,
             match = r.Rule.Matches.Count == 0 ? null : r.Rule.Matches,
             replace = r.Rule.Replace,

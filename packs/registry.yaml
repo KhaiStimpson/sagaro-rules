@@ -1,0 +1,15 @@
+# Rule pack id blocks. Each pack owns 100 ids between SR5000 and SR8999, so packs never collide with each other or with a
+# repo's own rules (SR0001-SR4999). To reserve a block, add a pull request with the next free 'first'. An entry is never
+# removed or handed to another pack, not even when a pack is retired: people's baselines and #pragmas use its ids.
+# Details: docs/packs.md. Checked by PackRegistryTests.
+blocks:
+  - first: SR5000
+    last: SR5099
+    pack: Sagaro.Rules.Essentials
+    owner: https://github.com/KhaiStimpson/sagaro-rules
+
+  # Never published: samples and tests, in this repo and in yours.
+  - first: SR8900
+    last: SR8999
+    pack: Contoso.Rules.Sample
+    owner: https://github.com/KhaiStimpson/sagaro-rules

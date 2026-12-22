@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Sagaro.Rules.VisualStudio.Host.Editor;
 
 /// <summary>
-/// Reads which Sagaro rule an Error List entry came from: its code (SR0001–SR4999; SR9xxx are discovery and rule-file
+/// Reads which Sagaro rule an Error List entry came from: its code (SR0001–SR8999; SR9xxx are discovery and rule-file
 /// problems, not rules), or the id a store rule's message ends with: <c>... (SR4001, user store: repos/key/rules/x.yaml)</c>.
 /// </summary>
 public static class SagaroDiagnostic
@@ -15,7 +15,7 @@ public static class SagaroDiagnostic
         @"\((SR\d{4}), user store: ([^()]+?)\)\s*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    /// <summary>True for SR0001–SR4999.</summary>
+    /// <summary>True for SR0001–SR8999.</summary>
     public static bool IsRuleId(string? code)
     {
         Match match = IdPattern.Match(code?.Trim() ?? "");
@@ -25,7 +25,7 @@ public static class SagaroDiagnostic
         }
 
         int number = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
-        return number is >= 1 and <= 4999;
+        return number is >= 1 and <= 8999;
     }
 
     /// <summary>The rule id for an Error List entry, upper case, or null when it isn't a Sagaro rule's diagnostic.</summary>

@@ -1,5 +1,5 @@
 /*
- * The hover on a Sagaro diagnostic (SR0001–SR4999): which layer its rule came from, the rule file
+ * The hover on a Sagaro diagnostic (SR0001–SR8999): which layer its rule came from, the rule file
  * (store files live outside the workspace) and whether a repo rule shadows it. Pure functions; the
  * controller registers the hover provider.
  */
@@ -40,6 +40,8 @@ export type RuleOrigin = {
   id: string;
   title?: string;
   layer: RuleLayer;
+  /** The rule pack (NuGet package id) a pack rule came in. */
+  pack?: string;
   /** The rule file, absolute. */
   path: string;
   /** From `listRules`; unknown when the server hasn't listed the rules (yet). */
@@ -63,7 +65,14 @@ export type RuleOriginInput = {
 export function ruleOrigin(input: RuleOriginInput): RuleOrigin | undefined {
   const rule = input.rules ? ruleForId(input.rules, input.id) : undefined;
   if (rule) {
-    return { id: rule.id, title: rule.title, layer: rule.layer, path: rule.path, status: ruleStatus(rule) };
+    return {
+      id: rule.id,
+      title: rule.title,
+      layer: rule.layer,
+      ...(rule.pack ? { pack: rule.pack } : {}),
+      path: rule.path,
+      status: ruleStatus(rule),
+    };
   }
   const reference = parseStoreReference(input.message);
   if (!reference || reference.id.toUpperCase() !== input.id.toUpperCase()) return undefined;
@@ -106,7 +115,8 @@ export function ruleHoverMarkdown(origin: RuleOrigin, links: HoverLinks): string
   };
   const lines: string[] = [];
   lines.push(`**Sagaro rule ${origin.id}**${origin.title ? `: ${escapeMarkdown(origin.title)}` : ""}`);
-  lines.push(`Layer: ${escapeMarkdown(text.short)} (${escapeMarkdown(text.hint.toLowerCase())})`);
+  const pack = origin.pack ? `: ${escapeMarkdown(origin.pack)}` : "";
+  lines.push(`Layer: ${escapeMarkdown(text.short)}${pack} (${escapeMarkdown(text.hint.toLowerCase())})`);
   lines.push(`Rule file: [${escapeMarkdown(fileName(origin.path))}](${links.file(origin.path)})`);
   const status = origin.status;
   if (status && status.kind !== "runs") {

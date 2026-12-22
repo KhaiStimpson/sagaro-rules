@@ -25,7 +25,7 @@ type LoadState =
 
 type Loaded = { rules: RuleSummary[]; errors: RuleFileError[] };
 
-/** Every rule the projects load (repo, project and the user store), with its layer and whether it runs. */
+/** Every rule the projects load (repo, project, rule packs and the user store), with its layer and whether it runs. */
 export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps) {
   const { client, workspaceRoot } = useHost();
   const id = useId();
@@ -64,6 +64,7 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
   const rules = loaded?.rules ?? [];
   const shown = layer === "all" ? rules : rules.filter((r) => r.layer === layer);
   const presentLayers = RULE_LAYERS.filter((l) => rules.some((r) => r.layer === l));
+  const packCount = rules.filter((r) => r.layer === "pack").length;
   const storeCount = rules.filter((r) => isStoreLayer(r.layer)).length;
 
   // Scroll the focused rule into view once, when it first shows.
@@ -83,6 +84,7 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
         {loaded ? (
           <span class="g-facts">
             {plural(rules.length, "rule")}
+            {packCount > 0 ? `, ${packCount} from rule packs` : ""}
             {storeCount > 0 ? `, ${storeCount} from your store` : ""}
           </span>
         ) : null}
@@ -175,7 +177,10 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
                       <span class="g-mono rule-id">{rule.id}</span> {rule.title}
                     </h2>
                     <span class={severity.className}>{severity.label}</span>
-                    <span class="rule-layer">{LAYER_TEXT[rule.layer]?.short ?? rule.layer}</span>
+                    <span class="rule-layer">
+                      {LAYER_TEXT[rule.layer]?.short ?? rule.layer}
+                      {rule.pack ? `: ${rule.pack}` : ""}
+                    </span>
                   </div>
                   <p class="rule-status">
                     {isNotRunning(status) ? (
@@ -207,14 +212,16 @@ export function RulesPanel({ focus, onCreateRule, onEditRule }: RulesPanelProps)
                       {file.name}
                     </button>
                     {file.folder ? <span class="hint rule-folder">{file.folder}</span> : null}
-                    <button
-                      type="button"
-                      class="g-btn g-btn--ghost rule-edit"
-                      aria-describedby={titleId}
-                      onClick={() => onEditRule(rule)}
-                    >
-                      Edit
-                    </button>
+                    {rule.turnsOn ? null : (
+                      <button
+                        type="button"
+                        class="g-btn g-btn--ghost rule-edit"
+                        aria-describedby={titleId}
+                        onClick={() => onEditRule(rule)}
+                      >
+                        {rule.layer === "pack" ? "Override" : "Edit"}
+                      </button>
+                    )}
                   </div>
                 </li>
               );

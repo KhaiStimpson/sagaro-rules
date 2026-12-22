@@ -10,7 +10,7 @@ public sealed class InvalidRuleTests
 
     [Theory]
     [InlineData("SR0004", "System.Console.WriteLine(1); System.Console.WriteLine(2);")]
-    [InlineData("SR5000", "System.DateTime.Now")]
+    [InlineData("SR9001", "System.DateTime.Now")]
     public async Task Given_a_rule_with_several_statements_or_an_id_outside_the_pool_When_the_analyzer_runs_Then_only_an_invalid_rule_is_reported(string id, string match)
     {
         ImmutableArray<Diagnostic> diagnostics = await TestHost.DiagnoseAsync(A.Rule().WithId(id).Matching(match), UsesNow);

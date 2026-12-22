@@ -307,7 +307,14 @@ public static class RuleParser
         }
         else if (kinds.Count == 0 && rule.Enabled)
         {
-            c.Error(Rule.KeyLocation.FileStart, "This rule has nothing to check. Add one of 'match' (a C# pattern), 'require' or 'forbid'.");
+            // An explicit 'enabled: true' and nothing else switches an inherited rule on. Any other key would be silently
+            // lost (the rule comes from the layer below), so it is an error rather than a partial override.
+            rule.IsSwitchOn = rule.KeyLocations.ContainsKey("enabled") && rule.KeyLocations.Keys.All(k => k is "id" or "enabled");
+            if (!rule.IsSwitchOn)
+            {
+                c.Error(Rule.KeyLocation.FileStart, "This rule has nothing to check. Add one of 'match' (a C# pattern), 'require' or 'forbid'. "
+                    + "(To switch an inherited rule on, the file has only its 'id' and 'enabled: true'.)");
+            }
         }
         else if (kinds.Count == 1 && kinds[0] == "match" && (rule.Matches.Count == 0 || rule.Matches.Any(string.IsNullOrWhiteSpace)))
         {

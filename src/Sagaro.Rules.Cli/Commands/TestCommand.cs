@@ -69,6 +69,12 @@ internal static class TestCommand
             }
         }
 
+        if (report.InstalledPacks.Count > 0)
+        {
+            o.WriteLine();
+            o.WriteLine($"Not run: the examples of {string.Join(", ", report.InstalledPacks)} (a rule pack's examples run in the pack's own project).");
+        }
+
         if (report.Problems.Count > 0)
         {
             o.WriteLine();

@@ -12,7 +12,7 @@ import type {
   UiToHostMessage,
 } from "../bridge/messages";
 import type { ReadRuleResult, RuleSummary, Suggestion } from "../protocol/types";
-import { isProjectLayer, REPO_LAYERS, RULE_LAYERS } from "../protocol/types";
+import { isProjectLayer, REPO_LAYERS, WRITABLE_LAYERS } from "../protocol/types";
 import { PROJECTS, REPO_RULES, ROOT, RULES, SUGGESTIONS, WORKSPACE_LOADED } from "./fixtures";
 import { createRule, inferRule, previewMatches } from "./mockEngine";
 
@@ -50,7 +50,7 @@ export function defaultInitialState(store = true): InitialState {
     projects: PROJECTS,
     server: { status: "ready", workspaceLoaded: WORKSPACE_LOADED },
     capabilities: store
-      ? { storeLayers: true, layers: [...RULE_LAYERS] }
+      ? { storeLayers: true, layers: [...WRITABLE_LAYERS] }
       : { storeLayers: false, layers: [...REPO_LAYERS] },
   };
 }
@@ -62,7 +62,8 @@ function readRule(rules: RuleSummary[], path: string): ReadRuleResult | undefine
   const project = PROJECTS.find((p) => rule.projects?.length === 1 && rule.projects[0] === p.name);
   return {
     draft: { id: rule.id, title: rule.title, severity: rule.severity, match: "System.DateTime.Now" },
-    layer: rule.layer,
+    // As the server does: saving a pack's rule writes the repo's override of it.
+    layer: rule.layer === "pack" ? "repo" : rule.layer,
     projectPath: isProjectLayer(rule.layer) ? (project?.path ?? null) : null,
     errors: [],
   };

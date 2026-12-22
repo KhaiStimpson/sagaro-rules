@@ -32,5 +32,8 @@ public sealed class RuleLoadError(string path, string message, TextSpan span, Li
     /// <summary>Stable identity for deduping across projects: path, 1-based line and message (<c>path|line|message</c>).</summary>
     public string Key => $"{Path}|{Line}|{Message}";
 
+    /// <summary>The same problem, saying which rule pack the file came in (its path is somewhere in the NuGet cache).</summary>
+    internal RuleLoadError FromPack(string pack) => new(Path, $"{Message} (rule pack {pack})", Span, LineSpan, IsWarning);
+
     public override string ToString() => $"{RulePaths.FileName(Path)}({Line}): {Message}";
 }

@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
+id: SR8900
+title: "Don't use DateTime.Now"
+severity: warning
+message: "Use DateTime.UtcNow instead of DateTime.Now"
+match: "System.DateTime.Now"
+replace: "System.DateTime.UtcNow"
+examples:
+  bad: |
+    var now = System.DateTime.Now;
+  good: |
+    var now = System.DateTime.UtcNow;
