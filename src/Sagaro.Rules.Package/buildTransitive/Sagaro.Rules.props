@@ -23,5 +23,7 @@
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="SagaroKind" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="SagaroLayer" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="SagaroBaseDirectory" />
+    <!-- The rule pack a file came in (docs/packs.md), which its diagnostics name. -->
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="SagaroPack" />
   </ItemGroup>
 </Project>

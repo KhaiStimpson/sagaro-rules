@@ -118,5 +118,6 @@ public sealed class StoreWiringTests
         output.ShouldContain("\"MetadataName\": \"SagaroLayer\"");
         output.ShouldContain("\"MetadataName\": \"SagaroBaseDirectory\"");
         output.ShouldContain("\"MetadataName\": \"SagaroKind\"");
+        output.ShouldContain("\"MetadataName\": \"SagaroPack\"");
     }
 }

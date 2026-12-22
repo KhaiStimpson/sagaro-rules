@@ -91,6 +91,23 @@
     <None Remove="$(_SagaroProjectDir).sagaro/**;.sagaro/**" />
   </ItemGroup>
 
+  <!--
+    Rule packs (docs/packs.md): a pack's own props add its files, with SagaroLayer="pack". Only the scope base is missing:
+    the folder their scope globs are relative to, which a package can't know. It is the repo root (the nearest folder
+    holding .git: a folder with a HEAD, or in a worktree a file), else the .sagaro root, else the project folder.
+  -->
+  <PropertyGroup>
+    <_SagaroPackBase>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', '.git/HEAD'))</_SagaroPackBase>
+    <_SagaroPackWorktree>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', '.git'))</_SagaroPackWorktree>
+    <!-- Both are above the project, so the longer path is the nearer one. -->
+    <_SagaroPackBase Condition="$(_SagaroPackWorktree.Length) &gt; $(_SagaroPackBase.Length)">$(_SagaroPackWorktree)</_SagaroPackBase>
+    <_SagaroPackBase Condition="'$(_SagaroPackBase)' == ''">$(_SagaroRootDir)</_SagaroPackBase>
+    <_SagaroPackBase Condition="'$(_SagaroPackBase)' == ''">$(MSBuildProjectDirectory)</_SagaroPackBase>
+  </PropertyGroup>
+  <ItemGroup>
+    <AdditionalFiles Update="@(AdditionalFiles->WithMetadataValue('SagaroLayer', 'pack'))" SagaroBaseDirectory="$(_SagaroPackBase)" />
+  </ItemGroup>
+
   <!-- The user rule store in local builds (docs/store.md); install-local may have imported it already. -->
   <Import Project="$(MSBuildThisFileDirectory)Sagaro.Rules.Store.targets" Condition="'$(_SagaroStoreTargetsImported)' != 'true'" />
 </Project>
