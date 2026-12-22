@@ -34,8 +34,8 @@ internal static class BaselineCommand
         command.SetAction((parse, cancellationToken) =>
         {
             string[] values = parse.GetValue(targets) ?? [];
-            string? id = values.FirstOrDefault(RuleIds.IsInPool);
-            string? path = values.FirstOrDefault(v => !RuleIds.IsInPool(v));
+            string? id = values.FirstOrDefault(RuleIds.IsRuleId);
+            string? path = values.FirstOrDefault(v => !RuleIds.IsRuleId(v));
             return RunAsync(env, path, id, new Mode(parse.GetValue(all), parse.GetValue(update), parse.GetValue(force), parse.GetValue(store)), cancellationToken);
         });
 

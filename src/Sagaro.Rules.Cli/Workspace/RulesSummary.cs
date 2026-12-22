@@ -92,6 +92,11 @@ internal static class RulesSummary
             sb.Append(", ").Append(RuleLayers.ToLabel(rule.Layer));
         }
 
+        if (rule.Pack is { } pack)
+        {
+            sb.Append(", pack ").Append(pack);
+        }
+
         if (entry.ProjectDirectory is not null)
         {
             sb.Append(", only in ").Append(inventory.AppliesTo(entry));

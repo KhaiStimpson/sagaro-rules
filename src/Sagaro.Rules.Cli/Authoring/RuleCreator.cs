@@ -34,12 +34,19 @@ internal static class RuleCreator
         }
 
         string? wantedId = string.IsNullOrWhiteSpace(draft.Id) ? null : RuleIds.Normalize(draft.Id);
-        if (wantedId is not null && !RuleIds.IsInPool(wantedId))
+        if (wantedId is not null && !RuleIds.IsRuleId(wantedId))
         {
             return RuleCreation.Failure($"'{draft.Id}' can't be a rule id. Use {RuleIds.PoolFirstId} to {RuleIds.PoolLastId}, or leave it empty for the next free one.");
         }
 
         IReadOnlyList<KnownRule> known = KnownRules(layer == RuleLayer.Project ? projectPath : null, root, projects, sources);
+        if (RuleIds.IsInPackPool(wantedId) && (RuleLayers.IsStore(layer) || known.All(k => k.Id != wantedId)))
+        {
+            return RuleCreation.Failure(RuleLayers.IsStore(layer)
+                ? $"{wantedId} is a rule pack's rule, and your store ranks below packs. Override it in the repo or project layer."
+                : $"{wantedId} is an id for rule packs, and no pack the loaded projects reference has it. Leave the id empty for the next free one.");
+        }
+
         RuleFile? existing = wantedId is null ? null : FileToEdit(wantedId, folder, layer, known);
         string id = wantedId ?? RuleFilePlacement.NextFreeId(TakenIds(folder, layer, known, sources), layer);
         string path = existing?.Path ?? Path.Combine(folder, RuleFilePlacement.FileName(id, string.IsNullOrWhiteSpace(draft.Title) ? id : draft.Title!));
@@ -69,6 +76,11 @@ internal static class RuleCreator
             return (null, "A project rule needs its project. Pick the project (its .csproj) the rule is for.");
         }
 
+        if (layer == RuleLayer.Pack)
+        {
+            return (null, "A rule pack's files belong to its package. Override the rule in the repo or project layer.");
+        }
+
         if (!RuleLayers.IsStore(layer))
         {
             return (SagaroRoot.RulesFolder(layer == RuleLayer.Project ? DirectoryOf(projectPath!) : root), null);
@@ -92,7 +104,7 @@ internal static class RuleCreator
             : (store.Layout.RulesFolder(layer, repo.Key, projectFolder), null);
     }
 
-    /// <summary>Every rule file whose id a new rule must not take, with the layer it is at: the repo's, then the store's for it.</summary>
+    /// <summary>Every rule file whose id a new rule must not take, with the layer it is at: the repo's, its packs', then the store's for it.</summary>
     private static List<KnownRule> KnownRules(string? projectPath, string root, IReadOnlyList<Project> projects, RuleSources? sources)
     {
         HashSet<string> baseDirectories = new(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) };
@@ -112,6 +124,7 @@ internal static class RuleCreator
         }
 
         List<RuleFile> files = [.. ProjectRules.Read(baseDirectories).Select(f => new RuleFile(f.Path, f.Text, IsIn(f.Path, SagaroRoot.RulesFolder(root)) ? RuleLayer.Repo : RuleLayer.Project))];
+        files.AddRange(projects.SelectMany(RulePacks.FilesFor).DistinctBy(f => f.Path, StringComparer.OrdinalIgnoreCase));
         if (sources is { Store: { } store, Repo: { } repo })
         {
             files.AddRange(store.AllRuleFilesFor(repo).Select(f => f.File));
@@ -122,15 +135,15 @@ internal static class RuleCreator
 
     /// <summary>
     /// The file a draft with the id of an existing rule overwrites: the one in the target folder, else (as before the
-    /// store) any rule file in the repo for a repo or project draft. A store file is only edited at its own layer: a repo
-    /// rule with a store rule's id (<c>enabled: false</c> for a global rule, say) is a new file that overrides it, never
+    /// store) any rule file in the repo for a repo or project draft. A store file is only edited at its own layer, and a pack's file never: a repo
+    /// rule with a store or pack rule's id (<c>enabled: false</c> for a global rule, say) is a new file that overrides it, never
     /// the store file.
     /// </summary>
     private static RuleFile? FileToEdit(string id, string folder, RuleLayer layer, IReadOnlyList<KnownRule> known)
     {
         List<RuleFile> sameId = [.. known.Where(k => k.Id == id).Select(k => k.File)];
         return sameId.LastOrDefault(f => IsIn(f.Path, folder))
-            ?? (RuleLayers.IsStore(layer) ? null : sameId.FirstOrDefault(f => !RuleLayers.IsStore(f.Layer!.Value)));
+            ?? (RuleLayers.IsStore(layer) ? null : sameId.FirstOrDefault(f => f.Layer is RuleLayer.Repo or RuleLayer.Project));
     }
 
     /// <summary>Ids (and file names that start with one) that are in use, in broken files too; a global rule's must be free in the whole store.</summary>

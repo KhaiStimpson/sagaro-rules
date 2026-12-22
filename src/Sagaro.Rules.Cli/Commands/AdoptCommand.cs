@@ -41,7 +41,7 @@ internal static class AdoptCommand
         HashSet<string> wanted = new(ids.Select(RuleIds.Normalize), StringComparer.Ordinal);
         List<Rule> candidates = [.. inventory.Rules
             .Select(r => r.Rule)
-            .Where(r => !r.IsFromStore && (wanted.Count > 0 ? wanted.Contains(r.Id) : r.Layer == RuleLayer.Repo))
+            .Where(r => r.Layer is RuleLayer.Repo or RuleLayer.Project && r.HasCheck && (wanted.Count > 0 ? wanted.Contains(r.Id) : r.Layer == RuleLayer.Repo))
             .DistinctBy(r => r.Path, StringComparer.OrdinalIgnoreCase)];
         foreach (string missing in wanted.Where(w => candidates.All(c => c.Id != w)))
         {

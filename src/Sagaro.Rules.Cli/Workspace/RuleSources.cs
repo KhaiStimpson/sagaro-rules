@@ -7,7 +7,7 @@ using Sagaro.Rules.Core.Rules;
 namespace Sagaro.Rules.Cli.Workspace;
 
 /// <summary>
-/// Where a loaded workspace's rules come from: the repo's <c>.sagaro/rules/</c> folders (<see cref="ProjectRules"/>) and,
+/// Where a loaded workspace's rules come from: the repo's <c>.sagaro/rules/</c> folders and rule packs (<see cref="ProjectRules"/>) and,
 /// unless the store is switched off, the user store's layers for this repo (docs/store.md). Always read from disk, so a
 /// rule created after the load counts at once.
 /// </summary>
