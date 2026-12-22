@@ -50,6 +50,7 @@ public sealed class RulePackTests(PackageFixture fixture)
         RulePackRepo repo = (await fixture.RulePackRepoAsync()).WithoutOwnRules();
         await repo.BuildAsync();
         await repo.SagaroInConsumerAsync("baseline", "--all", "PackConsumer.slnx");
+        Directory.GetFiles(repo.Baselines).Length.ShouldBe(3);
         (await repo.BuildAsync()).ShouldBeEmpty();
 
         repo.WithFile("src/Contoso.Storefront/Order.cs", "namespace Contoso.Storefront;\n\npublic sealed class Order\n{\n    public DateTime PlacedAt() => DateTime.Now;\n}\n");

@@ -2,7 +2,8 @@ namespace Sagaro.Rules.Package.Tests.Infrastructure;
 
 /// <summary>
 /// A temp copy of samples/RulePack: the pack's source and <c>consumer/</c>, a repo that gets the pack by PackageReference.
-/// Builds it and runs the real CLI in it, without the developer's own rule store. Deleted with <see cref="PackageFixture"/>.
+/// Builds it and runs the real CLI in it, without the developer's own rule store: each has a <c>.git</c> folder, because
+/// without one the search for a <c>.sagaro</c> root climbs from the temp folder to <c>~/.sagaro</c>. Deleted with <see cref="PackageFixture"/>.
 /// </summary>
 internal sealed class RulePackRepo(string root, string sagaroVersion, string packVersion)
 {
@@ -14,7 +15,11 @@ internal sealed class RulePackRepo(string root, string sagaroVersion, string pac
         ["SagaroRulesVersion"] = sagaroVersion,
         ["SamplePackVersion"] = packVersion,
         ["SAGARO_NO_STORE"] = "1",
+        ["SAGARO_HOME"] = Path.Combine(root, "no-store"),
     };
+
+    /// <summary>Where the consumer's baselines are written.</summary>
+    public string Baselines => Path.Combine(Consumer, ".sagaro", "baseline");
 
     public string PackSource => Path.Combine(root, "Contoso.Rules.Sample");
 

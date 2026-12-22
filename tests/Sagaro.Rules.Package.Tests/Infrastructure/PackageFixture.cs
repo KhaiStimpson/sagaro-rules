@@ -99,6 +99,8 @@ public sealed class PackageFixture : IAsyncDisposable
     private static string CopyRulePackSample(PackedPackage package, string destination)
     {
         CopyDirectory(RepoPaths.RulePackSample, destination);
+        Directory.CreateDirectory(Path.Combine(destination, ".git"));
+        Directory.CreateDirectory(Path.Combine(destination, "consumer", ".git"));
         string config = Path.Combine(destination, "nuget.config");
         string text = File.ReadAllText(config);
         text.ShouldContain("../../artifacts/packages");
