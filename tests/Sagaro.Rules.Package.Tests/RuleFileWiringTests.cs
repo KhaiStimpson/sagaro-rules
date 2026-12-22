@@ -63,6 +63,34 @@ public sealed class RuleFileWiringTests
         evaluation.AdditionalFiles.ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("SAGARO_HOME, project below it", true, "user/loose/App/App.csproj", null, "")]
+    [InlineData("the home folder, project below it", false, "user/loose/App/App.csproj", null, "")]
+    [InlineData("the home folder, project in it", false, "user/App.csproj", null, "")]
+    [InlineData("a real root below the store", false, "user/loose/App/App.csproj", "user/loose/.sagaro/rules/SR0001-repo.yaml", "user/loose")]
+    public async Task Given_a_user_store_above_a_project_with_no_git_When_evaluating_Then_the_store_is_not_the_root(string scenario, bool sagaroHome, string project, string? rule, string expected)
+    {
+        using WiringRepo repo = new WiringRepo(repoFolder: ".", storeFolder: "user/.sagaro").WithStoreFile("baseline/SR0001.json", "{}\n").WithProject(project);
+        if (sagaroHome)
+        {
+            repo.WithStore();
+        }
+        else
+        {
+            repo.WithEnvironment("SAGARO_HOME", null).WithProperty("-p:USERPROFILE=" + repo.FullPath("user"));
+        }
+
+        if (rule is not null)
+        {
+            repo.WithFile(rule);
+        }
+
+        WiringEvaluation evaluation = await repo.EvaluateAsync(project);
+
+        evaluation.Root.ShouldBe(expected, scenario);
+        evaluation.AdditionalFiles.ShouldBe(rule is null ? [] : [rule], scenario);
+    }
+
     [Fact]
     public async Task Given_sagaro_folders_at_two_ancestor_levels_When_evaluating_Then_the_nearest_one_is_the_root()
     {

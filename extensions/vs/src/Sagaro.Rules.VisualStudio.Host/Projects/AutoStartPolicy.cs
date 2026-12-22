@@ -103,7 +103,8 @@ public static class AutoStartPolicy
 
     /// <summary>
     /// The nearest <c>.sagaro</c> folder at or above <paramref name="startDirectory"/> (the repo layer), stopping at the
-    /// repo root (a folder with <c>.git</c>) so an unrelated folder higher up doesn't count.
+    /// repo root (a folder with <c>.git</c>) so an unrelated folder higher up doesn't count. The user store
+    /// (<c>~/.sagaro</c>) is never a repo's, as in Core's <c>SagaroRoot</c>.
     /// </summary>
     public static string? FindRulesFolderAbove(string? startDirectory, IDirectoryProbe probe)
     {
@@ -111,7 +112,7 @@ public static class AutoStartPolicy
         while (!string.IsNullOrEmpty(directory))
         {
             string candidate = Path.Combine(directory, RulesFolderName);
-            if (probe.DirectoryExists(candidate))
+            if (probe.DirectoryExists(candidate) && !IsUserStore(candidate))
             {
                 return candidate;
             }
@@ -127,6 +128,13 @@ public static class AutoStartPolicy
         return null;
     }
 
+    private static bool IsUserStore(string folder) =>
+        IsSame(folder, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), RulesFolderName))
+        || (Environment.GetEnvironmentVariable("SAGARO_HOME") is { Length: > 0 } home && IsSame(folder, home));
+
+    private static bool IsSame(string left, string right) =>
+        string.Equals(Path.GetFullPath(left).TrimEnd('\\', '/'), Path.GetFullPath(right).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>A project-layer <c>.sagaro</c> folder within <paramref name="depth"/> levels below the solution folder.</summary>
     public static bool HasRulesFolderBelow(string? directory, IDirectoryProbe probe, int depth)
     {
@@ -140,6 +148,11 @@ public static class AutoStartPolicy
             string name = Path.GetFileName(child);
             if (string.Equals(name, RulesFolderName, StringComparison.OrdinalIgnoreCase))
             {
+                if (IsUserStore(child))
+                {
+                    continue;
+                }
+
                 return true;
             }
 

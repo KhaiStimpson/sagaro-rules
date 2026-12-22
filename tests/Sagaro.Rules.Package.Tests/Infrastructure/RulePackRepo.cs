@@ -2,8 +2,8 @@ namespace Sagaro.Rules.Package.Tests.Infrastructure;
 
 /// <summary>
 /// A temp copy of samples/RulePack: the pack's source and <c>consumer/</c>, a repo that gets the pack by PackageReference.
-/// Builds it and runs the real CLI in it, without the developer's own rule store: each has a <c>.git</c> folder, because
-/// without one the search for a <c>.sagaro</c> root climbs from the temp folder to <c>~/.sagaro</c>. Deleted with <see cref="PackageFixture"/>.
+/// Builds it and runs the real CLI in it, without the developer's own rule store. Each has a <c>.git</c> folder, so
+/// the search for a <c>.sagaro</c> root never leaves it. Deleted with <see cref="PackageFixture"/>.
 /// </summary>
 internal sealed class RulePackRepo(string root, string sagaroVersion, string packVersion)
 {

@@ -40,6 +40,27 @@ public sealed class SagaroRootTests : IDisposable
         SagaroRoot.Find(Folder("repo/src")).ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData("only the store", "user/loose/App", null, null)]
+    [InlineData("a folder that is the store's parent", "user", null, null)]
+    [InlineData("a real root below the store", "user/loose/App", "user/loose", "user/loose")]
+    [InlineData("a real root above the store", "user/loose/App", "", "")]
+    public void Given_the_user_store_and_no_git_When_finding_Then_the_store_is_not_the_root(string scenario, string start, string? realRoot, string? expected)
+    {
+        string store = Folder("user/.sagaro");
+        if (realRoot is not null)
+        {
+            Folder(Path.Combine(realRoot, ".sagaro"));
+        }
+
+        // The machine's temp folder is itself below the developer's home folder, and so below the real store.
+        string[] stores = [store, .. SagaroRoot.StoreFolders()];
+        string? root = expected is null ? null : Path.GetFullPath(Path.Combine(_root, expected)).TrimEnd(Path.DirectorySeparatorChar);
+
+        SagaroRoot.Find(Folder(start), stores).ShouldBe(root, scenario);
+        SagaroRoot.ForProject(Folder(start), stores).ShouldBe(root, scenario);
+    }
+
     [Fact]
     public void Given_a_project_with_its_own_sagaro_folder_When_finding_its_root_Then_the_ancestor_wins()
     {

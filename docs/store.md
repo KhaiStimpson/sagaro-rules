@@ -68,7 +68,8 @@ Store rules for a repo are found by its **key**, so every clone and worktree of 
 
 The **repo root** for the store is the folder that holds `.git` (else the nearest folder with `.sagaro`, else the
 solution folder). It is found the same way as before: `SagaroRoot` and its `.git` boundary are unchanged, and the
-store is a separate lookup by key, never a directory walk.
+store is a separate lookup by key, never a directory walk. That walk skips the store's own folder, so a project in your
+home folder with no `.git` doesn't take `~/.sagaro` for its repo's.
 
 `repos.yaml` is an index the tools keep up to date: each key, a friendly name (the last part of the key) and the clone
 paths seen. Every `sagaro-rules` command that touches the store records the clone it ran in.

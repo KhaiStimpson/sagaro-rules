@@ -72,7 +72,7 @@ Repos that don't use the package can get the same through `sagaro-rules install-
 No marker file is needed. In order:
 
 1. **`$(SagaroRulesRoot)`**, if you set it (in the project or a `Directory.Build.props`). A relative path is relative to the project folder.
-2. Otherwise, **walk up from the project's parent folder** and take the first folder that contains a `.sagaro` folder. The walk **stops at the folder that contains `.git`** (a folder or, in a worktree or submodule, a file), so a repo never picks up rules from outside itself, such as a `.sagaro` in your user profile. It also stops after 16 levels.
+2. Otherwise, **walk up from the project's parent folder** and take the first folder that contains a `.sagaro` folder. The walk **stops at the folder that contains `.git`** (a folder or, in a worktree or submodule, a file), so a repo never picks up rules from outside itself, such as a `.sagaro` in your user profile. It also stops after 16 levels. **The user store is never a root**: the walk skips `~/.sagaro` and `SAGARO_HOME`, which a project outside a git repo would otherwise find.
 3. Otherwise, if the **project folder itself** contains `.sagaro`, the project folder is the root (a project at the repo root). Its rules are then added once, not twice.
 4. Otherwise there is no root, and only project rules (if any) are used.
 

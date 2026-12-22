@@ -10,63 +10,74 @@
     Root: $(SagaroRulesRoot) when set. Otherwise walk up from the project's parent folder and take the first folder
     that has a .sagaro folder, stopping at the folder that holds .git (a repo never inherits rules from outside it)
     and after 16 levels. If nothing is found, a project folder that has its own .sagaro is its own root.
-    When the project folder is the root, its rules are added once. Details: docs/packaging.md.
+    The user store (~/.sagaro, docs/store.md) is never a root, switched off or not: without a .git folder, every project
+    in the user's home would find it. When the project folder is the root, its rules are added once. Details: docs/packaging.md.
 
     MSBuild has no loops and GetDirectoryNameOfFileAbove only finds files, so the walk is unrolled below.
   -->
   <PropertyGroup Condition="'$(SagaroRulesRoot)' == '' and '$(SagaroRulesAutoInclude)' != 'false'">
+    <!-- The folders holding a .sagaro that is a user store: the user's home, and SAGARO_HOME's parent. -->
+    <_SagaroUserFolder>$(USERPROFILE)</_SagaroUserFolder>
+    <_SagaroUserFolder Condition="'$(_SagaroUserFolder)' == ''">$(HOME)</_SagaroUserFolder>
+    <_SagaroUserFolder Condition="'$(_SagaroUserFolder)' != ''">$([System.IO.Path]::GetFullPath('$(_SagaroUserFolder)').TrimEnd('\').TrimEnd('/'))</_SagaroUserFolder>
+    <_SagaroStoreParent>$(SagaroStoreHome)</_SagaroStoreParent>
+    <_SagaroStoreParent Condition="'$(_SagaroStoreParent)' == ''">$(SAGARO_HOME)</_SagaroStoreParent>
+    <_SagaroStoreParent Condition="'$(_SagaroStoreParent)' != ''">$([System.IO.Path]::GetFullPath('$(_SagaroStoreParent)').TrimEnd('\').TrimEnd('/'))</_SagaroStoreParent>
+    <_SagaroStoreName>$([System.IO.Path]::GetFileName('$(_SagaroStoreParent)'))</_SagaroStoreName>
+    <_SagaroStoreParent Condition="'$(_SagaroStoreName)' != '.sagaro'"></_SagaroStoreParent>
+    <_SagaroStoreParent Condition="'$(_SagaroStoreParent)' != ''">$([System.IO.Path]::GetDirectoryName('$(_SagaroStoreParent)'))</_SagaroStoreParent>
     <_SagaroProbe>$(MSBuildProjectDirectory)</_SagaroProbe>
     <!-- A project at the repo root (next to .git) never looks above itself. -->
     <_SagaroProbeDone Condition="Exists('$(MSBuildProjectDirectory)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
     <_SagaroProbe Condition="'$(_SagaroProbeDone)' != 'true'">$([System.IO.Path]::GetDirectoryName('$(_SagaroProbe)'))</_SagaroProbe>
-    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro')">$(_SagaroProbe)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(_SagaroProbeDone)' != 'true' and '$(_SagaroProbe)' != '' and Exists('$(_SagaroProbe)/.sagaro') and '$(_SagaroProbe)' != '$(_SagaroUserFolder)' and '$(_SagaroProbe)' != '$(_SagaroStoreParent)'">$(_SagaroProbe)</SagaroRulesRoot>
     <_SagaroProbeDone Condition="'$(SagaroRulesRoot)' != '' or '$(_SagaroProbe)' == '' or Exists('$(_SagaroProbe)/.git')">true</_SagaroProbeDone>
-    <SagaroRulesRoot Condition="'$(SagaroRulesRoot)' == '' and Exists('$(MSBuildProjectDirectory)/.sagaro')">$(MSBuildProjectDirectory)</SagaroRulesRoot>
+    <SagaroRulesRoot Condition="'$(SagaroRulesRoot)' == '' and Exists('$(MSBuildProjectDirectory)/.sagaro') and '$(MSBuildProjectDirectory)' != '$(_SagaroUserFolder)' and '$(MSBuildProjectDirectory)' != '$(_SagaroStoreParent)'">$(MSBuildProjectDirectory)</SagaroRulesRoot>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(SagaroRulesAutoInclude)' != 'false'">
