@@ -19,6 +19,19 @@ public sealed class AutoStartPolicyTests
         string sagaroFolder, AutoStartMode mode, string solutionDirectory, string[] directories, bool expected) =>
         AutoStartPolicy.ShouldStart(mode, solutionDirectory, new FakeTree(directories)).ShouldBe(expected, sagaroFolder);
 
+    [Theory]
+    [InlineData("below the home folder", @"loose\App")]
+    [InlineData("the home folder itself", "")]
+    public void Given_only_the_user_store_When_a_solution_outside_git_opens_Then_it_does_not_count_as_the_repos_rules(string solutionFolder, string relative)
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string solution = Path.Combine(home, relative);
+        FakeTree tree = new(Path.Combine(home, ".sagaro"), solution);
+
+        AutoStartPolicy.ShouldStart(AutoStartMode.WhenRulesFolderExists, solution, tree).ShouldBeFalse(solutionFolder);
+        AutoStartPolicy.FindRulesFolderAbove(solution, tree).ShouldBeNull(solutionFolder);
+    }
+
     [Fact]
     public void Given_a_repo_layer_folder_above_the_solution_When_looked_for_Then_its_path_is_found() =>
         AutoStartPolicy.FindRulesFolderAbove(@"C:\repo\src", new FakeTree(@"C:\repo\.git", @"C:\repo\.sagaro", @"C:\repo\src")).ShouldBe(@"C:\repo\.sagaro");

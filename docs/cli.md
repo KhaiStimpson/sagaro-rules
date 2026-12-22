@@ -18,7 +18,7 @@ Rules are read from disk the way the `Sagaro.Rules` package wires them, so a pro
 CLI to see its rules: the project's own `.sagaro/rules/`, the root's, and **the user store's** global, user repo and user
 project layers for this repo ([store.md](store.md)). **The root** is found the same way the package
 finds it ([packaging.md](packaging.md)): the nearest folder that has a `.sagaro` folder, never above the folder that
-holds `.git` (`SagaroRoot` in Core is the one implementation). Baselines and `dismissed.yaml` live in the root's `.sagaro/`.
+holds `.git` and never the user store itself (`SagaroRoot` in Core is the one implementation). Baselines and `dismissed.yaml` live in the root's `.sagaro/`.
 
 **Every command reads the user store** (`~/.sagaro`, or `SAGARO_HOME`) unless `--no-store` is given, `SAGARO_NO_STORE=1`
 is set, or `store.enabled: false` is in `~/.sagaro/config.yaml`. Findings from store rules name the store file, and

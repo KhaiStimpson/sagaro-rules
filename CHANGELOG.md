@@ -16,6 +16,7 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 
 ### Fixed
 
+- A project in your home folder that isn't in a git repo no longer treats the user store (`~/.sagaro`) as its repo's `.sagaro`, so `baseline`, `dismiss` and new repo rules no longer write there.
 - The "create rule" lightbulb writes repo rules to the root the package reads, not to a nested folder that has a `Directory.Build.props`.
 - Editing a rule in VS Code no longer loses `require`, `forbid` or `enabled` when its tab is hidden and shown again, and opening the editor for something new no longer shows the previous draft.
 - Dismissing a suggestion no longer multiplies the backslashes in `dismissed.yaml`.
