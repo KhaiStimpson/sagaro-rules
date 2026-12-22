@@ -3,10 +3,15 @@
 // .vscode-test/, and samples/ as the workspace. Needs the published server
 // (artifacts/server, copied to server/ by scripts/assets.mjs) and opens a GUI window.
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runTests } from "@vscode/test-electron";
 import { build } from "esbuild";
+
+// Node gives each address of a host 250 ms to connect. CI runners have no IPv6 to fall back on, so one slow IPv4
+// connection failed the VS Code download with ETIMEDOUT.
+setDefaultAutoSelectFamilyAttemptTimeout(10_000);
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const samples = resolve(root, "../../samples");
