@@ -6,7 +6,7 @@ import { diagnosticCode } from "./diagnosticCode";
 import { defaultStoreHome, isSagaroRuleId, ruleHoverMarkdown, ruleOrigin } from "./ruleHover";
 
 /**
- * The hover on Sagaro diagnostics (SR0001–SR4999): the rule's layer, its file (a store file too,
+ * The hover on Sagaro diagnostics (SR0001–SR8999): the rule's layer, its file (a store file too,
  * outside the workspace) and what shadows it, from the last `listRules`. Before the server has
  * listed the rules, a store rule's message still names its file.
  */

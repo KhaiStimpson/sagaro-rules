@@ -97,6 +97,18 @@ describe("ruleHoverMarkdown", () => {
     expect(markdown).toContain("[Show in the Rules view](command:sagaroRules.showRules?%5B%22SR4001%22%5D)");
   });
 
+  it("names the rule pack of a pack rule", () => {
+    const pack = rule({ id: "SR5001", layer: "pack", pack: "Contoso.Rules" });
+    const origin = ruleOrigin({
+      id: "SR5001",
+      message: "",
+      rules: [pack],
+      storeHome: HOME,
+      platform: "win32",
+    });
+    expect(ruleHoverMarkdown(origin as RuleOrigin, links)).toContain("Layer: Rule pack: Contoso\\.Rules (");
+  });
+
   it("shows a layer it doesn't know by its name", () => {
     const markdown = ruleHoverMarkdown(
       { id: "SR4001", layer: "team" as RuleOrigin["layer"], path: STORE_RULE },

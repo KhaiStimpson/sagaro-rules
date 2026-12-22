@@ -111,7 +111,7 @@ const scenarios = [
     query: "view=rules",
     sizes: ["wide", "narrow"],
     act: async (p) => {
-      await p.getByText("6 rules, 4 from your store").waitFor();
+      await p.getByText("9 rules, 2 from rule packs, 4 from your store").waitFor();
     },
   },
   {

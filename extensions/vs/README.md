@@ -15,7 +15,7 @@ A thin VSIX over the `sagaro-rules serve` JSON-RPC server. It adds the **rule ed
 | --- | --- |
 | **Extensions > Sagaro Rules** | Create Rule from Selection…, Create Rule…, Show Suggestions, Show Rules, Add YAML Schema Line to Rule Files, Restart Server, Reload Projects, Show Server Output |
 | **Editor context menu > Sagaro Rules** | Create Rule from Selection… |
-| **Error List context menu** | *Show Sagaro Rule* (only on a Sagaro rule's diagnostic, SR0001–SR4999): the Rules view, focused on that rule, with its layer, file and what shadows it. The id comes from the Code column, or from the end of a store rule's message (`(SR4001, user store: …)`). |
+| **Error List context menu** | *Show Sagaro Rule* (only on a Sagaro rule's diagnostic, SR0001–SR8999): the Rules view, focused on that rule, with its layer, file and what shadows it. The id comes from the Code column, or from the end of a store rule's message (`(SR4001, user store: …)`). |
 | **Tool window** | Served entirely from WebView2's `WebResourceRequested` on `https://sagaro-rules.local/` (the generated page, `webview.js`, `webview.css`; 404 otherwise). One window, three views: *Sagaro Rules: New rule* (or *Sagaro Rules: Edit SR0004*), *Sagaro Rules: Rules* and *Sagaro Rules: Rule suggestions* (caption follows the view). Docked with Solution Explorer by default. |
 | **Status bar** | `Sagaro Rules: starting the server…` → `Loading projects (3/12)` → `ready (12 projects)`, or why it failed |
 | **Output > Sagaro Rules** | The server's stderr (its log), plus the extension's own notes (launch command line, touched projects) |

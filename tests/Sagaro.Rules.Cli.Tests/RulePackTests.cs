@@ -33,6 +33,9 @@ public sealed class RulePackTests
         console["enabled"]!.Value<bool>().ShouldBeTrue("the repo switches it on");
         rules.Single(r => r["id"]!.Value<string>() == "SR5002" && r["layer"]!.Value<string>() == "repo")["turnsOn"]!.Value<string>().ShouldBe(console["path"]!.Value<string>());
 
+        rules.Single(r => r["id"]!.Value<string>() == "SR5003" && r["layer"]!.Value<string>() == "pack")["overriddenBy"]!.Values<string>()
+            .ShouldHaveSingleItem()!.ShouldEndWith("SR5003-off.yaml");
+
         string clockPath = clock["path"]!.Value<string>()!;
         JToken read = await serve.RequestAsync("readRule", new { path = clockPath });
         read["layer"]!.Value<string>().ShouldBe("repo");
@@ -82,13 +85,15 @@ public sealed class RulePackTests
         fromPacks.ShouldAllBe(r => r.GetProperty("status").GetString() == "active");
     }
 
-    /// <summary>The Shop fixture referencing a pack, wired as the two packages do it, with SR5002 (off in the pack) switched on in the repo.</summary>
+    /// <summary>The Shop fixture referencing a pack, wired as the two packages do it, with SR5002 (off in the pack) switched on and SR5003 switched off in the repo.</summary>
     private static async Task<FixtureRepo> ShopWithPackAsync()
     {
         FixtureRepo repo = await FixtureRepo.CreateAsync("Shop");
         repo.Write(PackRules + "SR5001-clock.yaml", Clock);
         repo.Write(PackRules + "SR5002-console.yaml", ConsoleOff);
+        repo.Write(PackRules + "SR5003-gc.yaml", "id: SR5003\ntitle: No GC.Collect\nmatch: \"System.GC.Collect()\"\n");
         repo.Write(".sagaro/rules/SR5002-on.yaml", "id: SR5002\nenabled: true\n");
+        repo.Write(".sagaro/rules/SR5003-off.yaml", "id: SR5003\nenabled: false\n");
         repo.Write("Directory.Build.props", $"""
             <Project>
               <Import Project="{RepoFiles.PathOf("src/Sagaro.Rules.Package/buildTransitive/Sagaro.Rules.props")}" />

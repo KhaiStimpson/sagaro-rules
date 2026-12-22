@@ -29,7 +29,7 @@ const item = (id: string) => screen.getByRole("listitem", { name: new RegExp(`^$
 describe("RulesPanel", () => {
   it("lists every rule with its severity, layer and status", async () => {
     await renderPanel();
-    expect(screen.getByText("6 rules, 4 from your store")).toBeTruthy();
+    expect(screen.getByText("9 rules, 2 from rule packs, 4 from your store")).toBeTruthy();
     const store = item("SR4001");
     expect(within(store).getByText("Warning")).toBeTruthy();
     // Plain text, not a badge.
@@ -121,9 +121,9 @@ describe("RulesPanel", () => {
     it("goes to the last rule with K from outside the list, and stops there", async () => {
       await renderPanel();
       press("k", document.body);
-      expect(document.activeElement).toBe(fileLink("SR4004"));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "SR5002-on.yaml" }));
       expect(press("j")).toBe(true);
-      expect(document.activeElement).toBe(fileLink("SR4004"));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "SR5002-on.yaml" }));
     });
 
     it("ignores J / K in the layer filter and with a modifier", async () => {
@@ -137,6 +137,19 @@ describe("RulesPanel", () => {
     });
   });
 
+  it("names a rule's pack, offers to override it, and leaves a file that only switches one on to the text editor", async () => {
+    const { onEditRule } = await renderPanel();
+    const pack = item("SR5001");
+
+    expect(within(pack).getByText("Rule pack: Contoso.Rules")).toBeTruthy();
+    fireEvent.click(within(pack).getByRole("button", { name: "Override" }));
+    expect(onEditRule).toHaveBeenCalledWith(RULES[6]);
+
+    const switches = screen.getByText("SR5002-on.yaml").closest("li") as HTMLElement;
+    expect(switches.textContent).toContain("Switches on SR5002-no-console-writeline.yaml");
+    expect(within(switches).queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+
   it("hands New rule and Edit to the app", async () => {
     const { onCreateRule, onEditRule } = await renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "New rule…" }));
@@ -147,7 +160,7 @@ describe("RulesPanel", () => {
 
   it("shows only repo and project rules from a v1 server", async () => {
     await renderPanel({ store: false });
-    expect(screen.getByText("2 rules")).toBeTruthy();
+    expect(screen.getByText("3 rules")).toBeTruthy();
     expect(screen.queryByText(/Store:/)).toBeNull();
   });
 
@@ -162,6 +175,6 @@ describe("RulesPanel", () => {
     host.configure({ fail: {} });
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await advance(20);
-    expect(screen.getByText("6 rules, 4 from your store")).toBeTruthy();
+    expect(screen.getByText("9 rules, 2 from rule packs, 4 from your store")).toBeTruthy();
   });
 });

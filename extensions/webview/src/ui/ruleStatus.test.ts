@@ -45,6 +45,10 @@ describe("ruleStatus", () => {
       { kind: "partly", text: "Runs; overridden by", by: WINNER, after: " in other projects" },
       { overriddenBy: [WINNER] },
     ],
+    [
+      { kind: "switch", text: "Switches on", by: WINNER },
+      { projects: [], turnsOn: WINNER },
+    ],
     [{ kind: "nowhere", text: "Runs in no project (check its scope)" }, { projects: [] }],
   ])("says '$text'", (status, overrides) => {
     expect(ruleStatus({ ...RULE, ...overrides })).toEqual(status);
@@ -56,8 +60,8 @@ describe("ruleStatus", () => {
 });
 
 describe("isSagaroRuleId", () => {
-  it("accepts SR0001 to SR4999 only", () => {
-    expect(["SR0001", "SR4001", "sr4999"].every(isSagaroRuleId)).toBe(true);
+  it("accepts SR0001 to SR8999 only", () => {
+    expect(["SR0001", "SR4001", "SR5000", "sr8999"].every(isSagaroRuleId)).toBe(true);
     expect(["SR0000", "SR9000", "SR9999", "SR123", "CS0168", "", undefined].some(isSagaroRuleId)).toBe(false);
   });
 });

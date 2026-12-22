@@ -43,10 +43,20 @@ export const SEVERITIES: readonly Severity[] = ["error", "warning", "info", "hid
  * Where a rule file lives, lowest precedence first (docs/store.md). `global`, `userRepo` and
  * `userProject` are the user store (`~/.sagaro`, protocol v2); `repo` and `project` are in the repo.
  */
-export type RuleLayer = "global" | "userRepo" | "userProject" | "repo" | "project";
+export type RuleLayer = "global" | "userRepo" | "userProject" | "pack" | "repo" | "project";
 
-/** Every layer, lowest precedence first (the order of `capabilities.layers`). */
-export const RULE_LAYERS: readonly RuleLayer[] = ["global", "userRepo", "userProject", "repo", "project"];
+/** Every layer, lowest precedence first. */
+export const RULE_LAYERS: readonly RuleLayer[] = [
+  "global",
+  "userRepo",
+  "userProject",
+  "pack",
+  "repo",
+  "project",
+];
+
+/** The layers a rule can be written to (the order of `capabilities.layers`): a rule pack's files belong to its package. */
+export const WRITABLE_LAYERS: readonly RuleLayer[] = RULE_LAYERS.filter((l) => l !== "pack");
 
 /** The layers a v1 server (or a server with the store off) offers. */
 export const REPO_LAYERS: readonly RuleLayer[] = ["repo", "project"];
@@ -157,7 +167,7 @@ export function layersFromInitialize(result: InitializeResult | undefined): Rule
   const capabilities = result?.capabilities;
   if (!result || result.protocolVersion < 2 || capabilities?.storeLayers !== true) return [...REPO_LAYERS];
   const offered = Array.isArray(capabilities.layers) ? capabilities.layers.filter(isRuleLayer) : [];
-  return offered.length > 0 ? RULE_LAYERS.filter((l) => offered.includes(l)) : [...REPO_LAYERS];
+  return offered.length > 0 ? WRITABLE_LAYERS.filter((l) => offered.includes(l)) : [...REPO_LAYERS];
 }
 
 // Notifications: server → client
@@ -379,6 +389,10 @@ export type RuleSummary = {
   overriddenBy?: string[];
   /** v2: for a store rule, the in-repo rule file that hides it (same id, or the same rule). */
   shadowedBy?: string;
+  /** For the `pack` layer: the rule pack (NuGet package id) the rule came in. */
+  pack?: string;
+  /** For a file that only switches an inherited rule on (`id` and `enabled: true`): that rule's file. */
+  turnsOn?: string;
 };
 
 export type RuleFileError = {

@@ -157,7 +157,7 @@ internal sealed class RuleWorkbench(WorkspaceSession session)
                         summary.Projects.Add(project.AssemblyName);
                     }
                 }
-                else if (rule.TurnsOn is null && effective.TryGetValue(id, out Rule? other) && !summary.OverriddenBy!.Contains(other.Path, StringComparer.OrdinalIgnoreCase))
+                else if (rule.TurnsOn is null && (winner ?? SwitchedOffBy(rule, loaded)) is { } other && !summary.OverriddenBy!.Contains(other.Path, StringComparer.OrdinalIgnoreCase))
                 {
                     summary.OverriddenBy!.Add(other.Path);
                 }
@@ -170,6 +170,12 @@ internal sealed class RuleWorkbench(WorkspaceSession session)
             Errors = [.. errors.Values],
         };
     }
+
+    /// <summary>The higher layer's <c>enabled: false</c> file that keeps <paramref name="rule"/> from running, when nothing with its id runs.</summary>
+    private static Rule? SwitchedOffBy(Rule rule, RuleLoadResult loaded) =>
+        loaded.All
+            .Where(r => !r.Enabled && RuleLayers.Precedence(r.Layer) > RuleLayers.Precedence(rule.Layer) && string.Equals(r.Id, rule.Id, StringComparison.OrdinalIgnoreCase))
+            .MaxBy(r => RuleLayers.Precedence(r.Layer));
 
     public async Task<ReadRuleResult> ReadRuleAsync(ReadRuleParams parameters, CancellationToken cancellationToken)
     {

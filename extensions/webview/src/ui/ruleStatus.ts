@@ -4,7 +4,7 @@
  */
 import type { RuleSummary } from "../protocol/types";
 
-export type RuleStatusKind = "runs" | "partly" | "overridden" | "shadowed" | "off" | "nowhere";
+export type RuleStatusKind = "runs" | "partly" | "overridden" | "shadowed" | "off" | "nowhere" | "switch";
 
 /** "Shadowed by" + the file + "" reads as one sentence; `by` is the file that wins, when one does. */
 export type RuleStatus = {
@@ -24,6 +24,7 @@ export function isNotRunning(status: RuleStatus): boolean {
 
 export function ruleStatus(rule: RuleSummary): RuleStatus {
   if (rule.shadowedBy) return { kind: "shadowed", text: "Shadowed by", by: rule.shadowedBy };
+  if (rule.turnsOn) return { kind: "switch", text: "Switches on", by: rule.turnsOn };
   if (!rule.enabled) return { kind: "off", text: "Off (enabled: false)" };
   const projects = rule.projects ?? [];
   const [winner] = rule.overriddenBy ?? [];
@@ -33,12 +34,12 @@ export function ruleStatus(rule: RuleSummary): RuleStatus {
   return { kind: "runs", text: "Runs" };
 }
 
-/** Sagaro rule ids a diagnostic can carry: SR0001–SR4999 (SR9xxx are discovery and file problems). */
+/** Sagaro rule ids a diagnostic can carry: SR0001–SR8999 (SR5000 up are rule packs'; SR9xxx are discovery and file problems). */
 export function isSagaroRuleId(code: string | undefined): code is string {
   if (!code) return false;
   const match = /^SR(\d{4})$/i.exec(code.trim());
   const number = match?.[1] ? Number(match[1]) : 0;
-  return number >= 1 && number <= 4999;
+  return number >= 1 && number <= 8999;
 }
 
 /**
