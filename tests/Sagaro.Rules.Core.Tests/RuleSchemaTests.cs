@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Json.Schema;
+using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Evaluation;
 using Sagaro.Rules.Core.Rules;
 
@@ -12,7 +13,7 @@ public sealed class RuleSchemaTests
 
     public static TheoryData<string> SampleRuleFiles() =>
         [.. Directory.GetFiles(RepoFiles.PathOf("samples"), "*.yaml", SearchOption.AllDirectories)
-            .Where(RuleLoader.IsRuleFile)
+            .Where(p => RuleLoader.IsRuleFile(p) || IsPackRule(p))
             .Select(p => Path.GetRelativePath(RepoFiles.Root, p))];
 
     public static TheoryData<int> SchemaExamples() =>
@@ -22,12 +23,13 @@ public sealed class RuleSchemaTests
     {
         { "no id", "match: System.DateTime.Now\n" },
         { "id below the pool", "id: SR0000\nmatch: System.DateTime.Now\n" },
-        { "id above the pool", "id: SR5000\nmatch: System.DateTime.Now\n" },
+        { "id above the pool", "id: SR9001\nmatch: System.DateTime.Now\n" },
         { "reserved id", "id: SR9999\nmatch: System.DateTime.Now\n" },
         { "unknown severity", "id: SR0001\nseverity: loud\nmatch: System.DateTime.Now\n" },
         { "capitalised severity", "id: SR0001\nseverity: Error\nmatch: System.DateTime.Now\n" },
         { "enabled not a boolean", "id: SR0001\nenabled: maybe\nmatch: System.DateTime.Now\n" },
         { "nothing to check", "id: SR0001\ntitle: Nothing\n" },
+        { "switching on with another key", "id: SR5001\nenabled: true\nseverity: error\n" },
         { "match and forbid", "id: SR0001\nmatch: System.DateTime.Now\nforbid:\n  namespaces: [System.Data]\n" },
         { "match and require", "id: SR0001\nmatch: System.DateTime.Now\nrequire:\n  on: class\n  anyAttribute: [System.SerializableAttribute]\n" },
         { "require on a struct", "id: SR0001\nrequire:\n  on: struct\n  anyAttribute: [System.SerializableAttribute]\n" },
@@ -51,7 +53,14 @@ public sealed class RuleSchemaTests
         EvaluationResults schema = Validate(yaml);
 
         schema.IsValid.ShouldBeTrue(Describe(schema));
-        CompiledRuleSet.Create([new RuleFile(RepoFiles.PathOf(relativePath), yaml)]).Errors.ShouldBeEmpty();
+        string path = RepoFiles.PathOf(relativePath);
+        List<RuleFile> files = [IsPackRule(path) ? new RuleFile(path, yaml, RuleLayer.Pack, pack: "Contoso.Rules.Sample") : new RuleFile(path, yaml)];
+        if (!IsPackRule(path) && Path.GetFileName(path)[..6] is var id && RuleIds.IsInPackPool(id))
+        {
+            files.Add(A.Rule().WithId(id).InPack().ToRuleFile()); // an override is only valid with the pack it overrides
+        }
+
+        CompiledRuleSet.Create(files).Errors.ShouldBeEmpty();
     }
 
     [Theory]
@@ -97,6 +106,8 @@ public sealed class RuleSchemaTests
         schema.IsValid.ShouldBeTrue(Describe(schema));
         CompiledRuleSet.Create([rule.ToRuleFile()]).Errors.ShouldBeEmpty();
     }
+
+    private static bool IsPackRule(string path) => path.Replace('\\', '/').Contains("/Contoso.Rules.Sample/sagaro/rules/", StringComparison.Ordinal);
 
     private static EvaluationResults Validate(string yaml) =>
         Schema.Evaluate(YamlJson.ToJson(yaml), new EvaluationOptions { OutputFormat = OutputFormat.List });

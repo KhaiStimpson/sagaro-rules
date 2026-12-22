@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
+# Off by default: a repo that wants it adds a rule file with only this id and 'enabled: true'.
+id: SR8901
+title: "Don't write to the console"
+severity: warning
+message: "Use ILogger instead of Console.WriteLine"
+enabled: false
+match: "System.Console.WriteLine($value$)"
+examples:
+  bad: |
+    System.Console.WriteLine("hi");
+  good: |
+    System.Console.Error.WriteLine("hi");

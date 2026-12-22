@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A rule pack: YAML and one props file, no DLLs (docs/packs.md). Sagaro.Rules comes from ../Directory.Build.props. -->
+  <PropertyGroup>
+    <PackageId>Contoso.Rules.Sample</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Contoso</Authors>
+    <Description>A sample rule pack for Sagaro Rules. Not published.</Description>
+    <PackageTags>sagaro-rules-pack</PackageTags>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <PackageOutputPath Condition="'$(PackageOutputPath)' == ''">$(MSBuildThisFileDirectory)..\..\..\artifacts\packages\</PackageOutputPath>
+  </PropertyGroup>
+
+  <!-- The pack's own project gets its rules the way a consumer does, so `sagaro-rules test` runs their examples. -->
+  <Import Project="buildTransitive\Contoso.Rules.Sample.props" />
+
+  <ItemGroup>
+    <None Include="sagaro\**" Pack="true" PackagePath="sagaro\" />
+    <None Include="buildTransitive\**" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="build\**" Pack="true" PackagePath="build\" />
+  </ItemGroup>
+
+</Project>

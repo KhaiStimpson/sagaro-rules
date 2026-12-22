@@ -14,16 +14,18 @@ public enum SagaroFileKind
 }
 
 /// <summary>
-/// The <c>AdditionalFiles</c> metadata the package and install-local put on store files (docs/store.md), read through
+/// The <c>AdditionalFiles</c> metadata the package, install-local and rule packs put on their files (docs/store.md), read through
 /// <c>CompilerVisibleItemMetadata</c>: <c>SagaroKind</c> (<c>rule</c>, <c>baseline</c>, <c>dismissed</c>),
-/// <c>SagaroLayer</c> (<see cref="RuleLayers.ToName"/>) and <c>SagaroBaseDirectory</c> (the repo root or project folder
+/// <c>SagaroLayer</c> (<see cref="RuleLayers.ToName"/>), <c>SagaroPack</c> (a rule pack's package id, docs/packs.md) and <c>SagaroBaseDirectory</c> (the repo root or project folder
 /// the file applies to). Files without metadata are classified by their path, as before.
 /// </summary>
-public readonly struct SagaroFileMetadata(SagaroFileKind? kind, RuleLayer? layer, string? baseDirectory)
+public readonly struct SagaroFileMetadata(SagaroFileKind? kind, RuleLayer? layer, string? baseDirectory, string? pack = null)
 {
     public const string KindName = "SagaroKind";
     public const string LayerName = "SagaroLayer";
     public const string BaseDirectoryName = "SagaroBaseDirectory";
+
+    public const string PackName = "SagaroPack";
 
     private const string Prefix = "build_metadata.AdditionalFiles.";
 
@@ -32,6 +34,9 @@ public readonly struct SagaroFileMetadata(SagaroFileKind? kind, RuleLayer? layer
     public RuleLayer? Layer { get; } = layer;
 
     public string? BaseDirectory { get; } = baseDirectory;
+
+    /// <summary>The rule pack's package id.</summary>
+    public string? Pack { get; } = pack;
 
     /// <summary>The metadata on <paramref name="file"/>; all null without <paramref name="options"/> or metadata.</summary>
     public static SagaroFileMetadata Of(AdditionalText file, AnalyzerConfigOptionsProvider? options)
@@ -49,9 +54,11 @@ public readonly struct SagaroFileMetadata(SagaroFileKind? kind, RuleLayer? layer
             kind = SagaroFileKind.Rule;
         }
 
-        string? baseDirectory = values.TryGetValue(Prefix + BaseDirectoryName, out string? b) && !string.IsNullOrWhiteSpace(b) ? b.Trim() : null;
-        return new SagaroFileMetadata(kind, layer, baseDirectory);
+        return new SagaroFileMetadata(kind, layer, Text(values, BaseDirectoryName), Text(values, PackName));
     }
+
+    private static string? Text(AnalyzerConfigOptions values, string name) =>
+        values.TryGetValue(Prefix + name, out string? value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 
     /// <summary>
     /// The AdditionalFiles of one <paramref name="kind"/>, in order: a file with metadata is what the metadata says, any

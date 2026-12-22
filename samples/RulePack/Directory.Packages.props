@@ -1,0 +1,6 @@
+<Project>
+  <!-- Stops NuGet picking up the root Directory.Packages.props: this consumer uses plain PackageReference versions. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>

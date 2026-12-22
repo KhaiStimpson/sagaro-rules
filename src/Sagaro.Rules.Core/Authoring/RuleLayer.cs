@@ -3,7 +3,7 @@ namespace Sagaro.Rules.Core.Authoring;
 /// <summary>
 /// Where a rule file lives, and so how it ranks: a higher layer replaces a rule with the same id (docs/store.md).
 /// Lowest to highest: <see cref="Global"/>, <see cref="UserRepo"/>, <see cref="UserProject"/> (the user store,
-/// <c>~/.sagaro</c>), then <see cref="Repo"/> and <see cref="Project"/> (<c>.sagaro/rules/</c> in the repo).
+/// <c>~/.sagaro</c>), <see cref="Pack"/> (a NuGet package the repo references), then <see cref="Repo"/> and <see cref="Project"/> (<c>.sagaro/rules/</c> in the repo).
 /// The numeric values are stable names, not the precedence: use <see cref="RuleLayers.Precedence"/>.
 /// </summary>
 public enum RuleLayer
@@ -22,4 +22,7 @@ public enum RuleLayer
 
     /// <summary><c>~/.sagaro/repos/&lt;key&gt;/projects/&lt;folder&gt;/rules/</c>: one project in one repo.</summary>
     UserProject = 4,
+
+    /// <summary>A rule pack: a NuGet package of rule files (docs/packs.md). It applies to the projects that reference it.</summary>
+    Pack = 5,
 }

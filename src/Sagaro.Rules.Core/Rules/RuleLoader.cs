@@ -8,16 +8,17 @@ namespace Sagaro.Rules.Core.Rules;
 
 /// <summary>
 /// Finds rule files and resolves layering. Every file has a layer (<see cref="RuleLayer"/>, docs/store.md): global,
-/// user repo and user project in the user store, then repo and project in the repo. When two layers define the same
-/// id, the higher layer wins, so the repo overrides the store; among in-repo files the deepest <c>.sagaro</c> folder
+/// user repo and user project in the user store, then rule packs (docs/packs.md), then repo and project in the repo. When
+/// two layers define the same id, the higher layer wins, so the repo overrides its packs and the store; among in-repo files the deepest <c>.sagaro</c> folder
 /// wins (a project's <c>.sagaro/rules/</c> overrides <c>src</c>'s, which overrides the root's). A file loaded without
 /// a layer gets one from its path: a <c>.sagaro/rules/</c> folder at the shallowest depth
 /// is the repo layer, deeper ones are project layers. A winning file that is broken (or claims an id another file at
-/// its layer also claims) switches the id off. A store rule that is the same rule as an in-repo rule is skipped.
+/// its layer also claims) switches the id off. A file with only <c>id</c> and <c>enabled: true</c> switches on the rule the next layer down
+/// defines. A store rule that is the same rule as an in-repo (or pack) rule is skipped.
 /// </summary>
 public static class RuleLoader
 {
-    /// <summary>Above every store layer's precedence: in-repo files rank from here by folder depth.</summary>
+    /// <summary>Above the store's and the packs' precedence: in-repo files rank from here by folder depth.</summary>
     private const int InRepoRankBase = 100;
 
     public static bool IsRuleFile(string path)
@@ -38,7 +39,7 @@ public static class RuleLoader
     /// </summary>
     public static ImmutableArray<RuleFile> ReadRuleFiles(ImmutableArray<AdditionalText> files, AnalyzerConfigOptionsProvider? options, CancellationToken cancellationToken) =>
         SagaroFileMetadata.ReadFiles(files, options, SagaroFileKind.Rule, IsRuleFile, cancellationToken)
-            .Select(f => new RuleFile(f.Path, f.Text, f.Metadata.Layer, f.Metadata.BaseDirectory))
+            .Select(f => new RuleFile(f.Path, f.Text, f.Metadata.Layer, f.Metadata.BaseDirectory, f.Metadata.Pack))
             .ToImmutableArray();
 
     /// <summary>Loads rules from a project's AdditionalFiles with their metadata; anything that isn't a rule file is skipped.</summary>
@@ -52,6 +53,7 @@ public static class RuleLoader
         loading.Parse([.. files.Where(f => f.Layer is not null || IsRuleFile(f.Path))]);
         loading.RejectIdsOutsideThePool();
         loading.WarnAboutRepoIdsInTheStore();
+        loading.WarnAboutPackIdsWithoutAPack();
         loading.RejectIdsClaimedTwice();
         return loading.Resolve();
     }
@@ -89,12 +91,25 @@ public static class RuleLoader
     }
 
     /// <summary>
-    /// Precedence for the same id: the store's layers by layer, then every in-repo file above them by how deep its
+    /// Precedence for the same id: the store's layers and packs by layer, then every in-repo file above them by how deep its
     /// <c>.sagaro</c> folder is, so the deepest folder wins whether a file is labelled repo or project (root,
     /// <c>src</c> and <c>src/App</c> rank in that order, as they always have). Two in-repo files at one depth clash.
     /// </summary>
     private static int Rank(Rule rule) =>
-        rule.IsFromStore ? RuleLayers.Precedence(rule.Layer) : InRepoRankBase + DepthOf(rule.Path);
+        IsInRepo(rule) ? InRepoRankBase + DepthOf(rule.Path) : RuleLayers.Precedence(rule.Layer);
+
+    private static bool IsInRepo(Rule rule) => rule.Layer is RuleLayer.Repo or RuleLayer.Project;
+
+    /// <summary>
+    /// Packs have their own range, so a pack never takes an id a repo might use. In-repo files can use a pack's ids, to
+    /// override its rules or switch them on or off; the store ranks below packs, so there it would only be a mistake.
+    /// </summary>
+    private static bool HasAllowedId(Rule rule) => rule.Layer switch
+    {
+        RuleLayer.Pack => RuleIds.IsInPackPool(rule.Id),
+        RuleLayer.Repo or RuleLayer.Project => RuleIds.IsRuleId(rule.Id),
+        _ => RuleIds.IsInPool(rule.Id),
+    };
 
     private static int DepthOf(string path) => RulePaths.BaseDirectoryOf(path).Count(c => c == '/');
 
@@ -107,7 +122,7 @@ public static class RuleLoader
         private readonly ImmutableArray<RuleLoadError>.Builder _errors = ImmutableArray.CreateBuilder<RuleLoadError>();
         private readonly ImmutableArray<RuleShadowing>.Builder _shadowed = ImmutableArray.CreateBuilder<RuleShadowing>();
 
-        private IEnumerable<Rule> InPool => _all.Where(r => RuleIds.IsInPool(r.Id));
+        private IEnumerable<Rule> InPool => _all.Where(HasAllowedId);
 
         public void Parse(List<RuleFile> files)
         {
@@ -115,7 +130,8 @@ public static class RuleLoader
             foreach (RuleFile file in files)
             {
                 RuleParseResult parsed = RuleParser.Parse(file.Path, file.Text);
-                _errors.AddRange(parsed.Errors);
+                string? pack = layers[file] == RuleLayer.Pack ? file.Pack ?? "(unnamed)" : null;
+                _errors.AddRange(pack is null ? parsed.Errors : parsed.Errors.Select(e => e.FromPack(pack)));
                 if (parsed.Rule is not { } rule)
                 {
                     continue;
@@ -124,6 +140,7 @@ public static class RuleLoader
                 rule.Id = RuleIds.Normalize(rule.Id);
                 rule.Layer = layers[file];
                 rule.BaseDirectoryOverride = file.BaseDirectory;
+                rule.Pack = pack;
                 _all.Add(rule);
                 if (RuleIds.TryParse(rule.Id, out int number))
                 {
@@ -139,9 +156,10 @@ public static class RuleLoader
 
         public void RejectIdsOutsideThePool()
         {
-            foreach (Rule rule in _all.Where(r => !RuleIds.IsInPool(r.Id)))
+            foreach (Rule rule in _all.Where(r => !HasAllowedId(r)))
             {
-                _errors.Add(rule.ErrorAt("id",
+                _errors.Add(rule.Pack is not null ? rule.ErrorAt("id",
+                    $"Id '{rule.Id}' can't be used in a rule pack: pack rules must be {RuleIds.PackPoolFirstId}-{RuleIds.PackPoolLastId}, inside the block of {RuleIds.PackBlockSize} reserved for the pack.") : rule.ErrorAt("id",
                     $"Id '{rule.Id}' can't be used: rule ids must be {RuleIds.PoolFirstId}-{RuleIds.PoolLastId} ({RuleIds.SuggestionId} and {RuleIds.InvalidRuleId} are reserved for Sagaro Rules itself). "
                     + $"Change it to an unused id in that range, e.g. {RuleIds.NextFree(_usedIds, rule.IsFromStore)}."));
                 _broken.Add(rule);
@@ -159,6 +177,31 @@ public static class RuleLoader
             }
         }
 
+        /// <summary>
+        /// An in-repo rule with a pack id that no pack here has: a new rule that took a pack's id, or an override the pack
+        /// has since dropped. A file that only switches a rule on or off does nothing in a project without the pack, so it is
+        /// only reported where the pack (its id block) is referenced: one repo-wide file must be fine in every project.
+        /// </summary>
+        public void WarnAboutPackIdsWithoutAPack()
+        {
+            HashSet<string> packIds = new(_all.Where(r => r.Pack is not null).Select(r => r.Id), StringComparer.Ordinal);
+            HashSet<int> packBlocks = [.. packIds.Select(RuleIds.PackBlockOf)];
+            foreach (Rule rule in _all.Where(r => IsInRepo(r) && RuleIds.IsInPackPool(r.Id) && !packIds.Contains(r.Id)))
+            {
+                if (rule.HasCheck)
+                {
+                    _errors.Add(rule.ErrorAt("id",
+                        $"{rule.Id} is an id for rule packs ({RuleIds.PackPoolFirstId}-{RuleIds.PackPoolLastId}), and no pack this project references has it, so this rule overrides nothing. "
+                        + $"Reference the pack, or give the rule an id of your own, e.g. {RuleIds.NextFree(_usedIds, store: false)}.",
+                        isWarning: true));
+                }
+                else if (packBlocks.Contains(RuleIds.PackBlockOf(rule.Id)))
+                {
+                    _errors.Add(rule.ErrorAt("id", $"No rule pack this project references has a rule {rule.Id}, so there is nothing to switch {(rule.Enabled ? "on" : "off")}. Check the id, or delete this file.", isWarning: true));
+                }
+            }
+        }
+
         public void RejectIdsClaimedTwice()
         {
             foreach (IGrouping<(string Id, int Rank), Rule> sameLayer in InPool.GroupBy(r => (r.Id, Rank(r))))
@@ -170,12 +213,13 @@ public static class RuleLoader
                 }
 
                 bool sameNames = claimants.Select(r => r.FileName).Distinct(StringComparer.OrdinalIgnoreCase).Count() < claimants.Count;
-                string names = WordList.And([.. claimants.Select(r => sameNames ? r.Path : r.FileName)]);
+                string names = WordList.And([.. claimants.Select(r => r.Pack is { } pack ? $"{r.FileName} in pack {pack}" : sameNames ? r.Path : r.FileName)]);
                 foreach (Rule rule in claimants)
                 {
-                    _errors.Add(rule.ErrorAt("id",
-                        $"{rule.Id} is claimed by {claimants.Count} rule files at the same level ({names}), so none of them runs. "
-                        + $"Give all but one of them another id; {RuleIds.NextFree(_usedIds, rule.IsFromStore)} is free."));
+                    string advice = rule.Pack is not null ? "Each pack must keep to its own block of ids: tell the packs' authors, or add a rule with this id to the repo to decide what it does."
+                        : RuleIds.IsInPackPool(rule.Id) ? "Keep one of them."
+                        : $"Give all but one of them another id; {RuleIds.NextFree(_usedIds, rule.IsFromStore)} is free.";
+                    _errors.Add(rule.ErrorAt("id", $"{rule.Id} is claimed by {claimants.Count} rule files at the same level ({names}), so none of them runs. {advice}"));
                     _broken.Add(rule);
                 }
             }
@@ -203,16 +247,49 @@ public static class RuleLoader
                     }
                 }
 
-                if (atTop.Count == 1 && !_broken.Contains(atTop[0]) && atTop[0].Enabled)
+                if (atTop.Count == 1 && !_broken.Contains(atTop[0]) && atTop[0].Enabled && (atTop[0].IsSwitchOn ? SwitchedOnBy(atTop[0], byId) : atTop[0]) is { } winner)
                 {
-                    winners.Add(atTop[0]);
+                    winners.Add(winner);
                 }
             }
 
             return winners;
         }
 
-        /// <summary>A store rule that is the same rule as one in the repo (promoted with --pr, or adopted from here) would report twice.</summary>
+        /// <summary>
+        /// The rule <paramref name="file"/> (only <c>id</c> and <c>enabled: true</c>) switches on: the next one down that says
+        /// what to check, unless that one is broken. An in-repo file never switches on a store rule: CI doesn't have it.
+        /// </summary>
+        private Rule? SwitchedOnBy(Rule file, IEnumerable<Rule> sameId)
+        {
+            foreach (IGrouping<int, Rule> level in sameId
+                .Where(r => Rank(r) < Rank(file) && (file.IsFromStore || !r.IsFromStore))
+                .GroupBy(Rank)
+                .OrderByDescending(g => g.Key))
+            {
+                if (level.Any(_broken.Contains))
+                {
+                    return null;
+                }
+
+                if (level.FirstOrDefault(r => r.HasCheck) is { } rule)
+                {
+                    rule.Enabled = true;
+                    file.TurnsOn = rule;
+                    return rule;
+                }
+            }
+
+            // Pack ids: WarnAboutPackIdsWithoutAPack has decided whether that matters in this project.
+            if (file.Pack is not null || !RuleIds.IsInPackPool(file.Id))
+            {
+                _errors.Add(file.ErrorAt("id", $"This file only switches {file.Id} on, but no layer below it has a rule {file.Id}. Add one of 'match' (a C# pattern), 'require' or 'forbid' to make it a rule, or delete it."));
+            }
+
+            return null;
+        }
+
+        /// <summary>A store rule that is the same rule as one in the repo or its packs (promoted with --pr, adopted from here, or since published in a pack) would report twice.</summary>
         private ImmutableArray<Rule> WithoutDuplicatesOfRepoRules(List<Rule> winners)
         {
             Dictionary<string, Rule> inRepo = [];

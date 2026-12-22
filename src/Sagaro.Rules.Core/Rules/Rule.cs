@@ -60,12 +60,27 @@ public sealed class Rule
     /// <summary>True when the rule comes from the user store (<c>~/.sagaro</c>), not the repo.</summary>
     public bool IsFromStore => RuleLayers.IsStore(Layer);
 
-    /// <summary>Set for store rules: the folder their scope globs are relative to (see <see cref="RuleFile.BaseDirectory"/>).</summary>
+    /// <summary>The rule pack (NuGet package id) the rule came in; null at every other layer.</summary>
+    public string? Pack { get; set; }
+
+    /// <summary>
+    /// True for a file that only switches an inherited rule on (<c>id</c> and <c>enabled: true</c>, nothing else). What the
+    /// rule checks comes from the next layer down that says (docs/rule-format.md).
+    /// </summary>
+    public bool IsSwitchOn { get; internal set; }
+
+    /// <summary>For a file that switched a rule on (<see cref="IsSwitchOn"/>): that rule, once loaded.</summary>
+    public Rule? TurnsOn { get; internal set; }
+
+    /// <summary>True when the file says what to check (a file that only switches a rule on or off doesn't).</summary>
+    public bool HasCheck => Matches.Count > 0 || Require is not null || Forbid is not null;
+
+    /// <summary>Set for store and pack rules: the folder their scope globs are relative to (see <see cref="RuleFile.BaseDirectory"/>).</summary>
     public string? BaseDirectoryOverride { get; set; }
 
     /// <summary>
     /// The folder scope globs are relative to (forward slashes): the folder holding the rule's <c>.sagaro</c> folder
-    /// (project dir or repo root), or, for a store rule, the repo root or project folder it applies to.
+    /// (project dir or repo root), or, for a store or pack rule, the repo root or project folder it applies to.
     /// </summary>
     public string BaseDirectory => BaseDirectoryOverride is { Length: > 0 } b ? RulePaths.Normalize(b).TrimEnd('/') : RulePaths.BaseDirectoryOf(Path);
 
@@ -94,7 +109,8 @@ public sealed class Rule
     internal RuleLoadError ErrorAt(string key, string message, bool isWarning = false)
     {
         KeyLocation location = LocationOf(key);
-        return new RuleLoadError(Path, message, location.Span, location.LineSpan, isWarning);
+        RuleLoadError error = new(Path, message, location.Span, location.LineSpan, isWarning);
+        return Pack is { } pack ? error.FromPack(pack) : error;
     }
 
     internal readonly struct KeyLocation(TextSpan span, LinePositionSpan lineSpan)

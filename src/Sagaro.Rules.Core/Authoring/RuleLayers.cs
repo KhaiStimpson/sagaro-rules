@@ -4,16 +4,20 @@ namespace Sagaro.Rules.Core.Authoring;
 public static class RuleLayers
 {
     /// <summary>Every layer, lowest precedence first.</summary>
-    public static IReadOnlyList<RuleLayer> All { get; } = [RuleLayer.Global, RuleLayer.UserRepo, RuleLayer.UserProject, RuleLayer.Repo, RuleLayer.Project];
+    public static IReadOnlyList<RuleLayer> All { get; } = [RuleLayer.Global, RuleLayer.UserRepo, RuleLayer.UserProject, RuleLayer.Pack, RuleLayer.Repo, RuleLayer.Project];
 
-    /// <summary>0 (global) to 4 (project): a higher number wins for the same id.</summary>
+    /// <summary>The layers a rule can be written to: all but <see cref="RuleLayer.Pack"/>, whose files belong to the package.</summary>
+    public static IReadOnlyList<RuleLayer> Writable { get; } = [.. All.Where(l => l != RuleLayer.Pack)];
+
+    /// <summary>0 (global) to 5 (project): a higher number wins for the same id.</summary>
     public static int Precedence(RuleLayer layer) => layer switch
     {
         RuleLayer.Global => 0,
         RuleLayer.UserRepo => 1,
         RuleLayer.UserProject => 2,
-        RuleLayer.Repo => 3,
-        _ => 4,
+        RuleLayer.Pack => 3,
+        RuleLayer.Repo => 4,
+        _ => 5,
     };
 
     /// <summary>True for the three layers in the user store (<c>~/.sagaro</c>).</summary>
@@ -22,12 +26,13 @@ public static class RuleLayers
     /// <summary>True for layers scoped to one project (project and user project).</summary>
     public static bool IsProjectLayer(RuleLayer layer) => layer is RuleLayer.Project or RuleLayer.UserProject;
 
-    /// <summary>The protocol and metadata name: <c>global</c>, <c>userRepo</c>, <c>userProject</c>, <c>repo</c>, <c>project</c>.</summary>
+    /// <summary>The protocol and metadata name: <c>global</c>, <c>userRepo</c>, <c>userProject</c>, <c>pack</c>, <c>repo</c>, <c>project</c>.</summary>
     public static string ToName(RuleLayer layer) => layer switch
     {
         RuleLayer.Global => "global",
         RuleLayer.UserRepo => "userRepo",
         RuleLayer.UserProject => "userProject",
+        RuleLayer.Pack => "pack",
         RuleLayer.Project => "project",
         _ => "repo",
     };
@@ -38,6 +43,7 @@ public static class RuleLayers
         RuleLayer.Global => "global (store)",
         RuleLayer.UserRepo => "user repo (store)",
         RuleLayer.UserProject => "user project (store)",
+        RuleLayer.Pack => "pack",
         RuleLayer.Project => "project",
         _ => "repo",
     };
@@ -57,6 +63,9 @@ public static class RuleLayers
                 return true;
             case "userproject":
                 layer = RuleLayer.UserProject;
+                return true;
+            case "pack":
+                layer = RuleLayer.Pack;
                 return true;
             case "repo":
                 layer = RuleLayer.Repo;

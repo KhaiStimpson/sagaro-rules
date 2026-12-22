@@ -1,0 +1,7 @@
+<Project>
+  <!-- Hands the pack's rules to Sagaro.Rules. The same in every pack: the file name is the package id, which names the pack. -->
+  <ItemGroup>
+    <AdditionalFiles Include="$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '../sagaro/rules'))**/*.yaml"
+                     SagaroKind="rule" SagaroLayer="pack" SagaroPack="$(MSBuildThisFileName)" Visible="false" />
+  </ItemGroup>
+</Project>

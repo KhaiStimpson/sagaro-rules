@@ -1,0 +1,8 @@
+<Project>
+  <Import Project="../Directory.Build.props" />
+
+  <!-- The whole repo uses the pack. -->
+  <ItemGroup>
+    <PackageReference Include="Contoso.Rules.Sample" Version="$(SamplePackVersion)" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

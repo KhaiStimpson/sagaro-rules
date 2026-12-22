@@ -4,8 +4,8 @@ namespace Sagaro.Rules.Core.Rules;
 
 /// <summary>
 /// Roslyn needs every diagnostic id declared before rule files are read, so the engine declares a
-/// fixed pool (SR0001..SR4999) that repo and project rules claim ids from. Per-rule ids keep
-/// .editorconfig overrides, #pragma and NoWarn working as developers expect.
+/// fixed pool that rules claim ids from: SR0001..SR4999 for repo, project and store rules, SR5000..SR8999 for rule
+/// packs. Per-rule ids keep .editorconfig overrides, #pragma and NoWarn working as developers expect.
 /// </summary>
 public static class RuleIds
 {
@@ -21,6 +21,16 @@ public static class RuleIds
     /// <summary>New store rules (<c>~/.sagaro</c>) take ids from <c>SR4000</c>-<c>SR4999</c>, so they never collide with new repo rules.</summary>
     public const int StorePoolFirst = 4000;
     public const string StorePoolFirstId = "SR4000";
+
+    /// <summary>
+    /// Rule packs (NuGet packages of rule files) take ids from <c>SR5000</c>-<c>SR8999</c>, in blocks of
+    /// <see cref="PackBlockSize"/> that <c>packs/registry.yaml</c> hands out, so two packs never collide.
+    /// </summary>
+    public const int PackPoolFirst = 5000;
+    public const int PackPoolLast = 8999;
+    public const string PackPoolFirstId = "SR5000";
+    public const string PackPoolLastId = "SR8999";
+    public const int PackBlockSize = 100;
 
     /// <summary>Discovery: a rule the codebase already implies.</summary>
     public const string SuggestionId = "SR9000";
@@ -70,8 +80,17 @@ public static class RuleIds
         return true;
     }
 
-    /// <summary>True when <paramref name="id"/> is one of the ids repo and project rules may claim.</summary>
+    /// <summary>True when <paramref name="id"/> is an id a new repo, project or store rule may claim (<c>SR0001</c>-<c>SR4999</c>).</summary>
     public static bool IsInPool(string? id) => TryParse(id, out int number) && number is >= PoolFirst and <= PoolLast;
+
+    /// <summary>True when <paramref name="id"/> is a rule pack's id (<c>SR5000</c>-<c>SR8999</c>).</summary>
+    public static bool IsInPackPool(string? id) => TryParse(id, out int number) && number is >= PackPoolFirst and <= PackPoolLast;
+
+    /// <summary>True for every id a rule file can have, a pack's included; the analyzer declares exactly these.</summary>
+    public static bool IsRuleId(string? id) => TryParse(id, out int number) && number is >= PoolFirst and <= PackPoolLast;
+
+    /// <summary>The block a pack id belongs to: <c>SR5042</c> is in block 5000.</summary>
+    public static int PackBlockOf(string id) => TryParse(id, out int number) ? number - (number % PackBlockSize) : 0;
 
     /// <summary>True when <paramref name="id"/> is in the range new store rules take (<c>SR4000</c>-<c>SR4999</c>).</summary>
     public static bool IsInStorePool(string? id) => TryParse(id, out int number) && number is >= StorePoolFirst and <= PoolLast;

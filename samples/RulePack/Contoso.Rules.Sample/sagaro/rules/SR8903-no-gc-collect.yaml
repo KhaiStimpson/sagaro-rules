@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
+id: SR8903
+title: "Don't call GC.Collect"
+severity: warning
+message: "Leave garbage collection to the runtime"
+match: "System.GC.Collect()"
+examples:
+  bad: |
+    System.GC.Collect();

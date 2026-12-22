@@ -36,6 +36,7 @@ public sealed class RuleBuilder
 
     private RuleLayer? _layer;
     private string? _baseDirectory;
+    private string? _pack;
 
     public string Path => _folder + (_fileName ?? $"{_id}-rule.yaml");
 
@@ -155,6 +156,13 @@ public sealed class RuleBuilder
         return this;
     }
 
+    /// <summary>Only <c>id</c> and <c>enabled: true</c>: switches an inherited rule on.</summary>
+    public RuleBuilder SwitchingOn()
+    {
+        _match = null;
+        return WithLine("enabled: true");
+    }
+
     public RuleBuilder Disabled()
     {
         _enabled = false;
@@ -260,7 +268,7 @@ public sealed class RuleBuilder
         return yaml.ToString();
     }
 
-    public RuleFile ToRuleFile() => new(Path, ToYaml(), _layer, _baseDirectory);
+    public RuleFile ToRuleFile() => new(Path, ToYaml(), _layer, _baseDirectory, _pack);
 
     /// <summary>A store rule: global, user repo or user project layer, in a store-shaped folder under <see cref="TestPaths.StoreRoot"/>.</summary>
     public RuleBuilder InStore(RuleLayer layer)
@@ -273,6 +281,15 @@ public sealed class RuleBuilder
             RuleLayer.UserRepo => TestPaths.StoreRoot + @"repos\github.com\owner\repo\rules\",
             _ => TestPaths.StoreRoot + @"repos\github.com\owner\repo\projects\src\Test\rules\",
         });
+    }
+
+    /// <summary>A rule in version 1.2.0 of the installed rule pack <paramref name="pack"/>.</summary>
+    public RuleBuilder InPack(string pack = "Contoso.Rules")
+    {
+        _layer = RuleLayer.Pack;
+        _pack = pack;
+        _baseDirectory = TestPaths.RepoRoot;
+        return InFolder(TestPaths.PackageCache + pack.ToLowerInvariant() + @"\1.2.0\sagaro\rules\");
     }
 
     /// <summary>Loads the file at <paramref name="layer"/> (the default is from its path).</summary>

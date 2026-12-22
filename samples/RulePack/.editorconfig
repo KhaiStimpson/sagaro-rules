@@ -1,0 +1,9 @@
+# Stand-in customer repo: no style rules, so the only diagnostics are the intentional Sagaro rule hits.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4

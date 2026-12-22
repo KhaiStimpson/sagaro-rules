@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Contoso.Backoffice/Contoso.Backoffice.csproj" />
+    <Project Path="src/Contoso.Storefront/Contoso.Storefront.csproj" />
+  </Folder>
+</Solution>

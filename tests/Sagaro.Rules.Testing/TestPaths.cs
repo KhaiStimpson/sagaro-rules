@@ -17,4 +17,7 @@ public static class TestPaths
 
     /// <summary>A user store (<c>~/.sagaro</c>) outside the repo.</summary>
     public const string StoreRoot = @"C:\Users\dev\.sagaro\";
+
+    /// <summary>The NuGet package cache, where installed rule packs are.</summary>
+    public const string PackageCache = @"C:\Users\dev\.nuget\packages\";
 }
