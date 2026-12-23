@@ -51,7 +51,9 @@ internal static class ProcessRunner
                 return null;
             }
 
+#pragma warning disable SR5011 // For callers that can't await: each Wait has a time limit, and Result is only read once its task has finished.
             return output.Wait(OutputGrace) && error.Wait(OutputGrace) ? new ProcessResult(process.ExitCode, output.Result, error.Result) : null;
+#pragma warning restore SR5011
         }
         catch (Win32Exception e)
         {

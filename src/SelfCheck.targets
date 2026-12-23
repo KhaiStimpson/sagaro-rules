@@ -1,0 +1,39 @@
+<Project>
+  <!--
+    This repo checks its own code with Sagaro.Rules and the Essentials pack (docs/packaging.md, "This repo checks itself").
+    Imported by the Directory.Build.targets of src/ and extensions/vs/src/, so tests, samples and packs are left out.
+
+    PackageDownload, not PackageReference: src/Sagaro.Rules.Package has the package id Sagaro.Rules, so a reference
+    anywhere below it is a dependency cycle (NU1108). A download restores the package without adding it to the
+    dependency graph, and this file does what NuGet would: imports its build files and adds its analyzers.
+
+    These are released packages, never the ones being built: a broken engine or rule can't stop the build of its own fix.
+  -->
+  <PropertyGroup>
+    <!-- A version on NuGet.org. Both solutions use this one, so it isn't in either Directory.Packages.props. -->
+    <SagaroSelfCheckVersion>0.2.0</SagaroSelfCheckVersion>
+    <!-- A personal rule in ~/.sagaro must not fail this repo's build: local builds report what CI does. -->
+    <SagaroRulesUseStore>false</SagaroRulesUseStore>
+    <!-- NuGetPackageRoot comes from the restore, so before the first one these files aren't found and nothing is imported. -->
+    <_SagaroSelfCheckRules>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))sagaro.rules/$(SagaroSelfCheckVersion)/</_SagaroSelfCheckRules>
+    <_SagaroSelfCheckPack>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))sagaro.rules.essentials/$(SagaroSelfCheckVersion)/</_SagaroSelfCheckPack>
+    <_SagaroSelfCheckReady Condition="'$(NuGetPackageRoot)' != '' and Exists('$(_SagaroSelfCheckRules)') and Exists('$(_SagaroSelfCheckPack)')">true</_SagaroSelfCheckReady>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageDownload Include="Sagaro.Rules;Sagaro.Rules.Essentials" Version="[$(SagaroSelfCheckVersion)]" />
+  </ItemGroup>
+
+  <Import Project="$(_SagaroSelfCheckRules)buildTransitive/Sagaro.Rules.props" Condition="'$(_SagaroSelfCheckReady)' == 'true'" />
+  <Import Project="$(_SagaroSelfCheckPack)buildTransitive/Sagaro.Rules.Essentials.props" Condition="'$(_SagaroSelfCheckReady)' == 'true'" />
+  <Import Project="$(_SagaroSelfCheckRules)buildTransitive/Sagaro.Rules.targets" Condition="'$(_SagaroSelfCheckReady)' == 'true'" />
+
+  <ItemGroup Condition="'$(_SagaroSelfCheckReady)' == 'true'">
+    <Analyzer Include="$(_SagaroSelfCheckRules)analyzers/dotnet/cs/*.dll" />
+  </ItemGroup>
+
+  <!-- Without the packages the build would pass unchecked. Not in design-time builds, so an IDE still loads the project. -->
+  <Target Name="_SagaroSelfCheckLoaded" BeforeTargets="CoreCompile" Condition="'$(_SagaroSelfCheckReady)' != 'true' and '$(DesignTimeBuild)' != 'true'">
+    <Error Text="Sagaro.Rules $(SagaroSelfCheckVersion), which checks this repo's own code, isn't loaded. Run dotnet restore and build again (in an IDE, reload the solution)." />
+  </Target>
+</Project>
