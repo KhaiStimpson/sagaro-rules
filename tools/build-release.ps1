@@ -9,7 +9,7 @@
 
   1. Checks every version that ships equals VersionPrefix (Directory.Build.props): the VS Code and Visual Studio
      manifests, and the Claude Code plugin's plugin.json and marketplace.json.
-  2. ./tools/pack-and-verify.ps1: packs Sagaro.Rules and proves it from a clean consumer.
+  2. ./tools/pack-and-verify.ps1: packs Sagaro.Rules and Sagaro.Rules.Essentials and proves them from clean consumers.
   3. Packs the sagaro-rules .NET tool (Sagaro.Rules.Cli).
   4. Publishes the server both extensions bundle (artifacts/server).
   5. Packages the VS Code extension and builds the Visual Studio extension, each with the server bundled.
@@ -63,8 +63,8 @@ Write-Host "  release version: $version"
 $suffixArgs = @()
 if ($VersionSuffix) { $suffixArgs = @("-p:VersionSuffix=$VersionSuffix") }
 
-# 2. The package, verified from a clean consumer
-Write-Step 'Pack and verify Sagaro.Rules'
+# 2. The packages, verified from clean consumers
+Write-Step 'Pack and verify Sagaro.Rules and Sagaro.Rules.Essentials'
 $packArgs = @{}
 if ($VersionSuffix) { $packArgs.VersionSuffix = $VersionSuffix }
 & (Join-Path $PSScriptRoot 'pack-and-verify.ps1') @packArgs
@@ -111,6 +111,7 @@ if (Test-Path $OutDir) { Remove-Item -Recurse -Force $OutDir }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $files = [ordered]@{
   (Join-Path $packages "Sagaro.Rules.$version.nupkg")     = "Sagaro.Rules.$version.nupkg"
+  (Join-Path $packages "Sagaro.Rules.Essentials.$version.nupkg") = "Sagaro.Rules.Essentials.$version.nupkg"
   (Join-Path $packages "Sagaro.Rules.Cli.$version.nupkg") = "Sagaro.Rules.Cli.$version.nupkg"
   $vscodeVsix                                              = "sagaro-rules-vscode-$version.vsix"
   $vsVsix                                                  = "Sagaro.Rules.VisualStudio-$version.vsix"
@@ -121,7 +122,7 @@ foreach ($entry in $files.GetEnumerator()) {
 }
 
 # Both VSIXs must carry the server (a VSIX without it installs but can't start), and every file the licence and the
-# third-party notices (the Sagaro.Rules package bundles no third-party code and declares MIT in its nuspec).
+# third-party notices (the Sagaro.Rules and Essentials packages bundle no third-party code and declare MIT in their nuspecs).
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function Get-Entries([string] $file) {
   $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $OutDir $file))
@@ -144,10 +145,12 @@ $vsLicense = Join-Path $root 'extensions/vs/src/Sagaro.Rules.VisualStudio/Resour
 if ((Get-Content $vsLicense -Raw).Replace("`r", '') -ne (Get-Content (Join-Path $root 'LICENSE') -Raw).Replace("`r", '')) {
   throw "$vsLicense differs from LICENSE: copy LICENSE over it"
 }
-$zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $OutDir "Sagaro.Rules.$version.nupkg"))
-try { $nuspec = [IO.StreamReader]::new(($zip.Entries | Where-Object FullName -EQ 'Sagaro.Rules.nuspec').Open()).ReadToEnd() } finally { $zip.Dispose() }
-if ($nuspec -notmatch '<license type="expression">MIT</license>') { throw "Sagaro.Rules.$version.nupkg doesn't declare MIT" }
-Write-Host "  Sagaro.Rules.$version.nupkg: license expression MIT"
+foreach ($id in 'Sagaro.Rules', 'Sagaro.Rules.Essentials') {
+  $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $OutDir "$id.$version.nupkg"))
+  try { $nuspec = [IO.StreamReader]::new(($zip.Entries | Where-Object FullName -EQ "$id.nuspec").Open()).ReadToEnd() } finally { $zip.Dispose() }
+  if ($nuspec -notmatch '<license type="expression">MIT</license>') { throw "$id.$version.nupkg doesn't declare MIT" }
+  Write-Host "  $id.$version.nupkg: license expression MIT"
+}
 
 $sums = Get-ChildItem $OutDir -File | Sort-Object Name | ForEach-Object {
   "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"

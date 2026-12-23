@@ -12,7 +12,7 @@ public sealed class RuleSchemaTests
     private static readonly JsonSchema Schema = JsonSchema.FromText(File.ReadAllText(RepoFiles.PathOf("schema/sagaro-rule.schema.json")));
 
     public static TheoryData<string> SampleRuleFiles() =>
-        [.. Directory.GetFiles(RepoFiles.PathOf("samples"), "*.yaml", SearchOption.AllDirectories)
+        [.. new[] { "samples", "packs" }.SelectMany(f => Directory.GetFiles(RepoFiles.PathOf(f), "*.yaml", SearchOption.AllDirectories))
             .Where(p => RuleLoader.IsRuleFile(p) || IsPackRule(p))
             .Select(p => Path.GetRelativePath(RepoFiles.Root, p))];
 
@@ -54,7 +54,7 @@ public sealed class RuleSchemaTests
 
         schema.IsValid.ShouldBeTrue(Describe(schema));
         string path = RepoFiles.PathOf(relativePath);
-        List<RuleFile> files = [IsPackRule(path) ? new RuleFile(path, yaml, RuleLayer.Pack, pack: "Contoso.Rules.Sample") : new RuleFile(path, yaml)];
+        List<RuleFile> files = [IsPackRule(path) ? new RuleFile(path, yaml, RuleLayer.Pack, pack: "Contoso.Rules") : new RuleFile(path, yaml)];
         if (!IsPackRule(path) && Path.GetFileName(path)[..6] is var id && RuleIds.IsInPackPool(id))
         {
             files.Add(A.Rule().WithId(id).InPack().ToRuleFile()); // an override is only valid with the pack it overrides
@@ -107,7 +107,7 @@ public sealed class RuleSchemaTests
         CompiledRuleSet.Create([rule.ToRuleFile()]).Errors.ShouldBeEmpty();
     }
 
-    private static bool IsPackRule(string path) => path.Replace('\\', '/').Contains("/Contoso.Rules.Sample/sagaro/rules/", StringComparison.Ordinal);
+    private static bool IsPackRule(string path) => path.Replace('\\', '/').Contains("/sagaro/rules/", StringComparison.Ordinal);
 
     private static EvaluationResults Validate(string yaml) =>
         Schema.Evaluate(YamlJson.ToJson(yaml), new EvaluationOptions { OutputFormat = OutputFormat.List });

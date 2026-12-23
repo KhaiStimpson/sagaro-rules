@@ -1,0 +1,4 @@
+<Project>
+  <!-- For packages.config projects, which don't read buildTransitive/. -->
+  <Import Project="../buildTransitive/$(MSBuildThisFile)" />
+</Project>

@@ -4,7 +4,7 @@
     the package's own buildTransitive .props/.targets (rule discovery, see docs/packaging.md) plus Engine + Core as analyzers.
     Layers: repo rules (samples/.sagaro/rules) + project rules (<project>/.sagaro/rules). Same id in both: the project wins.
     This file deliberately does not import the root Directory.Build.props: samples/ stands in for a customer repo.
-    samples/PackageConsumer and samples/RulePack have their own Directory.Build.props/.targets and use the real packages instead.
+    samples/PackageConsumer, samples/EssentialsConsumer and samples/RulePack have their own Directory.Build.props/.targets and use the real packages instead.
   -->
   <Import Project="$(MSBuildThisFileDirectory)..\src\Sagaro.Rules.Package\buildTransitive\Sagaro.Rules.props" />
 

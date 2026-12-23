@@ -11,6 +11,7 @@ Sagaro Rules turns small YAML files (`.sagaro/rules/*.yaml`) into Roslyn diagnos
 | Commands, MCP server, hooks, the `serve` process the extensions use | `src/Sagaro.Rules.Cli` |
 | The GitHub App | `src/Sagaro.Rules.PrBot` |
 | NuGet layout and MSBuild wiring | `src/Sagaro.Rules.Package` |
+| The Essentials rule pack | `packs/Sagaro.Rules.Essentials` ([docs/packs.md](docs/packs.md)) |
 | Rule editor and panels, for both IDEs | `extensions/webview` (Preact) |
 | IDE glue | `extensions/vscode`, `extensions/vs` |
 | Claude Code plugin | `extensions/claude` |

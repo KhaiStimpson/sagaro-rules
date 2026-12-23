@@ -13,7 +13,7 @@ internal sealed record ConsumerBuild(ProcessResult Result, IReadOnlyList<BuildDi
 /// <summary>
 /// Packs Sagaro.Rules once per test run (Release, a unique prerelease version so the NuGet cache never serves a
 /// stale copy), and builds a temp copy of samples/PackageConsumer against it on first use. Packs samples/RulePack's rule
-/// pack the same way, for <see cref="RulePackRepo"/>.
+/// pack the same way, for <see cref="RulePackRepo"/>, and the Essentials pack for samples/EssentialsConsumer.
 /// </summary>
 public sealed class PackageFixture : IAsyncDisposable
 {
@@ -21,12 +21,16 @@ public sealed class PackageFixture : IAsyncDisposable
     private readonly Lazy<Task<PackedPackage>> _package;
     private readonly Lazy<Task<ConsumerBuild>> _consumer;
     private readonly Lazy<Task<PackedPackage>> _rulePack;
+    private readonly Lazy<Task<PackedPackage>> _essentials;
+    private readonly Lazy<Task<ConsumerBuild>> _essentialsConsumer;
 
     public PackageFixture()
     {
         _package = new Lazy<Task<PackedPackage>>(PackAsync);
-        _consumer = new Lazy<Task<ConsumerBuild>>(BuildConsumerAsync);
+        _consumer = new Lazy<Task<ConsumerBuild>>(() => BuildConsumerAsync(RepoPaths.PackageConsumer, "PackageConsumer.slnx"));
         _rulePack = new Lazy<Task<PackedPackage>>(PackRulePackAsync);
+        _essentials = new Lazy<Task<PackedPackage>>(PackEssentialsAsync);
+        _essentialsConsumer = new Lazy<Task<ConsumerBuild>>(BuildEssentialsConsumerAsync);
     }
 
     internal Task<PackedPackage> PackageAsync() => _package.Value;
@@ -34,6 +38,10 @@ public sealed class PackageFixture : IAsyncDisposable
     internal Task<ConsumerBuild> ConsumerAsync() => _consumer.Value;
 
     internal Task<PackedPackage> RulePackAsync() => _rulePack.Value;
+
+    internal Task<PackedPackage> EssentialsAsync() => _essentials.Value;
+
+    internal Task<ConsumerBuild> EssentialsConsumerAsync() => _essentialsConsumer.Value;
 
     /// <summary>A fresh copy of samples/RulePack that restores both packages from the local folder they were just packed to.</summary>
     internal async Task<RulePackRepo> RulePackRepoAsync()
@@ -47,6 +55,7 @@ public sealed class PackageFixture : IAsyncDisposable
     {
         await RemoveFromCacheAsync("sagaro.rules", _package);
         await RemoveFromCacheAsync("contoso.rules.sample", _rulePack);
+        await RemoveFromCacheAsync("sagaro.rules.essentials", _essentials);
         _work.Dispose();
     }
 
@@ -67,18 +76,30 @@ public sealed class PackageFixture : IAsyncDisposable
     private async Task<PackedPackage> PackAsync()
     {
         string output = Path.Combine(_work.Path, "packages");
-        string suffix = UniqueSuffix();
-        ProcessResult result = await ChildProcess.DotNetAsync(
-            RepoPaths.Root, "pack", RepoPaths.PackProject, "-c", "Release", "-o", output, $"-p:VersionSuffix={suffix}", "--disable-build-servers", "-tl:off");
-        if (result.ExitCode != 0)
-        {
-            throw new InvalidOperationException($"dotnet pack failed ({result.ExitCode}):\n{result.Output}");
-        }
-
+        await PackProjectAsync(RepoPaths.PackProject, output, UniqueSuffix());
         string nupkg = Directory.GetFiles(output, "Sagaro.Rules.*.nupkg").Single();
         using ZipArchive archive = ZipFile.OpenRead(nupkg);
         string version = NuspecReader.Read(archive).Version;
         return new PackedPackage(nupkg, version);
+    }
+
+    /// <summary>Packed with Sagaro.Rules' version, as a release does.</summary>
+    private async Task<PackedPackage> PackEssentialsAsync()
+    {
+        PackedPackage package = await PackageAsync();
+        string output = Path.GetDirectoryName(package.Path)!;
+        await PackProjectAsync(RepoPaths.EssentialsProject, output, package.Version[(package.Version.IndexOf('-', StringComparison.Ordinal) + 1)..]);
+        return new PackedPackage(Path.Combine(output, $"Sagaro.Rules.Essentials.{package.Version}.nupkg"), package.Version);
+    }
+
+    private static async Task PackProjectAsync(string project, string output, string suffix)
+    {
+        ProcessResult result = await ChildProcess.DotNetAsync(
+            RepoPaths.Root, "pack", project, "-c", "Release", "-o", output, $"-p:VersionSuffix={suffix}", "--disable-build-servers", "-tl:off");
+        if (result.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"dotnet pack failed ({result.ExitCode}):\n{result.Output}");
+        }
     }
 
     private async Task<PackedPackage> PackRulePackAsync()
@@ -101,36 +122,40 @@ public sealed class PackageFixture : IAsyncDisposable
         CopyDirectory(RepoPaths.RulePackSample, destination);
         Directory.CreateDirectory(Path.Combine(destination, ".git"));
         Directory.CreateDirectory(Path.Combine(destination, "consumer", ".git"));
-        string config = Path.Combine(destination, "nuget.config");
-        string text = File.ReadAllText(config);
-        text.ShouldContain("../../artifacts/packages");
-        File.WriteAllText(config, text.Replace("../../artifacts/packages", Path.GetDirectoryName(package.Path), StringComparison.Ordinal));
+        UseLocalPackages(destination, package);
         return destination;
     }
 
-    private async Task<ConsumerBuild> BuildConsumerAsync()
+    private async Task<ConsumerBuild> BuildEssentialsConsumerAsync()
+    {
+        await EssentialsAsync();
+        return await BuildConsumerAsync(RepoPaths.EssentialsConsumer, "EssentialsConsumer.slnx");
+    }
+
+    /// <summary>Builds a temp copy of a consumer sample against the package, without the developer's own rule store.</summary>
+    private async Task<ConsumerBuild> BuildConsumerAsync(string sample, string solution)
     {
         PackedPackage package = await PackageAsync();
-        string consumer = Path.Combine(_work.Path, "consumer");
-        CopyDirectory(RepoPaths.PackageConsumer, consumer);
-        File.WriteAllText(Path.Combine(consumer, "nuget.config"), $"""
-            <?xml version="1.0" encoding="utf-8"?>
-            <configuration>
-              <packageSources>
-                <clear />
-                <add key="sagaro-local" value="{Path.GetDirectoryName(package.Path)}" />
-                <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-              </packageSources>
-              <packageSourceMapping>
-                <packageSource key="sagaro-local"><package pattern="Sagaro.Rules" /></packageSource>
-                <packageSource key="nuget.org"><package pattern="*" /></packageSource>
-              </packageSourceMapping>
-            </configuration>
-            """);
+        string consumer = Path.Combine(_work.Path, Path.GetFileName(sample));
+        CopyDirectory(sample, consumer);
+        Directory.CreateDirectory(Path.Combine(consumer, ".git"));
+        File.WriteAllText(Path.Combine(consumer, ".git", "HEAD"), "ref: refs/heads/main\n"); // the folder a pack's scope globs are relative to
+        UseLocalPackages(consumer, package);
 
         ProcessResult result = await ChildProcess.DotNetAsync(
-            consumer, "build", "PackageConsumer.slnx", $"-p:SagaroRulesVersion={package.Version}", "--disable-build-servers", "-tl:off", "-clp:NoSummary");
+            consumer,
+            new Dictionary<string, string?> { ["SAGARO_NO_STORE"] = "1" },
+            ["build", solution, $"-p:SagaroRulesVersion={package.Version}", "--disable-build-servers", "-tl:off", "-clp:NoSummary"]);
         return new ConsumerBuild(result, BuildDiagnostic.Parse(result.Output));
+    }
+
+    /// <summary>Points a copied sample's nuget.config at the folder the packages were just packed to.</summary>
+    private static void UseLocalPackages(string sample, PackedPackage package)
+    {
+        string config = Path.Combine(sample, "nuget.config");
+        string text = File.ReadAllText(config);
+        text.ShouldContain("../../artifacts/packages");
+        File.WriteAllText(config, text.Replace("../../artifacts/packages", Path.GetDirectoryName(package.Path), StringComparison.Ordinal));
     }
 
     private static void CopyDirectory(string source, string destination)

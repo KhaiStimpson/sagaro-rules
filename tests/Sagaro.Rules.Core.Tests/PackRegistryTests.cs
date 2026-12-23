@@ -28,5 +28,17 @@ public sealed class PackRegistryTests
         Blocks.Single(b => b.Pack == "Sagaro.Rules.Essentials").First.ShouldBe("SR5000");
     }
 
+    [Fact]
+    public void Given_the_packs_in_this_repo_When_reading_their_rules_Then_every_id_is_in_the_packs_own_block()
+    {
+        foreach (string file in Directory.GetFiles(RepoFiles.PathOf("packs"), "*.yaml", SearchOption.AllDirectories).Where(f => !f.EndsWith("registry.yaml", StringComparison.Ordinal)))
+        {
+            string pack = Path.GetRelativePath(RepoFiles.PathOf("packs"), file).Split(Path.DirectorySeparatorChar)[0];
+            string id = Path.GetFileName(file)[..6];
+
+            RuleIds.Format(RuleIds.PackBlockOf(id)).ShouldBe(Blocks.Single(b => b.Pack == pack).First, file);
+        }
+    }
+
     private static string Text(JsonNode block, string key) => block[key].ShouldNotBeNull($"a block has no '{key}'").GetValue<string>();
 }

@@ -1,6 +1,6 @@
 # Releasing
 
-A release is a **GitHub release**, made by `.github/workflows/release.yml` from a version tag. It attaches the files people install by hand: the `Sagaro.Rules` package, the `Sagaro.Rules.Cli` tool package, the VS Code and Visual Studio VSIXs, and `SHA256SUMS.txt`. Publishing to NuGet.org, the Visual Studio Marketplace or Open VSX is **deferred** (design.md, Decisions). The Claude Code plugin publishes from the same tag (`release-claude-plugin.yml`, to the `claude-plugin-dist` branch its marketplace points at).
+A release is a **GitHub release**, made by `.github/workflows/release.yml` from a version tag. It attaches the files people install by hand: the `Sagaro.Rules` and `Sagaro.Rules.Essentials` packages, the `Sagaro.Rules.Cli` tool package, the VS Code and Visual Studio VSIXs, and `SHA256SUMS.txt`. Publishing to NuGet.org, the Visual Studio Marketplace or Open VSX is **deferred** (design.md, Decisions). The Claude Code plugin publishes from the same tag (`release-claude-plugin.yml`, to the `claude-plugin-dist` branch its marketplace points at).
 
 ## Versioning
 

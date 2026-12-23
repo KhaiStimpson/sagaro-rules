@@ -1,6 +1,6 @@
 # Packaging
 
-Sagaro Rules ships as one NuGet package, **`Sagaro.Rules`**, built by `src/Sagaro.Rules.Package`. Until a feed is chosen it is a local `.nupkg` in `artifacts/packages/` (see [releasing.md](releasing.md)).
+Sagaro Rules ships as one NuGet package, **`Sagaro.Rules`**, built by `src/Sagaro.Rules.Package`. `packs/Sagaro.Rules.Essentials` packs an optional [rule pack](packs.md) next to it. Until a feed is chosen it is a local `.nupkg` in `artifacts/packages/` (see [releasing.md](releasing.md)).
 
 ## What's in the package
 
@@ -99,12 +99,13 @@ The analyzer gets the assembly name (for `scope.projects`) from the compilation,
 
 | What | Where |
 |---|---|
-| Pack, list the package, clear the cached copy, build a clean consumer, assert the diagnostics | `tools/pack-and-verify.ps1` (PowerShell 7, any OS) |
+| Pack both packages, list their files, clear the cached copies, build clean consumers, assert the diagnostics | `tools/pack-and-verify.ps1` (PowerShell 7, any OS) |
 | The same, automated, in a temp copy with a unique prerelease version | `tests/Sagaro.Rules.Package.Tests` |
 | Rule wiring (root discovery, `.git` boundary, de-duplication, `None` removal, switches) by real MSBuild evaluation | `RuleFileWiringTests` |
 | Store wiring (every layer with its metadata, link, switches) by real MSBuild evaluation | `StoreWiringTests` |
 | install-local (only linked repos, never twice with the package, the switch, project settings and `None` seen in the targets phase, escaped paths, a real build failing on a store rule) | `InstallLocalWiringTests` |
 | Exact package entries and nuspec metadata | `PackageContentsTests` |
+| The Essentials pack: contents, every rule's examples, and which rules each project of `samples/EssentialsConsumer` gets | `EssentialsPackTests` |
 | Roslyn 4.8 compatibility | `RoslynCompatibilityTests` |
 
 `samples/PackageConsumer` is the consumer: its own `Directory.Build.props`/`.targets`/`Directory.Packages.props` (nothing from `src/`), its own `nuget.config` (`Sagaro.Rules` only from `artifacts/packages`), repo rules in `.sagaro/rules` and three projects:
