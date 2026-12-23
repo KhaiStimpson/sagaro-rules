@@ -71,7 +71,7 @@ public sealed class PackageContentsTests(PackageFixture fixture)
         Nuspec nuspec = await ReadNuspecAsync();
 
         nuspec.Value("releaseNotes").ShouldContain("CHANGELOG.md");
-        nuspec.Value("releaseNotes").ShouldContain("### Added");
+        nuspec.Value("releaseNotes").ShouldContain("### "); // a section of the release, whichever it has
         nuspec.Value("releaseNotes").ShouldNotContain("](docs/", customMessage: "relative links lead nowhere on NuGet.org");
     }
 
