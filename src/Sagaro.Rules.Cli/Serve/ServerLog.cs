@@ -15,7 +15,9 @@ internal sealed class ServerLog(TextWriter writer)
     {
         try
         {
+#pragma warning disable SR5000 // The timestamp of a log line: the real time is the point, and nothing decides on it.
             _writer.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)} {level}: {message}");
+#pragma warning restore SR5000
             _writer.Flush();
         }
         catch (ObjectDisposedException)

@@ -41,7 +41,9 @@ public sealed class ProjectTouchBatcher
     {
         _fileSystem = fileSystem;
         _delay = delay ?? (d => Task.Delay(d));
+#pragma warning disable SR5000 // The default for the injected clock: this is where the real one comes in.
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
+#pragma warning restore SR5000
         _log = log;
     }
 

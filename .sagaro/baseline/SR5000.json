@@ -1,0 +1,6 @@
+{
+  "ruleId": "SR5000",
+  "entries": [
+    { "file": "src/Sagaro.Rules.Cli/Commands/PrScanCommand.cs", "fingerprint": "11187260b33298969ae98277ef08da3f", "snippet": "DateTimeOffset.UtcNow" }
+  ]
+}

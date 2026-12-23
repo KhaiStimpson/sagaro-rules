@@ -16,7 +16,9 @@ internal sealed class GitHubReviewComments(HttpClient http)
 
     public static HttpClient CreateClient(string? token)
     {
+#pragma warning disable SR5020 // The CLI has no dependency injection: this is the one client pr-scan makes, once per run.
         HttpClient http = new() { BaseAddress = new Uri(Api) };
+#pragma warning restore SR5020
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("sagaro-rules", "1"));
         http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         http.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
