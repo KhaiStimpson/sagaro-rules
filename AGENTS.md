@@ -37,7 +37,7 @@ In `extensions/webview` or `extensions/vscode`: `npm ci`, then `npm run lint`, `
 
 `src/` and `extensions/vs/src/` build with the released `Sagaro.Rules` and Essentials pack ([src/SelfCheck.targets](src/SelfCheck.targets)), so a new SR5000, SR5010, SR5011 or SR5020 finding fails the build. SR5030 stays off: the CLI writes to the console.
 
-- Fix the finding. If the line is right as it is, use `#pragma warning disable SR5011 // <reason>` and restore it after the line. Don't grow `.sagaro/baseline/` for new code.
+- Fix the finding. If the line is right as it is, use `#pragma warning disable SR5011 // <reason>` and restore it after the line. This repo has no baseline; don't add one for new code.
 - Core, Engine and `extensions/vs` have no `TimeProvider`: take the time as a parameter, without adding a package.
 - Changing a rule or the engine can't break this check, because it uses released packages. If raising `SagaroSelfCheckVersion` breaks the build, put the old version back ([docs/packaging.md](docs/packaging.md#this-repo-checks-itself)).
 

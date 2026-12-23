@@ -52,6 +52,21 @@ public sealed class PrScanCommandTests : IDisposable
         result.ExitCode.ShouldBe(ExitCodes.UsageError);
     }
 
+    [Theory]
+    [InlineData("2025-12-31")]
+    [InlineData("2025-12-31", CliApp.NoStoreOption)]
+    [InlineData("2026-02-01", "--since", "2026-02-01T00:00:00Z")]
+    public async Task Given_a_fixed_clock_When_scanning_github_Then_since_defaults_to_90_days_ago_in_utc(string since, params string[] options)
+    {
+        using StringWriter error = new();
+        CliEnvironment env = new(TextWriter.Null, error, _repo) { TimeProvider = new ManualTimeProvider(new DateTimeOffset(2026, 3, 31, 23, 30, 0, TimeSpan.Zero)) };
+
+        // Already cancelled, so the command says what it will fetch but sends nothing to GitHub.
+        await CliApp.RunAsync(["pr-scan", "--github", "contoso/shop", .. options], env, new CancellationToken(canceled: true));
+
+        error.ToString().ShouldContain($"Fetching review comments of contoso/shop PRs merged since {since}...");
+    }
+
     [Fact]
     public void Given_a_diff_hunk_When_taking_the_commented_lines_Then_the_last_new_side_lines_are_returned() =>
         PrScanner.CommentedLines("@@ -1,3 +1,4 @@\n a\n-b\n+c\n d", 2).ShouldBe("c\nd");
