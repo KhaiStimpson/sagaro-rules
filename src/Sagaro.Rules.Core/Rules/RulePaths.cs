@@ -93,4 +93,32 @@ public static class RulePaths
 
         return p;
     }
+
+    /// <summary>
+    /// <see cref="Normalize"/>, with <c>.</c> and <c>..</c> resolved: the compiler names a linked file by the path in the
+    /// project file (<c>C:\repo\src\App\..\Shared\Code.cs</c>). Text only, so it works for a path from another OS.
+    /// </summary>
+    public static string WithoutDotSegments(string path)
+    {
+        string p = Normalize(path);
+        if (p.IndexOf("/./", StringComparison.Ordinal) < 0 && p.IndexOf("/../", StringComparison.Ordinal) < 0)
+        {
+            return p;
+        }
+
+        List<string> segments = [];
+        foreach (string segment in p.Split('/'))
+        {
+            if (segment == ".." && segments.Count > 0 && segments[segments.Count - 1] is not ("" or ".."))
+            {
+                segments.RemoveAt(segments.Count - 1);
+            }
+            else if (segment != ".")
+            {
+                segments.Add(segment);
+            }
+        }
+
+        return string.Join("/", segments);
+    }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 using Sagaro.Rules.Cli.Workspace;
@@ -7,7 +8,7 @@ namespace Sagaro.Rules.Cli.Fixing;
 
 /// <summary>
 /// <c>fix-all</c>: applies every replace rule's fix with <see cref="RuleFixer"/> (one pass per document, each using
-/// added once), repeating while nested matches remain. Each document is fixed on its own fork of the solution.
+/// added once), repeating while nested matches remain. A suppressed finding is left alone, as in the IDE. Each document is fixed on its own fork of the solution.
 /// </summary>
 internal static class SolutionFixer
 {
@@ -19,7 +20,7 @@ internal static class SolutionFixer
         List<FileFix> fixes = [];
         await foreach (DocumentFindings scanned in SolutionScan.RunAsync(workspace.ProjectsIn(solution), workspace.Rules.For, cancellationToken))
         {
-            List<RuleFinding> fixable = [.. scanned.Findings.Where(f => IsWanted(f, ruleId))];
+            List<RuleFinding> fixable = [.. scanned.Findings.Where(f => IsWanted(f, ruleId) && !scanned.Suppressed.Contains(f))];
             if (fixable.Count == 0)
             {
                 continue;
@@ -32,7 +33,9 @@ internal static class SolutionFixer
             {
                 document = await RuleFixer.ApplyAsync(document, fixable, cancellationToken);
                 SemanticModel model = (await document.GetSemanticModelAsync(cancellationToken))!;
-                fixable = [.. RuleEvaluator.Analyze(rules, model.SyntaxTree, model, scanned.Project.AssemblyName, document.FilePath, cancellationToken).Where(f => IsWanted(f, ruleId))];
+                ImmutableArray<RuleFinding> wanted = [.. RuleEvaluator.Analyze(rules, model.SyntaxTree, model, scanned.Project.AssemblyName, document.FilePath, cancellationToken).Where(f => IsWanted(f, ruleId))];
+                ImmutableHashSet<RuleFinding> suppressed = Suppressions.In(wanted, model.Compilation);
+                fixable = [.. wanted.Where(f => !suppressed.Contains(f))];
             }
 
             SourceText oldText = await scanned.Document.GetTextAsync(cancellationToken);

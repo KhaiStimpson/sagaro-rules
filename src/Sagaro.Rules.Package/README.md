@@ -32,6 +32,8 @@ Or highlight code, press Ctrl+. and pick *Sagaro Rules: …*.
 | `<project folder>/.sagaro/rules/**/*.yaml` | only that project (the same id here overrides the repo rule) |
 | a rule pack you reference (a NuGet package of rules) | projects that reference it (the repo's rules override it) |
 
-The repo root is the nearest folder above the project that has a `.sagaro` folder, never above the folder holding `.git`. Set `<SagaroRulesRoot>` to choose it yourself, or `<SagaroRulesAutoInclude>false</SagaroRulesAutoInclude>` to wire the files in by hand. Severity overrides use `.editorconfig` (`dotnet_diagnostic.SR0001.severity = error`).
+The repo root is the nearest folder above the project that has a `.sagaro` folder, never above the folder holding `.git`. Set `<SagaroRulesRoot>` to choose it yourself, or `<SagaroRulesAutoInclude>false</SagaroRulesAutoInclude>` to wire the files in by hand.
+
+To make a rule fail the build, use `severity: error` in its file, or name it in `Directory.Build.props`, which also works for a rule pack's rules: `<WarningsAsErrors>$(WarningsAsErrors);SR0001</WarningsAsErrors>`. Violations you have baselined with the `sagaro-rules` tool don't fail it. For some files only, set the severity in `.editorconfig` (`dotnet_diagnostic.SR0001.severity = suggestion`).
 
 Docs, rule format and design: https://github.com/KhaiStimpson/sagaro-rules

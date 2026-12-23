@@ -11,7 +11,7 @@ using Sagaro.Rules.Core.Rules;
 namespace Sagaro.Rules.Cli.Checking;
 
 /// <summary>
-/// The rules' findings the way the analyzer reports them (repo and user store rules, baselined findings left out): what
+/// The rules' findings the way the analyzer reports them (repo and user store rules, baselined and suppressed findings left out): what
 /// <c>check</c>, the MCP <c>check</c> tool and Claude's hooks run.
 /// </summary>
 internal static class SolutionCheck
@@ -37,7 +37,7 @@ internal static class SolutionCheck
         {
             files++;
             ImmutableHashSet<RuleFinding> hidden = baselines.Baselined(scanned.Findings, scanned.Document.FilePath);
-            foreach (RuleFinding finding in scanned.Findings)
+            foreach (RuleFinding finding in scanned.Findings.Where(f => !scanned.Suppressed.Contains(f)))
             {
                 if (hidden.Contains(finding))
                 {

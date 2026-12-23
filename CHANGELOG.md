@@ -4,6 +4,20 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+Baselines now hold when you raise a rule to an error, and the command line leaves out what the build suppresses. Nothing here adds findings to a build.
+
+To make new findings of any rule fail the build, a pack's included, name the rule in `Directory.Build.props`: `<WarningsAsErrors>$(WarningsAsErrors);SR5000</WarningsAsErrors>`. You no longer need a copy of a pack's rule with `severity: error` ([docs/cli.md](docs/cli.md#fail-the-build-on-new-findings)).
+
+### Changed
+
+- `check`, `baseline`, `fix-all`, the MCP tools and the pre-PR hook leave out lines the build suppresses: `#pragma warning disable`, `[SuppressMessage]`, global suppression files, `NoWarn` and an `.editorconfig` severity of `none`. So they can report less than before, and `fix-all` no longer changes suppressed lines.
+- `baseline --update` drops the entries of lines that are now suppressed. It and `baseline status` count them as `suppressed`, not `fixed`.
+
+### Fixed
+
+- Baselined findings stay hidden when `WarningsAsErrors` or `.editorconfig` raises their rule to an error. They used to fail the build.
+- A baseline works for a file that a project links from another folder (`<Compile Include="..\Shared\*.cs" />`). The build used to report its baselined findings.
+
 ## [0.2.0] - 2026-12-23
 
 Rule packs, and the first one, `Sagaro.Rules.Essentials`. From this release, `Sagaro.Rules`, `Sagaro.Rules.Essentials` and the command line, `Sagaro.Rules.Cli`, are published to NuGet.org. Both VSIXs are still files on the GitHub release.

@@ -66,6 +66,16 @@ public sealed class TestHost
         return this;
     }
 
+    /// <summary>Raises warnings to errors as the compiler's options do: <paramref name="id"/> as <c>WarningsAsErrors</c> does, or every warning as <c>TreatWarningsAsErrors</c> does (null).</summary>
+    public TestHost WithWarningsAsErrors(string? id = null)
+    {
+        CompilationOptions options = Project.CompilationOptions!;
+        Project = Project.WithCompilationOptions(id is null
+            ? options.WithGeneralDiagnosticOption(ReportDiagnostic.Error)
+            : options.WithSpecificDiagnosticOptions(options.SpecificDiagnosticOptions.SetItem(id, ReportDiagnostic.Error)));
+        return this;
+    }
+
     public TestHost WithRule(RuleBuilder rule) => WithRuleFile(rule.Path, rule.ToYaml());
 
     /// <summary>Adds a baseline file at the repo root, as the package wires <c>.sagaro/baseline/*.json</c>.</summary>

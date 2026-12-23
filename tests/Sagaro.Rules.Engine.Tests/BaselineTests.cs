@@ -63,6 +63,33 @@ public sealed class BaselineTests
     }
 
     [Fact]
+    public async Task Given_a_baselined_violation_in_a_linked_file_When_the_compiler_names_it_by_the_path_in_the_project_file_Then_it_is_hidden()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await new TestHost()
+            .WithRule(A.Rule())
+            .WithBaseline(A.Baseline().ForRule("SR0001").WithViolation("src/Shared/Code.cs", "C.M", NowCode))
+            .WithSource(@"..\Other\.\..\Shared\Code.cs", OneViolation)
+            .DiagnosticsAsync(new SagaroRulesAnalyzer());
+
+        diagnostics.ShouldHaveSingleItem().Severity.ShouldBe(DiagnosticSeverity.Hidden);
+    }
+
+    [Theory]
+    [InlineData("SR0001")] // WarningsAsErrors
+    [InlineData(null)] // TreatWarningsAsErrors
+    public async Task Given_a_rule_raised_to_an_error_When_analyzed_Then_only_violations_that_are_not_baselined_are_errors(string? id)
+    {
+        ImmutableArray<Diagnostic> diagnostics = await new TestHost().WithRule(A.Rule()).WithBaseline(BaselinedM()).WithSource("Code.cs", """
+            public class C
+            {
+                public System.DateTime M() => System.DateTime.Now > System.DateTime.Now ? default : default;
+            }
+            """).WithWarningsAsErrors(id).DiagnosticsAsync(new SagaroRulesAnalyzer());
+
+        diagnostics.Select(d => d.Severity).ShouldBe([DiagnosticSeverity.Hidden, DiagnosticSeverity.Error]);
+    }
+
+    [Fact]
     public async Task Given_a_baseline_for_another_rule_When_analyzed_Then_the_violation_keeps_its_severity()
     {
         ImmutableArray<Diagnostic> diagnostics = await DiagnosticsAsync(OneViolation, A.Baseline().ForRule("SR0002").WithViolation("src/Test/Code.cs", "C.M", NowCode));

@@ -159,12 +159,14 @@ Turning a rule on in a big codebase shouldn't produce 2,000 warnings at once ([d
 a rule's current violations in `.sagaro/baseline/<id>.json`; the analyzer reports those as **hidden** (in the IDE and
 in `dotnet build`) and new ones at the rule's full severity. A baseline only ever shrinks.
 
+Lines the build [suppresses](#what-counts-as-suppressed) are never recorded or called new.
+
 | Command | Effect |
 |---|---|
 | `baseline SR0002` | Records today's violations of SR0002. Refuses if a baseline exists (use `--update`, or `--force` to re-record). |
 | `baseline --all` | Every rule that has violations and no baseline yet. |
-| `baseline SR0002 --update` (or `--all --update`) | Keeps only the entries that still occur. Never adds new ones; prints the burn-down. |
-| `baseline status` | Burn-down for every baseline (repo and store); exits 1 when an error rule has violations that aren't baselined. |
+| `baseline SR0002 --update` (or `--all --update`) | Keeps only the entries that still occur. Never adds new ones; prints the burn-down. An entry whose line is now suppressed goes too, counted as `suppressed` rather than `fixed`; without the suppression later, that line is new. |
+| `baseline status` | Burn-down for every baseline (repo and store); exits 1 when an error rule (`severity: error` in its file) has violations that aren't baselined. |
 | `baseline SR0002 --store` | Keeps the baseline in your user store (`~/.sagaro/repos/<key>/baseline/`) instead of the repo. A store rule's baseline always goes there; the analyzer and `check` merge both. |
 
 ```text
@@ -191,6 +193,38 @@ The file is sorted so it diffs cleanly:
 }
 ```
 
+### Fail the build on new findings
+
+Name the rules in `WarningsAsErrors`, in the root `Directory.Build.props`:
+
+```xml
+<PropertyGroup>
+  <WarningsAsErrors>$(WarningsAsErrors);SR0002;SR5000</WarningsAsErrors>
+</PropertyGroup>
+```
+
+Baselined findings stay hidden, and every other finding is an error in each build until it is fixed. It works for your own rules
+and a [pack](packs.md)'s, on every target framework, in `dotnet build` and Visual Studio. Needs `Sagaro.Rules` 0.2.1 or
+later: before that, naming a rule here or in `.editorconfig` also made its baselined findings errors.
+
+| Setting | Baselined findings | New findings |
+|---|---|---|
+| `WarningsAsErrors` with the rule's id | hidden | errors |
+| `TreatWarningsAsErrors` | hidden | errors, with every other warning |
+| `.editorconfig`: `dotnet_diagnostic.SR0002.severity = error` | hidden | errors in the files the section covers |
+| `severity: error` in your own rule file | hidden | errors |
+| `dotnet build -warnaserror`, or `MSBuildWarningsAsErrors` | hidden | errors, but **an unchanged second build passes** |
+
+**`WarningsAsErrors` wins over `.editorconfig`**, also over `none`. To leave out a folder, raise the rule in `.editorconfig`
+instead and set `none` in that folder's section; to leave out a project, add a rule file with the id and `enabled: false` to
+its `.sagaro/rules/`.
+
+Avoid `-warnaserror` and `MSBuildWarningsAsErrors`, or build with `--no-incremental`: MSBuild turns the warnings into errors after the compiler has succeeded,
+so the next build has nothing to compile. That is true of every analyzer.
+
+The commands go by the severity in the rule file. For a rule that is an error only through a project setting, use
+`check --fail-on warning`.
+
 ### Fingerprints
 
 A violation is identified by SHA-256 (first 16 bytes, hex) of: the rule id; the file relative to the repo root (forward
@@ -208,7 +242,8 @@ the matched code as its **tokens joined by single spaces** (so whitespace, comme
 Core holds the model (`Sagaro.Rules.Core.Baselines`: `BaselineFile`, `BaselineFingerprint`, `BaselineSet`, `BaselineUpdate`,
 with a small dependency-free JSON reader so the analyzer package stays dependency-free). The analyzer reads
 `.sagaro/baseline/*.json` from AdditionalFiles (the package already wires them) and takes the repo root from the
-baseline file's own path. A `.editorconfig` severity override for a rule still applies to its baselined findings.
+baseline file's own path. Baselined findings are tagged `NotConfigurable`, so no compiler option or `.editorconfig` severity
+changes them.
 
 ## `pr-scan`
 
@@ -255,7 +290,7 @@ commented range in `commit_id`; null when the comment is outdated), `original_li
 ## `check`
 
 The rules' findings, as the analyzer would report them: repo, project, [rule pack](packs.md) and user store rules, with baselined findings
-(repo and store baselines) left out. It is what Claude's pre-PR hook runs. Store rules' findings end in `[user store]`
+(repo and store baselines) and suppressed ones left out. It is what Claude's pre-PR hook runs. Store rules' findings end in `[user store]`
 and name the store file; a repo rule that shadows a store rule is a warning on stderr.
 
 ```text
@@ -273,8 +308,16 @@ src/Shop.Web/OrderClient.cs(18,56): warning SR0002: Use TimeProvider instead of 
 | (none) | Every document in the solution. |
 | `--files <file>...` | Only these files, every line. |
 | `--changed-since <ref>` | Only lines added or changed since the merge base of the ref and HEAD, in the working tree (staged or not), plus untracked files. `--whole-files` reports every finding in a changed file. |
-| `--fail-on error\|warning\|info\|any\|none` | Exit 1 when a finding is at this severity or above (default `error`, like `dotnet build`). Severities are the rules' own; `.editorconfig` overrides aren't applied. |
+| `--fail-on error\|warning\|info\|any\|none` | Exit 1 when a finding is at this severity or above (default `error`, like `dotnet build`). Severities are the rules' own; `.editorconfig` and `WarningsAsErrors` don't change them. |
 | `--format text\|json` | JSON: `succeeded`, `scope`, `files`, `baselined`, `findings` (`file`, `line`, `column`, `severity`, `ruleId`, `message`, `layer`, `ruleFile`, `fix`) and `warnings`. |
+
+### What counts as suppressed
+
+`check`, `baseline`, `fix-all`, the MCP tools and the pre-PR hook ask Roslyn, so they agree with the build. They leave out:
+
+- code under `#pragma warning disable`
+- code covered by `[SuppressMessage]`, on the code itself or in a global suppression file (`[assembly: SuppressMessage(...)]`)
+- rules a project switches off, with `NoWarn` or an `.editorconfig` severity of `none`
 
 ## `list`
 

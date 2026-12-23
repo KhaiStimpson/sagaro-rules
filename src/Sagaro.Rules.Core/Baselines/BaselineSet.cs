@@ -100,6 +100,7 @@ public sealed class BaselineSet
             return ImmutableHashSet<RuleFinding>.Empty;
         }
 
+        string file = RulePaths.WithoutDotSegments(filePath!);
         ImmutableHashSet<RuleFinding>.Builder baselined = ImmutableHashSet.CreateBuilder<RuleFinding>();
         foreach (IGrouping<string, RuleFinding> group in fileFindings.GroupBy(f => RuleIds.Normalize(f.Rule.Id), StringComparer.OrdinalIgnoreCase))
         {
@@ -110,7 +111,7 @@ public sealed class BaselineSet
 
             foreach ((string root, HashSet<string> fingerprints) in baselines)
             {
-                if (RulePaths.RelativeTo(root, filePath!) is not { } relative)
+                if (RulePaths.RelativeTo(root, file) is not { } relative)
                 {
                     continue;
                 }
