@@ -2,7 +2,7 @@
   "name": "sagaro-rules",
   "displayName": "Sagaro Rules",
   "description": "Turn your team's unwritten C# rules into real analyzers and code fixes: a rule editor with live preview, and suggestions for rules your code already follows.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "sagaro",
   "private": true,
   "license": "MIT",

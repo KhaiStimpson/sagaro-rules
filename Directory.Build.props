@@ -20,7 +20,7 @@
   <!-- Version: the one place it lives. Release: bump VersionPrefix (and CHANGELOG.md), see docs/releasing.md.
        Prereleases: dotnet pack -p:VersionSuffix=preview.1 (or set it here). -->
   <PropertyGroup>
-    <VersionPrefix>0.2.0</VersionPrefix>
+    <VersionPrefix>0.2.1</VersionPrefix>
     <VersionSuffix></VersionSuffix>
     <Authors>Khai Stimpson</Authors>
     <Company>Sagaro</Company>
