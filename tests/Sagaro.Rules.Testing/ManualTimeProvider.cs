@@ -1,7 +1,7 @@
-namespace Sagaro.Rules.PrBot.Tests.Infrastructure;
+namespace Sagaro.Rules.Testing;
 
 /// <summary>A clock tests move by hand.</summary>
-internal sealed class ManualTimeProvider(DateTimeOffset now) : TimeProvider
+public sealed class ManualTimeProvider(DateTimeOffset now) : TimeProvider
 {
     private DateTimeOffset _now = now;
 

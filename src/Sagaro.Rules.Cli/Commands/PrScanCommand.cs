@@ -65,7 +65,7 @@ internal static class PrScanCommand
         }
         else
         {
-            DateTimeOffset since = request.Since ?? DateTimeOffset.UtcNow.AddDays(-90);
+            DateTimeOffset since = request.Since ?? env.TimeProvider.GetUtcNow().AddDays(-90);
             await env.Error.WriteLineAsync($"Fetching review comments of {request.GitHub} PRs merged since {since:yyyy-MM-dd}...");
             try
             {
