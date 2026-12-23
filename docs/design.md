@@ -12,7 +12,7 @@ What Sagaro Rules is, how it fits together, and the decisions behind it. What ha
 | Rule location | `.sagaro/rules/*.yaml` (not `.rules/`: Zed already uses a `.rules` file at repo root). `.sagaro/` also holds `baseline/` and `dismissed.yaml`. |
 | PR platform | **GitHub** (GitHub App for the PR bot). |
 | Rule packs | **Built** ([packs.md](packs.md)): a NuGet package of rule files, ranked between the user store and the repo. `pack diff` isn't built. |
-| NuGet feed / repo layout | **NuGet.org**, from 0.2.0, for `Sagaro.Rules` and `Sagaro.Rules.Essentials`, published by the release workflow ([releasing.md](releasing.md)). |
+| NuGet feed / repo layout | **NuGet.org**, from 0.2.0, for `Sagaro.Rules`, `Sagaro.Rules.Essentials` and `Sagaro.Rules.Cli`, published by the release workflow ([releasing.md](releasing.md)). |
 | Brand surfaces (README, docs site, icon, Marketplace listing) | Sagaro brand: cream `#F4EFE5`, slate `#34495A`, sand, rust `#A4513B`; Georgia headlines; no Gauge sky blue. Icon: the Sagaro kelpie crop with its own product symbol and tile colour (symbol still to be chosen). |
 | UI inside the tool (extension panels, rule editor, discovery list) | **Gauge** (`KhaiStimpson/gauge-design-kit`): dark-first greys, sky-blue accent only for links, focus and the primary action, severity always written as text, **no rust**. Webview panels load Gauge's `theme.css`/`components.css`. Native IDE UI (lightbulb, Error List) stays the host's own. The IDE owns the window, settings, About, theme and keybindings: see [the webview README, "Sagaro standard: host-owned parts"](../extensions/webview/README.md#sagaro-standard-host-owned-parts). |
 | Voice | Sagaro's: a plain answer first, the evidence one click away. For example, a diagnostic says what to do and names the rule file it came from. |
@@ -317,7 +317,6 @@ Commands: `sagaro-rules baseline <id> | --all | --update | status` ([cli.md](cli
 
 | Risk / question | Notes |
 |---|---|
-| Distribution | The packages go to NuGet.org. Should `Sagaro.Rules.Cli` go there too? **Open.** Until then the CLI installs from a GitHub release's file. |
 | Marketplace publisher | VS Code `publisher: "sagaro"` and VSIX `Publisher="Sagaro"` are placeholders. **Open.** |
 | PR bot: GitHub App registration and hosting | Built and tested on replayed payloads and a local REST stub; never contacted GitHub. Registering the App, its key and secret, and the host (App Service, Container Apps or a VM) aren't done yet. **Open.** ([pr-bot.md](pr-bot.md#setting-up-a-real-github-app-not-done)) |
 | Dogfood on a real team repo | Bookings is a realistic stand-in, written to the team's standards. Running on a real team repo is deferred. **Open.** |

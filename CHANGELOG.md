@@ -1,12 +1,12 @@
 # Changelog
 
-All notable changes to Sagaro Rules are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `Sagaro.Rules` package's release notes are taken from this file (the section for the version being packed, else `Unreleased`).
+All notable changes to Sagaro Rules are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The release notes of the `Sagaro.Rules` and `Sagaro.Rules.Cli` packages are taken from this file (the section for the version being packed, else `Unreleased`).
 
 ## [Unreleased]
 
 ## [0.2.0] - 2026-12-23
 
-Rule packs, and the first one, `Sagaro.Rules.Essentials`. From this release, `Sagaro.Rules` and `Sagaro.Rules.Essentials` are published to NuGet.org. The CLI tool package and both VSIXs are still files on the GitHub release.
+Rule packs, and the first one, `Sagaro.Rules.Essentials`. From this release, `Sagaro.Rules`, `Sagaro.Rules.Essentials` and the command line, `Sagaro.Rules.Cli`, are published to NuGet.org. Both VSIXs are still files on the GitHub release.
 
 **Updating from 0.1.0 can add findings to code you haven't touched**, which matters if a rule is an error or your build treats warnings as errors. Your existing rules report more in two cases:
 
@@ -25,7 +25,7 @@ To keep the build as it was, update, then record the new findings with `sagaro-r
 ### Changed
 
 - A rule without `replace` that matches `new T()` also reports `new T { ... }`, so existing rules can report more.
-- The analyzer DLLs in `Sagaro.Rules` include their symbols and source link, so a crash report names the file and line.
+- The DLLs in `Sagaro.Rules` and the command line include their symbols and source link, so a crash report names the file and line.
 - The Rules view says which file switches a rule off, instead of "Runs in no project".
 
 ### Fixed

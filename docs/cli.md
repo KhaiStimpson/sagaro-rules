@@ -4,10 +4,13 @@
 JSON-RPC server the IDE extensions talk to. It is a .NET tool (`Sagaro.Rules.Cli`, `src/Sagaro.Rules.Cli`).
 
 ```powershell
-dotnet pack src/Sagaro.Rules.Cli -c Release                     # artifacts/packages/Sagaro.Rules.Cli.<version>.nupkg
-dotnet tool install --tool-path .tools Sagaro.Rules.Cli --add-source artifacts/packages
-.tools/sagaro-rules --help
+dotnet new tool-manifest                      # once per repo
+dotnet tool install Sagaro.Rules.Cli          # from NuGet.org, from 0.2.0; keep it at the Sagaro.Rules package's version
+dotnet sagaro-rules --help
 ```
+
+From source: `dotnet pack src/Sagaro.Rules.Cli -c Release`, then
+`dotnet tool install --tool-path .tools Sagaro.Rules.Cli --add-source artifacts/packages`.
 
 Every command takes the solution to load as its first argument: a `.sln`, `.slnx`, `.slnf` or `.csproj`, or a folder
 that holds exactly one solution (else exactly one project). Without it, the current folder is used. The tool loads the

@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-  Pushes the Sagaro.Rules and Sagaro.Rules.Essentials packages of a release to NuGet.org, and waits until NuGet.org serves
+  Pushes the Sagaro.Rules, Sagaro.Rules.Essentials and Sagaro.Rules.Cli packages of a release to NuGet.org, and waits until NuGet.org serves
   exactly those files. Safe to run again after any failure.
 
 .DESCRIPTION
@@ -9,10 +9,10 @@
   A version on NuGet.org can't be replaced or deleted, so:
 
   1. Checks the files against SHA256SUMS.txt.
-  2. Looks up both versions first. One that is already there with the same content is skipped. One with different content
+  2. Looks up all versions first. One that is already there with the same content is skipped. One with different content
      stops the script before anything is pushed.
-  3. Pushes the rest, Sagaro.Rules first: Essentials needs it.
-  4. Waits until both can be downloaded, and compares them with the files.
+  3. Pushes the rest, Sagaro.Rules first: the others are no use without it.
+  4. Waits until all can be downloaded, and compares them with the files.
 
   Not --skip-duplicate: NuGet.org answers 409 both for a version it already has (pushed by an earlier run and still being
   validated, so fine) and for an id under a prefix someone else has reserved, and that option hides which.
@@ -44,7 +44,7 @@ foreach ($line in Get-Content (Join-Path $Dir 'SHA256SUMS.txt')) {
   $hash, $name = $line -split '  ', 2
   $sums[$name] = $hash
 }
-$packages = foreach ($id in 'Sagaro.Rules', 'Sagaro.Rules.Essentials') {
+$packages = foreach ($id in 'Sagaro.Rules', 'Sagaro.Rules.Essentials', 'Sagaro.Rules.Cli') {
   $name = "$id.$Version.nupkg"
   $path = (Resolve-Path (Join-Path $Dir $name)).Path
   if (-not $sums.ContainsKey($name)) { throw "SHA256SUMS.txt has no $name" }
@@ -80,7 +80,7 @@ function Get-FeedState($package) {
 }
 
 try {
-  # 2. Both, before pushing either
+  # 2. All, before pushing any
   foreach ($package in $packages) {
     $package | Add-Member State (Get-FeedState $package)
     Write-Host "$($package.Name): $($package.State) on the feed"
@@ -88,7 +88,7 @@ try {
   if ($packages | Where-Object State -EQ 'unknown') { throw "$flat didn't answer properly. Nothing was pushed: run this job again later." }
   $different = @($packages | Where-Object State -EQ 'different')
   if ($different) {
-    throw "The feed already has $($different.Name -join ' and ') with different content. A version can't be replaced: release a new patch version."
+    throw "The feed already has $($different.Name -join ', ') with different content. A version can't be replaced: release a new patch version."
   }
 
   # 3. Push
@@ -103,7 +103,7 @@ try {
     Write-Host "NuGet.org answered 409: an earlier run probably pushed $($package.Name). Checking that it is the same file."
   }
 
-  # 4. Wait for both, and compare
+  # 4. Wait for all, and compare
   $deadline = [DateTime]::UtcNow.AddMinutes($TimeoutMinutes)
   foreach ($package in $packages) {
     while (($state = Get-FeedState $package) -in 'missing', 'unknown') {

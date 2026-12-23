@@ -1,6 +1,6 @@
 # Packaging
 
-Sagaro Rules ships as one NuGet package, **`Sagaro.Rules`**, built by `src/Sagaro.Rules.Package`. `packs/Sagaro.Rules.Essentials` packs an optional [rule pack](packs.md) next to it. A local build puts both in `artifacts/packages/`; a release publishes both to NuGet.org ([releasing.md](releasing.md)).
+Sagaro Rules ships as one NuGet package, **`Sagaro.Rules`**, built by `src/Sagaro.Rules.Package`. `packs/Sagaro.Rules.Essentials` packs an optional [rule pack](packs.md) next to it. A local build puts both in `artifacts/packages/`; a release publishes both to NuGet.org, with the `Sagaro.Rules.Cli` tool ([cli.md](cli.md)) ([releasing.md](releasing.md)).
 
 ## What's in the package
 

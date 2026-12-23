@@ -2,9 +2,9 @@
 #
 #   git tag -a v0.2.0 -m "Sagaro Rules 0.2.0" && git push origin v0.2.0
 #
-# Builds what people install by hand with tools/build-release.ps1 (the Sagaro.Rules and Sagaro.Rules.Essentials packages,
-# verified from clean consumers; the sagaro-rules CLI tool package; the VS Code and Visual Studio VSIXs, each with the server bundled).
-# Then publishes the Sagaro.Rules and Sagaro.Rules.Essentials packages to NuGet.org, and once NuGet.org serves them, attaches
+# Builds what people install with tools/build-release.ps1 (the Sagaro.Rules and Sagaro.Rules.Essentials packages and the
+# Sagaro.Rules.Cli tool, verified in clean projects; the VS Code and Visual Studio VSIXs, each with the server bundled).
+# Then publishes the three packages to NuGet.org, and once NuGet.org serves them, attaches
 # every file, with SHA256SUMS.txt, to a GitHub release whose notes are the version's CHANGELOG.md section.
 # The tag must be v<VersionPrefix> from Directory.Build.props; a suffix (v0.2.0-preview.1) packs with that
 # VersionSuffix and makes a GitHub prerelease only: nothing goes to NuGet.org, where a version is permanent.
@@ -32,6 +32,7 @@ on:
       - tools/build-release.ps1
       - tools/pack-and-verify.ps1
       - tools/publish-nuget.ps1
+      - tools/verify-tool.ps1
 
 permissions:
   contents: read

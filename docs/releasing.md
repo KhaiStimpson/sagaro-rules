@@ -1,6 +1,6 @@
 # Releasing
 
-A release is made by `.github/workflows/release.yml` from a version tag. It builds and verifies every file once, publishes `Sagaro.Rules` and `Sagaro.Rules.Essentials` to **NuGet.org**, then makes a **GitHub release** with those same files and the ones people install by hand: the `Sagaro.Rules.Cli` tool package, the VS Code and Visual Studio VSIXs, and `SHA256SUMS.txt`. The CLI isn't on NuGet.org, and publishing to the Visual Studio Marketplace or Open VSX is deferred. The Claude Code plugin publishes from the same tag (`release-claude-plugin.yml`, to the `claude-plugin-dist` branch its marketplace points at), whether or not this workflow succeeds.
+A release is made by `.github/workflows/release.yml` from a version tag. It builds and verifies every file once, publishes `Sagaro.Rules`, `Sagaro.Rules.Essentials` and the `Sagaro.Rules.Cli` tool to **NuGet.org**, then makes a **GitHub release** with those same files, the VS Code and Visual Studio VSIXs people install by hand, and `SHA256SUMS.txt`. Publishing to the Visual Studio Marketplace or Open VSX is deferred. The Claude Code plugin publishes from the same tag (`release-claude-plugin.yml`, to the `claude-plugin-dist` branch its marketplace points at), as soon as the tag is pushed: it doesn't wait for this workflow or for the approval below.
 
 ## Versioning
 
@@ -17,7 +17,7 @@ A release is made by `.github/workflows/release.yml` from a version tag. It buil
 3. **Verify.**
    ```powershell
    dotnet test                     # includes the package tests
-   ./tools/build-release.ps1       # pack-and-verify, the CLI tool, both VSIXs -> artifacts/release/, notes -> artifacts/release-notes.md
+   ./tools/build-release.ps1       # the packages and the tool, each verified, both VSIXs -> artifacts/release/, notes -> artifacts/release-notes.md
    ```
    `build-release.ps1` needs Windows and Visual Studio 2026 (or Build Tools) for the VS extension. For a prerelease: `-VersionSuffix preview.1`. A dry run in CI: *Actions > Release > Run workflow* (or `gh workflow run release.yml --ref <branch>`) uploads the same files as a workflow artifact and publishes nothing; a PR that changes the release tooling runs it too.
 4. **Merge to main, then tag the merge commit and push the tag.**
@@ -26,8 +26,8 @@ A release is made by `.github/workflows/release.yml` from a version tag. It buil
    git tag -a vx.y.z -m "Sagaro Rules x.y.z"
    git push origin vx.y.z
    ```
-5. **Approve the upload.** The Release workflow builds everything again on `windows-latest` and verifies the packages from clean consumers. Then *Publish to NuGet.org* waits for the `nuget` environment's reviewer. This is the last point where nothing is permanent: check the build job's summary, and its artifact if in doubt, then approve.
-6. **Check the release.** The job pushes both packages and waits until NuGet.org serves them, usually under 15 minutes. Then the workflow creates the GitHub release *Sagaro Rules vx.y.z* with the files and the CHANGELOG section as notes. Release Claude Code plugin pushes the plugin to `claude-plugin-dist`.
+5. **Approve the upload.** The Release workflow builds everything again on `windows-latest` and verifies the packages and the tool in clean projects. Then *Publish to NuGet.org* waits for the `nuget` environment's reviewer. This is the last point where nothing is permanent: check the build job's summary, and its artifact if in doubt, then approve.
+6. **Check the release.** The job pushes the three packages and waits until NuGet.org serves them, usually under 15 minutes. Then the workflow creates the GitHub release *Sagaro Rules vx.y.z* with the files and the CHANGELOG section as notes. Release Claude Code plugin pushes the plugin to `claude-plugin-dist`.
 
 ## One-time setup
 
@@ -51,13 +51,13 @@ The workflow uses NuGet.org's [trusted publishing](https://learn.microsoft.com/n
 | Workflow File | `release.yml` |
 | Environment | `nuget` |
 | Select Scopes | *Push*, with *Push new packages and package versions* |
-| Glob Patterns and Packages | `Sagaro.Rules` and `Sagaro.Rules.Essentials`, on separate lines |
+| Glob Patterns and Packages | `Sagaro.Rules`, `Sagaro.Rules.Essentials` and `Sagaro.Rules.Cli`, on separate lines |
 
 If the policy says it is active for 7 days only, release within that time or activate it again; the first use makes it permanent. After the first release the scope can be narrowed to *Push only new package versions*.
 
 ## When publishing fails
 
-A version on NuGet.org can be unlisted, but never replaced or deleted. So the packages go up first and the GitHub release is only made once NuGet.org serves both. `tools/publish-nuget.ps1` looks before it pushes, skips what is already there with the same content, and stops if the content differs, so running it again is safe.
+A version on NuGet.org can be unlisted, but never replaced or deleted. So the packages go up first and the GitHub release is only made once NuGet.org serves all three. `tools/publish-nuget.ps1` looks before it pushes, skips what is already there with the same content, and stops if the content differs, so running it again is safe.
 
 **Use *Re-run failed jobs*, not *Re-run all jobs*.** It uses the files that were already built and verified; a rebuild may differ from what NuGet.org has.
 
@@ -65,14 +65,13 @@ A version on NuGet.org can be unlisted, but never replaced or deleted. So the pa
 |---|---|
 | The build failed | Nothing is published. Delete the tag (`git push origin :refs/tags/vx.y.z` and `git tag -d vx.y.z`), fix on main, tag again. The plugin may already be out; the new tag replaces it. |
 | *Get a short-lived NuGet.org key* failed | Nothing is published. Compare the policy and `NUGET_USER` with the tables above, then *Re-run failed jobs*. |
-| One package went up, the other didn't | *Re-run failed jobs*: it skips the first and pushes the second. |
+| Some packages went up, others didn't | *Re-run failed jobs*: it skips the ones that are up and pushes the rest. They go up in the order `Sagaro.Rules`, `Sagaro.Rules.Essentials`, `Sagaro.Rules.Cli`. |
 | The job timed out waiting for NuGet.org | Check [status.nuget.org](https://status.nuget.org) and the package's page. *Re-run failed jobs* once it is there. |
-| The push output says the package ID is reserved, or answers 403 | Someone else owns the id or prefix, or the policy's owner or globs are wrong. Fix that, then *Re-run failed jobs*. |
-| Both packages are up, but there is no GitHub release | *Re-run failed jobs*. It leaves a release that exists alone. |
+| The push output says the package ID is reserved, or answers 403 | Someone else owns the id or prefix, or the policy's owner or packages are wrong (each package must be listed, so one can fail after another went up). Fix that, then *Re-run failed jobs*. |
+| All packages are up, but there is no GitHub release | *Re-run failed jobs*. It leaves a release that exists alone. |
 | "different content", or a published package is wrong | Never move the tag. Unlist the bad version on NuGet.org (*Manage package > Listing*) and release a new patch version. |
 | More than 90 days passed, so the build artifact is gone | If anything reached NuGet.org, release a new patch version. |
 
 ## Later
 
-- Decide whether `Sagaro.Rules.Cli` goes to NuGet.org as well: add it to `tools/publish-nuget.ps1` and to the policy's packages.
 - Publish the extensions (`sagaro-rules-vscode-x.y.z.vsix`, `Sagaro.Rules.VisualStudio-x.y.z.vsix`) once a Marketplace publisher is chosen. The VS Code publisher id in `extensions/vscode/package.json` (`sagaro`) is a placeholder until then.

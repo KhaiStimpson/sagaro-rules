@@ -25,7 +25,6 @@
     <PackageOutputPath Condition="'$(PackageOutputPath)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\packages\</PackageOutputPath>
 
     <_SagaroIconPath>$(MSBuildThisFileDirectory)..\..\assets\icon\sagaro-rules-128.png</_SagaroIconPath>
-    <_SagaroChangelogPath>$(MSBuildThisFileDirectory)..\..\CHANGELOG.md</_SagaroChangelogPath>
   </PropertyGroup>
 
   <!-- Icon slot: picked up automatically once assets/icon/sagaro-rules-128.png exists. -->
@@ -55,20 +54,6 @@
     </ItemGroup>
   </Target>
 
-  <!-- Release notes: the CHANGELOG.md section for this version, else the Unreleased section. -->
-  <Target Name="_SagaroSetReleaseNotes" BeforeTargets="GenerateNuspec" Condition="Exists('$(_SagaroChangelogPath)')">
-    <PropertyGroup>
-      <_SagaroChangelog>$([System.IO.File]::ReadAllText('$(_SagaroChangelogPath)').Replace('&#13;', ''))</_SagaroChangelog>
-      <_SagaroNotesPattern>(?ms)(?&lt;=^## \[$(VersionPrefix.Replace('.', '\.'))\][^\n]*\n).*?(?=^## \[|^\[[^\]]+\]:|\z)</_SagaroNotesPattern>
-      <_SagaroNotes>$([System.Text.RegularExpressions.Regex]::Match('$(_SagaroChangelog)', '$(_SagaroNotesPattern)').Value.Trim())</_SagaroNotes>
-      <_SagaroNotesPattern>(?ms)(?&lt;=^## \[Unreleased\][^\n]*\n).*?(?=^## \[|^\[[^\]]+\]:|\z)</_SagaroNotesPattern>
-      <_SagaroNotes Condition="'$(_SagaroNotes)' == ''">$([System.Text.RegularExpressions.Regex]::Match('$(_SagaroChangelog)', '$(_SagaroNotesPattern)').Value.Trim())</_SagaroNotes>
-      <!-- Relative links (docs/packs.md) lead nowhere on NuGet.org; point them at the release's tag. -->
-      <_SagaroNotes>$([System.Text.RegularExpressions.Regex]::Replace('$(_SagaroNotes)', '\]\((?!https?:|#|mailto:)', '](https://github.com/KhaiStimpson/sagaro-rules/blob/v$(PackageVersion)/'))</_SagaroNotes>
-      <PackageReleaseNotes Condition="'$(_SagaroNotes)' != ''">$(_SagaroNotes)
-
-Full history: https://github.com/KhaiStimpson/sagaro-rules/blob/main/CHANGELOG.md</PackageReleaseNotes>
-    </PropertyGroup>
-  </Target>
+  <Import Project="..\ReleaseNotes.targets" />
 
 </Project>

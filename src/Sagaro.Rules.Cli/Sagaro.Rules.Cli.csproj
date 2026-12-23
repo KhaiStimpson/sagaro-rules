@@ -12,9 +12,17 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>sagaro-rules</ToolCommandName>
     <PackageId>Sagaro.Rules.Cli</PackageId>
-    <Description>The sagaro-rules command line: run rule examples, discover rules, fix all, baselines, PR mining, and the IDE server.</Description>
-    <PackageTags>roslyn;analyzers;rules;cli</PackageTags>
+    <Title>Sagaro Rules command line</Title>
+    <Description>The sagaro-rules .NET tool: check a solution against your Sagaro Rules, baseline today's findings, test rules, discover new ones and fix them all.</Description>
+    <PackageTags>roslyn;analyzers;rules;coding-standards;baseline;cli;dotnet-tool;sagaro</PackageTags>
+    <PackageProjectUrl>https://github.com/KhaiStimpson/sagaro-rules</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <!-- Symbols in the DLL, as in Core and Engine; the XML docs are for code that references a library. -->
+    <DebugType>embedded</DebugType>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <PackageOutputPath>$(MSBuildThisFileDirectory)../../artifacts/packages</PackageOutputPath>
     <!-- A repo pinning a newer SDK than this runtime still loads (docs/design.md, section 7.1). -->
     <RollForward>LatestMajor</RollForward>
@@ -56,6 +64,8 @@
 
   <!-- The tool package bundles third-party assemblies: ship the licence and their notices with it. -->
   <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\assets\icon\sagaro-rules-128.png" Pack="true" PackagePath="icon.png" Visible="false" />
     <None Include="..\..\LICENSE" Pack="true" PackagePath="\" Visible="false" />
     <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
@@ -63,5 +73,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Sagaro.Rules.Cli.Tests" />
   </ItemGroup>
+
+  <Import Project="..\ReleaseNotes.targets" />
 
 </Project>

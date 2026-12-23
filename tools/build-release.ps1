@@ -10,7 +10,7 @@
   1. Checks every version that ships equals VersionPrefix (Directory.Build.props): the VS Code and Visual Studio
      manifests, the Visual Studio extension's build, and the Claude Code plugin's plugin.json and marketplace.json.
   2. ./tools/pack-and-verify.ps1: packs Sagaro.Rules and Sagaro.Rules.Essentials and proves them from clean consumers.
-  3. Packs the sagaro-rules .NET tool (Sagaro.Rules.Cli).
+  3. Packs the sagaro-rules .NET tool (Sagaro.Rules.Cli), and ./tools/verify-tool.ps1 proves it in a clean project.
   4. Publishes the server both extensions bundle (artifacts/server).
   5. Packages the VS Code extension and builds the Visual Studio extension, each with the server bundled.
   6. Copies them, with versioned names, to -OutDir, writes SHA256SUMS.txt there, and writes the CHANGELOG section for
@@ -78,6 +78,7 @@ if ($LASTEXITCODE -ne 0) { throw "pack-and-verify failed ($LASTEXITCODE)" }
 Write-Step 'Pack the sagaro-rules tool'
 $packages = Join-Path $root 'artifacts/packages'
 Invoke-Native { dotnet pack (Join-Path $root 'src/Sagaro.Rules.Cli') -c Release -o $packages @suffixArgs --disable-build-servers -tl:off }
+& (Join-Path $PSScriptRoot 'verify-tool.ps1') -Packages $packages -Version $version
 
 # 4. The bundled server
 Write-Step 'Publish the server the extensions bundle'
@@ -126,7 +127,7 @@ foreach ($entry in $files.GetEnumerator()) {
 }
 
 # Both VSIXs must carry the server (a VSIX without it installs but can't start), and every file the licence and the
-# third-party notices (the Sagaro.Rules and Essentials packages bundle no third-party code and declare MIT in their nuspecs).
+# third-party notices (the Sagaro.Rules and Essentials packages bundle no third-party code).
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function Get-Entries([string] $file) {
   $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $OutDir $file))
@@ -149,34 +150,39 @@ $vsLicense = Join-Path $root 'extensions/vs/src/Sagaro.Rules.VisualStudio/Resour
 if ((Get-Content $vsLicense -Raw).Replace("`r", '') -ne (Get-Content (Join-Path $root 'LICENSE') -Raw).Replace("`r", '')) {
   throw "$vsLicense differs from LICENSE: copy LICENSE over it"
 }
-foreach ($id in 'Sagaro.Rules', 'Sagaro.Rules.Essentials') {
+foreach ($id in 'Sagaro.Rules', 'Sagaro.Rules.Essentials', 'Sagaro.Rules.Cli') {
   $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $OutDir "$id.$version.nupkg"))
   try { $nuspec = [IO.StreamReader]::new(($zip.Entries | Where-Object FullName -EQ "$id.nuspec").Open()).ReadToEnd() } finally { $zip.Dispose() }
-  if ($nuspec -notmatch '<license type="expression">MIT</license>') { throw "$id.$version.nupkg doesn't declare MIT" }
-  Write-Host "  $id.$version.nupkg: license expression MIT"
+  foreach ($element in '<license type="expression">MIT</license>', '<readme>README.md</readme>', '<icon>icon.png</icon>', '<projectUrl>https://', '<releaseNotes>') {
+    if (-not $nuspec.Contains($element)) { throw "$id.$version.nupkg has no $element" }
+  }
+  if ($nuspec -match '\]\((?!https?:|#|mailto:)') { throw "$id.$version.nupkg has a relative link in its release notes" }
+  Write-Host "  $id.$version.nupkg: MIT, readme, icon, project link, release notes"
 }
 
-# The analyzers name no folder of the machine that built them, and carry their symbols with a link to the source.
-$zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $OutDir "Sagaro.Rules.$version.nupkg"))
-try {
-  foreach ($entry in $zip.Entries | Where-Object FullName -Like '*.dll') {
-    $bytes = [IO.MemoryStream]::new()
-    $stream = $entry.Open()
-    try { $stream.CopyTo($bytes) } finally { $stream.Dispose() }
-    $bytes.Position = 0
-    $pe = [System.Reflection.PortableExecutable.PEReader]::new($bytes)
-    $debug = $pe.ReadDebugDirectory()
-    $embedded = @($debug | Where-Object Type -EQ 'EmbeddedPortablePdb')
-    if (-not $embedded) { throw "$($entry.FullName) has no embedded symbols" }
-    $reader = $pe.ReadEmbeddedPortablePdbDebugDirectoryData($embedded[0]).GetMetadataReader()
-    $paths = @($reader.Documents | ForEach-Object { $reader.GetString($reader.GetDocument($_).Name) }) + @($debug | Where-Object Type -EQ 'CodeView' | ForEach-Object { $pe.ReadCodeViewDebugDirectoryData($_).Path })
-    $local = @($paths | Where-Object { [IO.Path]::IsPathRooted($_) -and $_ -notlike '/_*' })
-    if ($local) { throw "$($entry.FullName) names local paths: $($local[0])" }
-    $sourceLink = @($reader.CustomDebugInformation | ForEach-Object { $reader.GetCustomDebugInformation($_) } | Where-Object { $reader.GetGuid($_.Kind) -eq 'cc110556-a091-4d38-9fec-25ab9a351a6a' })
-    if (-not $sourceLink) { throw "$($entry.FullName) has no source link" }
-    Write-Host "  $($entry.FullName): symbols with source link, no local paths ($($paths.Count) checked)"
-  }
-} finally { $zip.Dispose() }
+# Our DLLs name no folder of the machine that built them, and carry their symbols with a link to the source.
+foreach ($id in 'Sagaro.Rules', 'Sagaro.Rules.Cli') {
+  $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $OutDir "$id.$version.nupkg"))
+  try {
+    foreach ($entry in $zip.Entries | Where-Object Name -Match '^sagaro[.-]rules.*\.dll$') {
+      $bytes = [IO.MemoryStream]::new()
+      $stream = $entry.Open()
+      try { $stream.CopyTo($bytes) } finally { $stream.Dispose() }
+      $bytes.Position = 0
+      $pe = [System.Reflection.PortableExecutable.PEReader]::new($bytes)
+      $debug = $pe.ReadDebugDirectory()
+      $embedded = @($debug | Where-Object Type -EQ 'EmbeddedPortablePdb')
+      if (-not $embedded) { throw "$($entry.FullName) has no embedded symbols" }
+      $reader = $pe.ReadEmbeddedPortablePdbDebugDirectoryData($embedded[0]).GetMetadataReader()
+      $paths = @($reader.Documents | ForEach-Object { $reader.GetString($reader.GetDocument($_).Name) }) + @($debug | Where-Object Type -EQ 'CodeView' | ForEach-Object { $pe.ReadCodeViewDebugDirectoryData($_).Path })
+      $local = @($paths | Where-Object { [IO.Path]::IsPathRooted($_) -and $_ -notlike '/_*' })
+      if ($local) { throw "$($entry.FullName) names local paths: $($local[0])" }
+      $sourceLink = @($reader.CustomDebugInformation | ForEach-Object { $reader.GetCustomDebugInformation($_) } | Where-Object { $reader.GetGuid($_.Kind) -eq 'cc110556-a091-4d38-9fec-25ab9a351a6a' })
+      if (-not $sourceLink) { throw "$($entry.FullName) has no source link" }
+      Write-Host "  $id $($entry.FullName): symbols with source link, no local paths ($($paths.Count) checked)"
+    }
+  } finally { $zip.Dispose() }
+}
 
 $sums = Get-ChildItem $OutDir -File | Sort-Object Name | ForEach-Object {
   "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
@@ -203,7 +209,7 @@ $section = [regex]::Replace($section, '\]\((?!https?:|#|mailto:)([^)\s]+)\)', "]
 $install = if ($VersionSuffix) {
   "a prerelease isn't on NuGet.org or the Marketplaces"
 } else {
-  "``Sagaro.Rules`` and ``Sagaro.Rules.Essentials`` are [on NuGet.org](https://www.nuget.org/packages/Sagaro.Rules/$version); the CLI and both extensions are the files below"
+  "``Sagaro.Rules``, ``Sagaro.Rules.Essentials`` and ``Sagaro.Rules.Cli`` are [on NuGet.org](https://www.nuget.org/packages/Sagaro.Rules/$version); both extensions are the files below"
 }
 $notes = @"
 $section
