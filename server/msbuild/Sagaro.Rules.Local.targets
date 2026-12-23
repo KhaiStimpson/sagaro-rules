@@ -1,0 +1,40 @@
+<Project>
+  <!--
+    sagaro-rules install-local (docs/store.md, "Local builds"), the targets phase: imported through
+    CustomAfterMicrosoftCSharpTargets (set by Sagaro.Rules.Local.props) after the project, its Directory.Build.targets and
+    the NuGet targets. It is written to cost almost nothing and to do nothing outside the repos it is for:
+
+      - only C# projects that don't get Sagaro Rules from the package (SagaroRulesPackageImported, set by the package's props);
+      - only in a git repo the user store has entries for: ~/.sagaro/msbuild/links/<repo root>.props exists
+        (sagaro-rules writes it while the store has rules, baselines or dismissals for that repo);
+      - SagaroRulesUseStore=false (project or command line) or SAGARO_NO_STORE switches it off.
+
+    Then it adds the analyzer (a copy next to this file), the repo's own .sagaro rules, and the store's rules.
+    Evaluation cost: at most 16 Exists checks to find .git, and one Exists for the link. Nothing runs.
+  -->
+
+  <!-- What CustomAfterMicrosoftCSharpTargets imported before install-local took it over. -->
+  <Import Project="$(_SagaroLocalPreviousCSharpTargets)"
+          Condition="'$(_SagaroLocalPreviousCSharpTargets)' != '' and Exists('$(_SagaroLocalPreviousCSharpTargets)')" />
+  <Import Project="$(MSBuildExtensionsPath)\v$(MSBuildToolsVersion)\Custom.After.Microsoft.CSharp.targets"
+          Condition="'$(_SagaroLocalPreviousCSharpTargets)' == '' and Exists('$(MSBuildExtensionsPath)\v$(MSBuildToolsVersion)\Custom.After.Microsoft.CSharp.targets')" />
+
+  <PropertyGroup>
+    <_SagaroLocalWanted Condition="'$(SagaroRulesPackageImported)' != 'true' and '$(MSBuildProjectExtension)' == '.csproj' and '$(SagaroRulesUseStore)' != 'false'">true</_SagaroLocalWanted>
+  </PropertyGroup>
+
+  <Import Project="$(_SagaroLocalDir)Sagaro.Rules.Store.targets"
+          Condition="'$(_SagaroLocalWanted)' == 'true' and '$(_SagaroStoreTargetsImported)' != 'true' and Exists('$(_SagaroLocalDir)Sagaro.Rules.Store.targets')" />
+
+  <PropertyGroup Condition="'$(_SagaroLocalWanted)' == 'true' and '$(SagaroStoreRepoKey)' != ''">
+    <_SagaroLocalActive>true</_SagaroLocalActive>
+  </PropertyGroup>
+
+  <!-- The package's own wiring for the repo's .sagaro rules (repo and project layers), after the project's settings. -->
+  <Import Project="$(_SagaroLocalDir)Sagaro.Rules.props" Condition="'$(_SagaroLocalActive)' == 'true'" />
+  <Import Project="$(_SagaroLocalDir)Sagaro.Rules.targets" Condition="'$(_SagaroLocalActive)' == 'true'" />
+
+  <ItemGroup Condition="'$(_SagaroLocalActive)' == 'true'">
+    <Analyzer Include="$(_SagaroLocalDir)analyzers/Sagaro.Rules.Engine.dll;$(_SagaroLocalDir)analyzers/Sagaro.Rules.Core.dll" />
+  </ItemGroup>
+</Project>
