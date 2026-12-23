@@ -84,6 +84,8 @@ public class Old
   Assert-Findings 'SR5000' 'after new code'
 } finally {
   Pop-Location
-  foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
+  # Set-Item with $null removes the variable. SetEnvironmentVariable would get '' instead, and an empty DOTNET_CLI_HOME
+  # makes later restores look for packages in a relative .nuget folder.
+  foreach ($name in $saved.Keys) { Set-Item "env:$name" $saved[$name] }
   try { Remove-Item -Recurse -Force $work } catch { Write-Host "  left $work behind: $_" }
 }
