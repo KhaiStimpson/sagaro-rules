@@ -1,16 +1,17 @@
 # Release: push a version tag on a commit that is on main (docs/releasing.md):
 #
-#   git tag -a v0.1.0 -m "Sagaro Rules 0.1.0" && git push origin v0.1.0
+#   git tag -a v0.2.0 -m "Sagaro Rules 0.2.0" && git push origin v0.2.0
 #
 # Builds what people install by hand with tools/build-release.ps1 (the Sagaro.Rules and Sagaro.Rules.Essentials packages,
-# verified from clean consumers; the sagaro-rules CLI tool package; the VS Code and Visual Studio VSIXs, each with the server bundled) and
-# attaches them, with SHA256SUMS.txt, to a GitHub release whose notes are the version's CHANGELOG.md section.
+# verified from clean consumers; the sagaro-rules CLI tool package; the VS Code and Visual Studio VSIXs, each with the server bundled).
+# Then publishes the Sagaro.Rules and Sagaro.Rules.Essentials packages to NuGet.org, and once NuGet.org serves them, attaches
+# every file, with SHA256SUMS.txt, to a GitHub release whose notes are the version's CHANGELOG.md section.
 # The tag must be v<VersionPrefix> from Directory.Build.props; a suffix (v0.2.0-preview.1) packs with that
-# VersionSuffix and makes a prerelease. A tag that is not on main, or doesn't match, fails before anything is built.
-# Nothing is pushed to NuGet.org or a Marketplace.
+# VersionSuffix and makes a GitHub prerelease only: nothing goes to NuGet.org, where a version is permanent.
+# A tag that is not on main, or doesn't match, fails before anything is built. Nothing is pushed to a Marketplace.
 #
 # Dry run: run it by hand (Actions > Release > Run workflow, or gh workflow run release.yml --ref <branch>), or open a
-# PR that changes the release tooling. The same build runs and is uploaded as a workflow artifact; no release is created.
+# PR that changes the release tooling. The same build runs and is uploaded as a workflow artifact; nothing is published.
 #
 # The Claude Code plugin publishes from the same tag in release-claude-plugin.yml.
 name: Release
@@ -30,6 +31,7 @@ on:
       - .github/workflows/release.yml
       - tools/build-release.ps1
       - tools/pack-and-verify.ps1
+      - tools/publish-nuget.ps1
 
 permissions:
   contents: read
@@ -136,10 +138,69 @@ jobs:
             ${{ runner.temp }}/release-notes.md
           if-no-files-found: error
 
+  # Before the GitHub release, whose notes send people to NuGet.org. Safe to run again: see tools/publish-nuget.ps1.
+  nuget:
+    name: Publish to NuGet.org
+    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.build.outputs.prerelease == 'false'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # Its NUGET_USER variable, tag rule and reviewer are repo settings (docs/releasing.md). NuGet.org only trusts this environment.
+    environment:
+      name: nuget
+      url: https://www.nuget.org/packages/Sagaro.Rules/${{ needs.build.outputs.version }}
+    permissions:
+      contents: read
+      id-token: write # exchanged for a NuGet.org key that lasts an hour (trusted publishing); no stored API key
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check for a compatible .NET SDK
+        id: sdk
+        continue-on-error: true
+        run: dotnet --version
+      - name: Install missing .NET SDK
+        if: steps.sdk.outcome == 'failure'
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: sagaro-rules-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Check NUGET_USER is set
+        env:
+          NUGET_USER: ${{ vars.NUGET_USER }}
+        run: |
+          if [[ -z "$NUGET_USER" ]]; then
+            echo "::error::The nuget environment has no NUGET_USER variable (docs/releasing.md, One-time setup)."
+            exit 1
+          fi
+
+      # Pinned to a commit: this step handles the credential.
+      - name: Get a short-lived NuGet.org key
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Push the packages and wait until NuGet.org serves them
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: ./tools/publish-nuget.ps1 -Dir dist/release -Version '${{ needs.build.outputs.version }}'
+
   release:
     name: Create the GitHub release
-    if: github.event_name == 'push'
-    needs: build
+    # A prerelease skips the nuget job; any other skip or failure there stops the release.
+    if: >-
+      !cancelled() && github.event_name == 'push' && needs.build.result == 'success'
+      && (needs.nuget.result == 'success' || (needs.nuget.result == 'skipped' && needs.build.outputs.prerelease == 'true'))
+    needs: [build, nuget]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -155,6 +216,15 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           ls -l dist dist/release
+          # A rerun after the release was made has nothing left to do. gh publishes a release only once every file is attached.
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [[ "$draft" == "true" ]]; then
+              echo "::error::A draft release for $GITHUB_REF_NAME already exists. Delete it, then run this job again."
+              exit 1
+            fi
+            echo "::notice::The release $GITHUB_REF_NAME already exists; left as it is."
+            exit 0
+          fi
           flags=(--title "Sagaro Rules $GITHUB_REF_NAME" --notes-file dist/release-notes.md --verify-tag)
           if [[ "${{ needs.build.outputs.prerelease }}" == "true" ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" dist/release/* "${flags[@]}"

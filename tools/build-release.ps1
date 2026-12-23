@@ -8,7 +8,7 @@
   Windows only: the Visual Studio extension needs Visual Studio 2026 (or Build Tools) MSBuild.
 
   1. Checks every version that ships equals VersionPrefix (Directory.Build.props): the VS Code and Visual Studio
-     manifests, and the Claude Code plugin's plugin.json and marketplace.json.
+     manifests, the Visual Studio extension's build, and the Claude Code plugin's plugin.json and marketplace.json.
   2. ./tools/pack-and-verify.ps1: packs Sagaro.Rules and Sagaro.Rules.Essentials and proves them from clean consumers.
   3. Packs the sagaro-rules .NET tool (Sagaro.Rules.Cli).
   4. Publishes the server both extensions bundle (artifacts/server).
@@ -22,7 +22,7 @@
 #>
 [CmdletBinding()]
 param(
-  # Prerelease label, e.g. preview.1 -> 0.1.0-preview.1. Empty builds the release version from Directory.Build.props.
+  # Prerelease label, e.g. preview.1 -> 0.2.0-preview.1. Empty builds the release version from Directory.Build.props.
   [string] $VersionSuffix = '',
   [string] $OutDir = '',
   [string] $NotesPath = ''
@@ -36,6 +36,8 @@ if (-not $OutDir) { $OutDir = Join-Path $root 'artifacts/release' }
 if (-not $NotesPath) { $NotesPath = Join-Path $root 'artifacts/release-notes.md' }
 $env:DOTNET_NOLOGO = '1'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+# As in CI, also when run locally: source paths in the DLLs and symbols are /_/..., not this machine's folders.
+$env:ContinuousIntegrationBuild = 'true'
 
 function Write-Step([string] $text) { Write-Host "==> $text" -ForegroundColor Cyan }
 function Invoke-Native([scriptblock] $command) {
@@ -49,10 +51,12 @@ Write-Step 'Versions'
 $prefix = @($props.Project.PropertyGroup | ForEach-Object { $_['VersionPrefix'] } | Where-Object { $_ })[0].InnerText.Trim()
 $version = if ($VersionSuffix) { "$prefix-$VersionSuffix" } else { $prefix }
 [xml] $vsManifest = Get-Content (Join-Path $root 'extensions/vs/src/Sagaro.Rules.VisualStudio/source.extension.vsixmanifest') -Raw
+[xml] $vsProps = Get-Content (Join-Path $root 'extensions/vs/Directory.Build.props') -Raw
 $shipped = [ordered]@{
   'extensions/vscode/package.json'                     = (Get-Content (Join-Path $root 'extensions/vscode/package.json') -Raw | ConvertFrom-Json).version
   'extensions/vs/.../source.extension.vsixmanifest'    = $vsManifest.PackageManifest.Metadata.Identity.Version
   'extensions/claude/.claude-plugin/plugin.json'       = (Get-Content (Join-Path $root 'extensions/claude/.claude-plugin/plugin.json') -Raw | ConvertFrom-Json).version
+  'extensions/vs/Directory.Build.props'                = $vsProps.SelectSingleNode('//VersionPrefix').InnerText.Trim()
   '.claude-plugin/marketplace.json'                    = @((Get-Content (Join-Path $root '.claude-plugin/marketplace.json') -Raw | ConvertFrom-Json).plugins | ForEach-Object version)[0]
 }
 foreach ($entry in $shipped.GetEnumerator()) {
@@ -152,6 +156,28 @@ foreach ($id in 'Sagaro.Rules', 'Sagaro.Rules.Essentials') {
   Write-Host "  $id.$version.nupkg: license expression MIT"
 }
 
+# The analyzers name no folder of the machine that built them, and carry their symbols with a link to the source.
+$zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $OutDir "Sagaro.Rules.$version.nupkg"))
+try {
+  foreach ($entry in $zip.Entries | Where-Object FullName -Like '*.dll') {
+    $bytes = [IO.MemoryStream]::new()
+    $stream = $entry.Open()
+    try { $stream.CopyTo($bytes) } finally { $stream.Dispose() }
+    $bytes.Position = 0
+    $pe = [System.Reflection.PortableExecutable.PEReader]::new($bytes)
+    $debug = $pe.ReadDebugDirectory()
+    $embedded = @($debug | Where-Object Type -EQ 'EmbeddedPortablePdb')
+    if (-not $embedded) { throw "$($entry.FullName) has no embedded symbols" }
+    $reader = $pe.ReadEmbeddedPortablePdbDebugDirectoryData($embedded[0]).GetMetadataReader()
+    $paths = @($reader.Documents | ForEach-Object { $reader.GetString($reader.GetDocument($_).Name) }) + @($debug | Where-Object Type -EQ 'CodeView' | ForEach-Object { $pe.ReadCodeViewDebugDirectoryData($_).Path })
+    $local = @($paths | Where-Object { [IO.Path]::IsPathRooted($_) -and $_ -notlike '/_*' })
+    if ($local) { throw "$($entry.FullName) names local paths: $($local[0])" }
+    $sourceLink = @($reader.CustomDebugInformation | ForEach-Object { $reader.GetCustomDebugInformation($_) } | Where-Object { $reader.GetGuid($_.Kind) -eq 'cc110556-a091-4d38-9fec-25ab9a351a6a' })
+    if (-not $sourceLink) { throw "$($entry.FullName) has no source link" }
+    Write-Host "  $($entry.FullName): symbols with source link, no local paths ($($paths.Count) checked)"
+  }
+} finally { $zip.Dispose() }
+
 $sums = Get-ChildItem $OutDir -File | Sort-Object Name | ForEach-Object {
   "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
 }
@@ -174,12 +200,17 @@ if (-not $section -and $VersionSuffix) { $section = Get-Section 'Unreleased' }
 if (-not $section) { throw "CHANGELOG.md has no section for $prefix" }
 # Relative links (docs/cli.md) don't resolve on a release page; point them at the tag.
 $section = [regex]::Replace($section, '\]\((?!https?:|#|mailto:)([^)\s]+)\)', "](https://github.com/KhaiStimpson/sagaro-rules/blob/v$version/`$1)")
+$install = if ($VersionSuffix) {
+  "a prerelease isn't on NuGet.org or the Marketplaces"
+} else {
+  "``Sagaro.Rules`` and ``Sagaro.Rules.Essentials`` are [on NuGet.org](https://www.nuget.org/packages/Sagaro.Rules/$version); the CLI and both extensions are the files below"
+}
 $notes = @"
 $section
 
 ---
 
-**Install** (not on NuGet.org or the Marketplaces yet): see [Install from a GitHub release](https://github.com/KhaiStimpson/sagaro-rules#install-from-a-github-release). ``SHA256SUMS.txt`` lists each file's checksum.
+**Install** ($install): see [Install](https://github.com/KhaiStimpson/sagaro-rules#install). ``SHA256SUMS.txt`` lists each file's checksum.
 "@
 New-Item -ItemType Directory -Force (Split-Path -Parent $NotesPath) | Out-Null
 $notes | Set-Content $NotesPath -Encoding utf8NoBOM

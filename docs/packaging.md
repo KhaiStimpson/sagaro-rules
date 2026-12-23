@@ -1,6 +1,6 @@
 # Packaging
 
-Sagaro Rules ships as one NuGet package, **`Sagaro.Rules`**, built by `src/Sagaro.Rules.Package`. `packs/Sagaro.Rules.Essentials` packs an optional [rule pack](packs.md) next to it. Until a feed is chosen it is a local `.nupkg` in `artifacts/packages/` (see [releasing.md](releasing.md)).
+Sagaro Rules ships as one NuGet package, **`Sagaro.Rules`**, built by `src/Sagaro.Rules.Package`. `packs/Sagaro.Rules.Essentials` packs an optional [rule pack](packs.md) next to it. A local build puts both in `artifacts/packages/`; a release publishes both to NuGet.org ([releasing.md](releasing.md)).
 
 ## What's in the package
 
@@ -15,7 +15,7 @@ Sagaro Rules ships as one NuGet package, **`Sagaro.Rules`**, built by `src/Sagar
 | `README.md` | The package readme. |
 | `icon.png` | The product icon, from `assets/icon/sagaro-rules-128.png`. |
 
-No `lib/` assets and no dependencies: `DevelopmentDependency=true` (consumers get `PrivateAssets=all`), `IncludeBuildOutput=false`, `SuppressDependenciesWhenPacking=true`. Release notes come from the `CHANGELOG.md` section for the packed version (else `Unreleased`). License: MIT (`PackageLicenseExpression`) (see [`LICENSE`](../LICENSE)).
+No `lib/` assets and no dependencies: `DevelopmentDependency=true` (consumers get `PrivateAssets=all`), `IncludeBuildOutput=false`, `SuppressDependenciesWhenPacking=true`. The DLLs embed their symbols, with source link, so an analyzer crash (AD0001) names the file and line. Release notes come from the `CHANGELOG.md` section for the packed version (else `Unreleased`). License: MIT (`PackageLicenseExpression`) (see [`LICENSE`](../LICENSE)).
 
 The version lives in one place: `VersionPrefix` (and an optional `VersionSuffix`) in the root `Directory.Build.props`.
 

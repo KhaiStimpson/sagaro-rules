@@ -20,7 +20,7 @@ Reference both packages in the root `Directory.Build.props`, so every project ge
 </ItemGroup>
 ```
 
-Packs need a `Sagaro.Rules` release after 0.1.0. A finding names the pack, so nobody looks for the rule in the repo:
+Packs need `Sagaro.Rules` 0.2.0 or later. A finding names the pack, so nobody looks for the rule in the repo:
 
 ```text
 warning SR8900: Use DateTime.UtcNow instead of DateTime.Now (SR8900, pack Contoso.Rules.Sample: SR8900-no-datetime-now.yaml)

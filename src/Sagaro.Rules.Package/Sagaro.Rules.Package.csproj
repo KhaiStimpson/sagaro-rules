@@ -13,7 +13,6 @@
     <Description>Your team's coding rules as Roslyn analyzers and code fixes, written as small YAML files in .sagaro/rules/. No analyzer code, no recompile.</Description>
     <PackageTags>roslyn;analyzer;analyzers;codefix;rules;coding-standards;code-review;yaml;sagaro</PackageTags>
     <PackageProjectUrl>https://github.com/KhaiStimpson/sagaro-rules</PackageProjectUrl>
-    <!-- Assumption: MIT until the repo carries a LICENSE file that says otherwise. -->
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
 
@@ -64,6 +63,8 @@
       <_SagaroNotes>$([System.Text.RegularExpressions.Regex]::Match('$(_SagaroChangelog)', '$(_SagaroNotesPattern)').Value.Trim())</_SagaroNotes>
       <_SagaroNotesPattern>(?ms)(?&lt;=^## \[Unreleased\][^\n]*\n).*?(?=^## \[|^\[[^\]]+\]:|\z)</_SagaroNotesPattern>
       <_SagaroNotes Condition="'$(_SagaroNotes)' == ''">$([System.Text.RegularExpressions.Regex]::Match('$(_SagaroChangelog)', '$(_SagaroNotesPattern)').Value.Trim())</_SagaroNotes>
+      <!-- Relative links (docs/packs.md) lead nowhere on NuGet.org; point them at the release's tag. -->
+      <_SagaroNotes>$([System.Text.RegularExpressions.Regex]::Replace('$(_SagaroNotes)', '\]\((?!https?:|#|mailto:)', '](https://github.com/KhaiStimpson/sagaro-rules/blob/v$(PackageVersion)/'))</_SagaroNotes>
       <PackageReleaseNotes Condition="'$(_SagaroNotes)' != ''">$(_SagaroNotes)
 
 Full history: https://github.com/KhaiStimpson/sagaro-rules/blob/main/CHANGELOG.md</PackageReleaseNotes>

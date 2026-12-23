@@ -60,7 +60,7 @@ Answers at once; the workspace loads in the background and every other request w
 
 ```json
 → { "workspace": "C:/src/shop/Shop.slnx", "clientName": "vscode", "protocolVersion": 2, "watchFiles": false, "warmUp": true }
-← { "protocolVersion": 2, "serverVersion": "0.1.0", "msBuildVersion": "10.0.403", "roslynVersion": "5.12.0-1.26502.2",
+← { "protocolVersion": 2, "serverVersion": "0.2.0", "msBuildVersion": "10.0.403", "roslynVersion": "5.12.0-1.26502.2",
     "capabilities": { "methods": ["initialize", "shutdown", "previewMatches", "inferRule", "generalizeSelection", "discover",
                                    "dismissSuggestion", "createRule", "listRules", "listProjects", "readRule",
                                    "runExamples", "validateRule"],

@@ -1,34 +1,78 @@
 # Releasing
 
-A release is a **GitHub release**, made by `.github/workflows/release.yml` from a version tag. It attaches the files people install by hand: the `Sagaro.Rules` and `Sagaro.Rules.Essentials` packages, the `Sagaro.Rules.Cli` tool package, the VS Code and Visual Studio VSIXs, and `SHA256SUMS.txt`. Publishing to NuGet.org, the Visual Studio Marketplace or Open VSX is **deferred** (design.md, Decisions). The Claude Code plugin publishes from the same tag (`release-claude-plugin.yml`, to the `claude-plugin-dist` branch its marketplace points at).
+A release is made by `.github/workflows/release.yml` from a version tag. It builds and verifies every file once, publishes `Sagaro.Rules` and `Sagaro.Rules.Essentials` to **NuGet.org**, then makes a **GitHub release** with those same files and the ones people install by hand: the `Sagaro.Rules.Cli` tool package, the VS Code and Visual Studio VSIXs, and `SHA256SUMS.txt`. The CLI isn't on NuGet.org, and publishing to the Visual Studio Marketplace or Open VSX is deferred. The Claude Code plugin publishes from the same tag (`release-claude-plugin.yml`, to the `claude-plugin-dist` branch its marketplace points at), whether or not this workflow succeeds.
 
 ## Versioning
 
-- **One place:** `VersionPrefix` in the root `Directory.Build.props` (currently `0.1.0`). Semantic Versioning.
-- **Prereleases:** add a suffix at pack time, `-VersionSuffix preview.1` → `0.1.0-preview.1`. Leave `VersionSuffix` empty in the file.
+- **One place:** `VersionPrefix` in the root `Directory.Build.props` (currently `0.2.0`). Semantic Versioning.
+- **Prereleases:** add a suffix at pack time, `-VersionSuffix preview.1` → `0.2.0-preview.1`. Leave `VersionSuffix` empty in the file.
 - **Why not MinVer / Nerdbank.GitVersioning:** they derive the version from git tags, which needs full-history clones in CI and another build dependency. One release line, released by hand, doesn't need that. Revisit if releases become frequent or automated.
-- **Tags:** `v<version>`, e.g. `v0.1.0`, on a commit on `main`. The release workflow fails if the tag isn't on `main` or its version isn't `VersionPrefix`. A suffix (`v0.2.0-preview.1`) packs with that `VersionSuffix` and makes a prerelease; the plugin publish skips prerelease tags.
-- **Everything that ships has the version**: `VersionPrefix`, `extensions/vscode/package.json`, `extensions/vs/.../source.extension.vsixmanifest`, `extensions/claude/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`. `tools/build-release.ps1` fails if one differs.
+- **Tags:** `v<version>`, e.g. `v0.2.0`, on a commit on `main`. The release workflow fails if the tag isn't on `main` or its version isn't `VersionPrefix`. A suffix (`v0.2.0-preview.1`) packs with that `VersionSuffix` and makes a **GitHub prerelease only**: NuGet.org and the plugin skip it, because a NuGet.org version is permanent and a preview is for trying files out.
+- **Everything that ships has the version**: `VersionPrefix` in the root and in `extensions/vs/Directory.Build.props`, `extensions/vscode/package.json`, `extensions/vs/.../source.extension.vsixmanifest`, `extensions/claude/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`. (`package-lock.json` follows `package.json`.) `tools/build-release.ps1` fails if one differs.
 
 ## Cut a release
 
 1. **Changelog.** In `CHANGELOG.md`, move the `Unreleased` entries into a `## [x.y.z] - YYYY-MM-DD` section (keep an empty `Unreleased`), and update the compare links at the bottom. The package's release notes are taken from this section, so write them for users.
-2. **Bump the version.** Set `VersionPrefix` in `Directory.Build.props` to `x.y.z`, and the same version in the four manifests listed under Versioning.
+2. **Bump the version.** Set `VersionPrefix` in `Directory.Build.props` to `x.y.z`, and the same version in the other files listed under Versioning. Then update the version in the install steps of `README.md`, `src/Sagaro.Rules.Package/README.md` and `packs/Sagaro.Rules.Essentials/README.md`: the last two ship inside the packages.
 3. **Verify.**
    ```powershell
    dotnet test                     # includes the package tests
    ./tools/build-release.ps1       # pack-and-verify, the CLI tool, both VSIXs -> artifacts/release/, notes -> artifacts/release-notes.md
    ```
-   `build-release.ps1` needs Windows and Visual Studio 2026 (or Build Tools) for the VS extension. For a prerelease: `-VersionSuffix preview.1`. A dry run in CI: *Actions > Release > Run workflow* (or `gh workflow run release.yml --ref <branch>`) uploads the same files as a workflow artifact without creating a release; a PR that changes the release tooling runs it too.
+   `build-release.ps1` needs Windows and Visual Studio 2026 (or Build Tools) for the VS extension. For a prerelease: `-VersionSuffix preview.1`. A dry run in CI: *Actions > Release > Run workflow* (or `gh workflow run release.yml --ref <branch>`) uploads the same files as a workflow artifact and publishes nothing; a PR that changes the release tooling runs it too.
 4. **Merge to main, then tag the merge commit and push the tag.**
    ```powershell
    git switch main && git pull
    git tag -a vx.y.z -m "Sagaro Rules x.y.z"
    git push origin vx.y.z
    ```
-5. **Check the release.** The Release workflow builds everything again on `windows-latest`, verifies the package from a clean consumer, and creates the GitHub release *Sagaro Rules vx.y.z* with the files and the CHANGELOG section as notes. Release Claude Code plugin pushes the plugin to `claude-plugin-dist`. If the run fails before the release exists, delete the tag (`git push origin :refs/tags/vx.y.z`), fix on main and tag again; once a release is published, fix forward with a new patch version.
+5. **Approve the upload.** The Release workflow builds everything again on `windows-latest` and verifies the packages from clean consumers. Then *Publish to NuGet.org* waits for the `nuget` environment's reviewer. This is the last point where nothing is permanent: check the build job's summary, and its artifact if in doubt, then approve.
+6. **Check the release.** The job pushes both packages and waits until NuGet.org serves them, usually under 15 minutes. Then the workflow creates the GitHub release *Sagaro Rules vx.y.z* with the files and the CHANGELOG section as notes. Release Claude Code plugin pushes the plugin to `claude-plugin-dist`.
 
-## Later, once a feed is chosen
+## One-time setup
 
-- Add a `dotnet nuget push` step to `release.yml` with the feed's API key from a repository secret.
+The workflow uses NuGet.org's [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing): GitHub proves which repo, workflow and environment is running, and NuGet.org answers with a key that lasts an hour. No API key is stored, so none can leak or expire. The policy belongs to an owner and can allow new package ids, so it covers the first upload too.
+
+**GitHub**, *Settings > Environments > New environment*, named `nuget`:
+
+- Required reviewers: the maintainer. Leave *Prevent self-review* off if you are the only one.
+- Deployment branches and tags: *Selected branches and tags*, with one rule of type **Tag**: `v*.*.*`.
+- Environment variables: `NUGET_USER`, the NuGet.org **profile name** (not the email address) of the account that creates the policy below.
+
+**NuGet.org**, *your user name > Trusted Publishing*, a new policy:
+
+| Field | Value |
+|---|---|
+| Policy Name | `sagaro-rules release` |
+| Package Owner | The account or organization that will own the packages |
+| CI/CD Provider | GitHub Actions |
+| Repository Owner | `KhaiStimpson` |
+| Repository | `sagaro-rules` |
+| Workflow File | `release.yml` |
+| Environment | `nuget` |
+| Select Scopes | *Push*, with *Push new packages and package versions* |
+| Glob Patterns and Packages | `Sagaro.Rules` and `Sagaro.Rules.Essentials`, on separate lines |
+
+If the policy says it is active for 7 days only, release within that time or activate it again; the first use makes it permanent. After the first release the scope can be narrowed to *Push only new package versions*.
+
+## When publishing fails
+
+A version on NuGet.org can be unlisted, but never replaced or deleted. So the packages go up first and the GitHub release is only made once NuGet.org serves both. `tools/publish-nuget.ps1` looks before it pushes, skips what is already there with the same content, and stops if the content differs, so running it again is safe.
+
+**Use *Re-run failed jobs*, not *Re-run all jobs*.** It uses the files that were already built and verified; a rebuild may differ from what NuGet.org has.
+
+| What happened | Do |
+|---|---|
+| The build failed | Nothing is published. Delete the tag (`git push origin :refs/tags/vx.y.z` and `git tag -d vx.y.z`), fix on main, tag again. The plugin may already be out; the new tag replaces it. |
+| *Get a short-lived NuGet.org key* failed | Nothing is published. Compare the policy and `NUGET_USER` with the tables above, then *Re-run failed jobs*. |
+| One package went up, the other didn't | *Re-run failed jobs*: it skips the first and pushes the second. |
+| The job timed out waiting for NuGet.org | Check [status.nuget.org](https://status.nuget.org) and the package's page. *Re-run failed jobs* once it is there. |
+| The push output says the package ID is reserved, or answers 403 | Someone else owns the id or prefix, or the policy's owner or globs are wrong. Fix that, then *Re-run failed jobs*. |
+| Both packages are up, but there is no GitHub release | *Re-run failed jobs*. It leaves a release that exists alone. |
+| "different content", or a published package is wrong | Never move the tag. Unlist the bad version on NuGet.org (*Manage package > Listing*) and release a new patch version. |
+| More than 90 days passed, so the build artifact is gone | If anything reached NuGet.org, release a new patch version. |
+
+## Later
+
+- Decide whether `Sagaro.Rules.Cli` goes to NuGet.org as well: add it to `tools/publish-nuget.ps1` and to the policy's packages.
 - Publish the extensions (`sagaro-rules-vscode-x.y.z.vsix`, `Sagaro.Rules.VisualStudio-x.y.z.vsix`) once a Marketplace publisher is chosen. The VS Code publisher id in `extensions/vscode/package.json` (`sagaro`) is a placeholder until then.

@@ -21,7 +21,7 @@
 #>
 [CmdletBinding()]
 param(
-  # Prerelease label, e.g. preview.1 -> 0.1.0-preview.1. Empty packs the release version from Directory.Build.props.
+  # Prerelease label, e.g. preview.1 -> 0.2.0-preview.1. Empty packs the release version from Directory.Build.props.
   [string] $VersionSuffix = '',
   [string] $Configuration = 'Release'
 )
