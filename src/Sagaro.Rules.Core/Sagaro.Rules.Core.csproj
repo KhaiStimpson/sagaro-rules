@@ -4,6 +4,8 @@
        stays netstandard2.0 on the oldest supported Roslyn. Ships next to the Engine in analyzers/dotnet/cs. -->
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
+    <!-- In the DLL: a stack trace from someone's build names the file and line. The package has no other symbols. -->
+    <DebugType>embedded</DebugType>
   </PropertyGroup>
 
   <ItemGroup>

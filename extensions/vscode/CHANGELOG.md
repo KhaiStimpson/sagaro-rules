@@ -2,7 +2,22 @@
 
 All notable changes to the Sagaro Rules VS Code extension. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0] - Unreleased
+## [0.2.0] - 2026-12-23
+
+### Added
+
+- The Rules view and the hover name the rule pack a rule came from.
+
+### Changed
+
+- The Rules view says which file switches a rule off, instead of "Runs in no project".
+
+### Fixed
+
+- Editing a rule no longer loses `require`, `forbid` or `enabled` when its tab is hidden and shown again, and opening the editor for something new no longer shows the previous draft.
+- The Usings field is outlined like the others when the server finds a problem in it.
+
+## [0.1.0] - 2026-12-16
 
 First release.
 

@@ -13,7 +13,6 @@
     <Description>Your team's coding rules as Roslyn analyzers and code fixes, written as small YAML files in .sagaro/rules/. No analyzer code, no recompile.</Description>
     <PackageTags>roslyn;analyzer;analyzers;codefix;rules;coding-standards;code-review;yaml;sagaro</PackageTags>
     <PackageProjectUrl>https://github.com/KhaiStimpson/sagaro-rules</PackageProjectUrl>
-    <!-- Assumption: MIT until the repo carries a LICENSE file that says otherwise. -->
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
 
@@ -26,7 +25,6 @@
     <PackageOutputPath Condition="'$(PackageOutputPath)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\packages\</PackageOutputPath>
 
     <_SagaroIconPath>$(MSBuildThisFileDirectory)..\..\assets\icon\sagaro-rules-128.png</_SagaroIconPath>
-    <_SagaroChangelogPath>$(MSBuildThisFileDirectory)..\..\CHANGELOG.md</_SagaroChangelogPath>
   </PropertyGroup>
 
   <!-- Icon slot: picked up automatically once assets/icon/sagaro-rules-128.png exists. -->
@@ -56,18 +54,6 @@
     </ItemGroup>
   </Target>
 
-  <!-- Release notes: the CHANGELOG.md section for this version, else the Unreleased section. -->
-  <Target Name="_SagaroSetReleaseNotes" BeforeTargets="GenerateNuspec" Condition="Exists('$(_SagaroChangelogPath)')">
-    <PropertyGroup>
-      <_SagaroChangelog>$([System.IO.File]::ReadAllText('$(_SagaroChangelogPath)').Replace('&#13;', ''))</_SagaroChangelog>
-      <_SagaroNotesPattern>(?ms)(?&lt;=^## \[$(VersionPrefix.Replace('.', '\.'))\][^\n]*\n).*?(?=^## \[|^\[[^\]]+\]:|\z)</_SagaroNotesPattern>
-      <_SagaroNotes>$([System.Text.RegularExpressions.Regex]::Match('$(_SagaroChangelog)', '$(_SagaroNotesPattern)').Value.Trim())</_SagaroNotes>
-      <_SagaroNotesPattern>(?ms)(?&lt;=^## \[Unreleased\][^\n]*\n).*?(?=^## \[|^\[[^\]]+\]:|\z)</_SagaroNotesPattern>
-      <_SagaroNotes Condition="'$(_SagaroNotes)' == ''">$([System.Text.RegularExpressions.Regex]::Match('$(_SagaroChangelog)', '$(_SagaroNotesPattern)').Value.Trim())</_SagaroNotes>
-      <PackageReleaseNotes Condition="'$(_SagaroNotes)' != ''">$(_SagaroNotes)
-
-Full history: https://github.com/KhaiStimpson/sagaro-rules/blob/main/CHANGELOG.md</PackageReleaseNotes>
-    </PropertyGroup>
-  </Target>
+  <Import Project="..\ReleaseNotes.targets" />
 
 </Project>

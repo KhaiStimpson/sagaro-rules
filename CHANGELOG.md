@@ -1,8 +1,19 @@
 # Changelog
 
-All notable changes to Sagaro Rules are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The `Sagaro.Rules` package's release notes are taken from this file (the section for the version being packed, else `Unreleased`).
+All notable changes to Sagaro Rules are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The release notes of the `Sagaro.Rules` and `Sagaro.Rules.Cli` packages are taken from this file (the section for the version being packed, else `Unreleased`).
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-23
+
+Rule packs, and the first one, `Sagaro.Rules.Essentials`. From this release, `Sagaro.Rules`, `Sagaro.Rules.Essentials` and the command line, `Sagaro.Rules.Cli`, are published to NuGet.org. Both VSIXs are still files on the GitHub release.
+
+**Updating from 0.1.0 can add findings to code you haven't touched**, which matters if a rule is an error or your build treats warnings as errors. Your existing rules report more in two cases:
+
+- A rule without `replace` that matches `new T()` now also reports `new T { ... }`.
+- A pattern that is only a method's name (`System.Threading.Thread.Sleep`) now also reports overloaded methods passed as a delegate, which it used to miss.
+
+To keep the build as it was, update, then record the new findings with `sagaro-rules baseline <id>` (add `--force` if the rule already has a baseline). `Sagaro.Rules.Essentials` adds its own warnings, but only in projects that reference it.
 
 ### Added
 
@@ -13,12 +24,13 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 
 ### Changed
 
-- A rule without `replace` that matches `new T()` also reports `new T { ... }`, so existing rules can find more.
+- A rule without `replace` that matches `new T()` also reports `new T { ... }`, so existing rules can report more.
+- The DLLs in `Sagaro.Rules` and the command line include their symbols and source link, so a crash report names the file and line.
 - The Rules view says which file switches a rule off, instead of "Runs in no project".
 
 ### Fixed
 
-- A pattern that is only a method's name (`System.Threading.Thread.Sleep`), which finds the method passed as a delegate, no longer finds nothing when the method has overloads.
+- A pattern that is only a method's name (`System.Threading.Thread.Sleep`), which finds the method passed as a delegate, no longer finds nothing when the method has overloads, so existing rules can report more.
 - A project in your home folder that isn't in a git repo no longer treats the user store (`~/.sagaro`) as its repo's `.sagaro`, so `baseline`, `dismiss` and new repo rules no longer write there.
 - The "create rule" lightbulb writes repo rules to the root the package reads, not to a nested folder that has a `Directory.Build.props`.
 - Editing a rule in VS Code no longer loses `require`, `forbid` or `enabled` when its tab is hidden and shown again, and opening the editor for something new no longer shows the previous draft.
@@ -106,5 +118,6 @@ For anyone who ran a pre-release build:
 - Fix All dropped one of several fixes that added the same `using`, and a "Fix All" entry appeared for the one-off *create rule* action.
 - Method-shaped rule examples failed `fix(bad) == good`, and the VS tool window showed "File not found".
 
-[Unreleased]: https://github.com/KhaiStimpson/sagaro-rules/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/KhaiStimpson/sagaro-rules/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/KhaiStimpson/sagaro-rules/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/KhaiStimpson/sagaro-rules/releases/tag/v0.1.0

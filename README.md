@@ -6,7 +6,7 @@
 
 **Turn a recurring code review comment into a C# diagnostic.** Write a YAML rule once and Roslyn can flag the same pattern in Visual Studio 2026, VS Code and `dotnet build`. Add a replacement to offer a code fix. Choose error severity to block a build.
 
-[Rules on Sagaro](https://sagaro.stimpson.dev/rules/) · [Install](#install-from-a-github-release) · [Rule format](docs/rule-format.md) · [Examples](#see-it-working)
+[Rules on Sagaro](https://sagaro.stimpson.dev/rules/) · [Install](#install) · [Rule format](docs/rule-format.md) · [Examples](#see-it-working)
 
 ## Try a rule
 
@@ -74,29 +74,32 @@ All taken from the real tools on [`samples/Bookings`](samples/Bookings) and `sam
 | **CLI**: every rule's examples pass, and the baseline burn-down | ![sagaro-rules test and baseline status](docs/screenshots/cli-test-and-baseline-status.png) |
 | **PR bot** (replayed webhook): `/rule warn` on a review comment opens a rule PR | ![PR bot replay output for a /rule command](docs/screenshots/prbot-replay-1-rule-command.png) |
 
-## Install from a GitHub release
+## Install
 
-Sagaro Rules isn't on NuGet.org, the Visual Studio Marketplace or Open VSX yet. Each [GitHub release](https://github.com/KhaiStimpson/sagaro-rules/releases) attaches the files to install by hand, with `SHA256SUMS.txt`. Every piece needs the .NET 10 SDK.
+`Sagaro.Rules`, `Sagaro.Rules.Essentials` and `Sagaro.Rules.Cli` go to NuGet.org with each release, starting with 0.2.0. The extensions aren't on a public feed: download them from the [GitHub release](https://github.com/KhaiStimpson/sagaro-rules/releases), which also has the packages and `SHA256SUMS.txt`. A version that isn't on the releases page yet isn't on NuGet.org either. Every piece needs the .NET 10 SDK.
 
-**The package** (analyzers, fixes, create-rule refactoring). Put the downloaded `Sagaro.Rules.0.1.0.nupkg` in a folder, add that folder as a package source, and reference it:
+**The package** (analyzers, fixes, create-rule refactoring), and optionally the [Essentials](packs/Sagaro.Rules.Essentials/README.md) rules, in the root `Directory.Build.props`:
 
-```powershell
-dotnet nuget add source C:\packages\sagaro --name sagaro-local    # or a <packageSources> entry in nuget.config
-dotnet add package Sagaro.Rules --version 0.1.0 --source sagaro-local
+```xml
+<ItemGroup>
+  <PackageReference Include="Sagaro.Rules" Version="0.2.0" PrivateAssets="all" />
+  <PackageReference Include="Sagaro.Rules.Essentials" Version="0.2.0" PrivateAssets="all" />
+</ItemGroup>
 ```
 
-Mark the reference `PrivateAssets="all"`, then put rules in `.sagaro/rules/` at the repo root and in any project folder ([packaging](docs/packaging.md)).
+Then put rules in `.sagaro/rules/` at the repo root and in any project folder ([packaging](docs/packaging.md)).
 
-**The CLI** (`Sagaro.Rules.Cli.0.1.0.nupkg`, a .NET tool), from the same folder:
+**The CLI** (a .NET tool), in the repo's tool manifest, so CI and everyone on the team run the same version as the package:
 
 ```powershell
-dotnet tool install --global Sagaro.Rules.Cli --version 0.1.0 --add-source C:\packages\sagaro
-sagaro-rules test path/to/YourSolution.slnx
+dotnet new tool-manifest    # once per repo
+dotnet tool install Sagaro.Rules.Cli --version 0.2.0
+dotnet sagaro-rules test path/to/YourSolution.slnx
 ```
 
-**VS Code**: `code --install-extension sagaro-rules-vscode-0.1.0.vsix` (or *Extensions: Install from VSIX...*).
+**VS Code**: `code --install-extension sagaro-rules-vscode-0.2.0.vsix` (or *Extensions: Install from VSIX...*).
 
-**Visual Studio 2026**: double-click `Sagaro.Rules.VisualStudio-0.1.0.vsix`, or run it with `VSIXInstaller.exe`, with Visual Studio closed.
+**Visual Studio 2026**: double-click `Sagaro.Rules.VisualStudio-0.2.0.vsix`, or run it with `VSIXInstaller.exe`, with Visual Studio closed.
 
 **Claude Code**: the plugin installs from this repo, with the CLI bundled:
 
@@ -176,10 +179,9 @@ The extensions build with npm (`extensions/webview`, `extensions/vscode`) and MS
 
 ## Status
 
-**0.1.0, released on GitHub, not on the public feeds.**
+**0.2.0.** The [changelog](CHANGELOG.md) has what changed, and the [releases page](https://github.com/KhaiStimpson/sagaro-rules/releases) what is out.
 
-- The package, CLI and both extensions install from the [GitHub release](#install-from-a-github-release): no NuGet feed or Marketplace publisher has been chosen.
-- [Rule packs](docs/packs.md) work, but none is published yet.
+- From 0.2.0, `Sagaro.Rules`, `Sagaro.Rules.Essentials` and `Sagaro.Rules.Cli` are released to NuGet.org. Both extensions install from the [GitHub release](#install): no Marketplace publisher has been chosen.
 - The PR bot is built and tested against replayed webhooks, but the GitHub App isn't registered or hosted anywhere.
 - Open findings from dogfooding are in [FINDINGS.md](samples/Bookings/FINDINGS.md); open questions are in [design section 13](docs/design.md#13-risks-and-open-questions).
 
