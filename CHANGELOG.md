@@ -4,9 +4,13 @@ All notable changes to Sagaro Rules are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-23
+
 Baselines now hold when you raise a rule to an error, and the command line leaves out what the build suppresses. Nothing here adds findings to a build.
 
-To make new findings of any rule fail the build, a pack's included, name the rule in `Directory.Build.props`: `<WarningsAsErrors>$(WarningsAsErrors);SR5000</WarningsAsErrors>`. You no longer need a copy of a pack's rule with `severity: error` ([docs/cli.md](docs/cli.md#fail-the-build-on-new-findings)).
+**Updating can change what the command line reports**: it leaves out suppressed lines, so `check` and `baseline` can count fewer than in 0.2.0. Update `Sagaro.Rules` and `Sagaro.Rules.Cli` together.
+
+To make new findings of any rule fail the build, a pack's included, name the rule in `Directory.Build.props`: `<WarningsAsErrors>$(WarningsAsErrors);SR5000</WarningsAsErrors>`. You no longer need a copy of a pack's rule with `severity: error`. It wins over an `.editorconfig` severity of `none`, and `check`, `baseline status` and the pre-PR hook still go by the severity in the rule file ([docs/cli.md](docs/cli.md#fail-the-build-on-new-findings)).
 
 ### Changed
 
@@ -132,6 +136,7 @@ For anyone who ran a pre-release build:
 - Fix All dropped one of several fixes that added the same `using`, and a "Fix All" entry appeared for the one-off *create rule* action.
 - Method-shaped rule examples failed `fix(bad) == good`, and the VS tool window showed "File not found".
 
-[Unreleased]: https://github.com/KhaiStimpson/sagaro-rules/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/KhaiStimpson/sagaro-rules/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/KhaiStimpson/sagaro-rules/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/KhaiStimpson/sagaro-rules/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/KhaiStimpson/sagaro-rules/releases/tag/v0.1.0

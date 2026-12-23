@@ -82,8 +82,8 @@ All taken from the real tools on [`samples/Bookings`](samples/Bookings) and `sam
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Sagaro.Rules" Version="0.2.0" PrivateAssets="all" />
-  <PackageReference Include="Sagaro.Rules.Essentials" Version="0.2.0" PrivateAssets="all" />
+  <PackageReference Include="Sagaro.Rules" Version="0.2.1" PrivateAssets="all" />
+  <PackageReference Include="Sagaro.Rules.Essentials" Version="0.2.1" PrivateAssets="all" />
 </ItemGroup>
 ```
 
@@ -93,13 +93,13 @@ Then put rules in `.sagaro/rules/` at the repo root and in any project folder ([
 
 ```powershell
 dotnet new tool-manifest    # once per repo
-dotnet tool install Sagaro.Rules.Cli --version 0.2.0
+dotnet tool install Sagaro.Rules.Cli --version 0.2.1
 dotnet sagaro-rules test path/to/YourSolution.slnx
 ```
 
-**VS Code**: `code --install-extension sagaro-rules-vscode-0.2.0.vsix` (or *Extensions: Install from VSIX...*).
+**VS Code**: `code --install-extension sagaro-rules-vscode-0.2.1.vsix` (or *Extensions: Install from VSIX...*).
 
-**Visual Studio 2026**: double-click `Sagaro.Rules.VisualStudio-0.2.0.vsix`, or run it with `VSIXInstaller.exe`, with Visual Studio closed.
+**Visual Studio 2026**: double-click `Sagaro.Rules.VisualStudio-0.2.1.vsix`, or run it with `VSIXInstaller.exe`, with Visual Studio closed.
 
 **Claude Code**: the plugin installs from this repo, with the CLI bundled:
 
@@ -179,7 +179,7 @@ The extensions build with npm (`extensions/webview`, `extensions/vscode`) and MS
 
 ## Status
 
-**0.2.0.** The [changelog](CHANGELOG.md) has what changed, and the [releases page](https://github.com/KhaiStimpson/sagaro-rules/releases) what is out.
+**0.2.1.** The [changelog](CHANGELOG.md) has what changed, and the [releases page](https://github.com/KhaiStimpson/sagaro-rules/releases) what is out.
 
 - From 0.2.0, `Sagaro.Rules`, `Sagaro.Rules.Essentials` and `Sagaro.Rules.Cli` are released to NuGet.org. Both extensions install from the [GitHub release](#install): no Marketplace publisher has been chosen.
 - The PR bot is built and tested against replayed webhooks, but the GitHub App isn't registered or hosted anywhere.

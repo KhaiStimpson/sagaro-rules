@@ -16,8 +16,8 @@ Reference both packages in the root `Directory.Build.props`. The pack needs `Sag
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Sagaro.Rules" Version="0.2.0" PrivateAssets="all" />
-  <PackageReference Include="Sagaro.Rules.Essentials" Version="0.2.0" PrivateAssets="all" />
+  <PackageReference Include="Sagaro.Rules" Version="0.2.1" PrivateAssets="all" />
+  <PackageReference Include="Sagaro.Rules.Essentials" Version="0.2.1" PrivateAssets="all" />
 </ItemGroup>
 ```
 

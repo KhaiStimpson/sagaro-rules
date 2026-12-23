@@ -4,7 +4,7 @@ A release is made by `.github/workflows/release.yml` from a version tag. It buil
 
 ## Versioning
 
-- **One place:** `VersionPrefix` in the root `Directory.Build.props` (currently `0.2.0`). Semantic Versioning.
+- **One place:** `VersionPrefix` in the root `Directory.Build.props` (currently `0.2.1`). Semantic Versioning.
 - **Prereleases:** add a suffix at pack time, `-VersionSuffix preview.1` → `0.2.0-preview.1`. Leave `VersionSuffix` empty in the file.
 - **Why not MinVer / Nerdbank.GitVersioning:** they derive the version from git tags, which needs full-history clones in CI and another build dependency. One release line, released by hand, doesn't need that. Revisit if releases become frequent or automated.
 - **Tags:** `v<version>`, e.g. `v0.2.0`, on a commit on `main`. The release workflow fails if the tag isn't on `main` or its version isn't `VersionPrefix`. A suffix (`v0.2.0-preview.1`) packs with that `VersionSuffix` and makes a **GitHub prerelease only**: NuGet.org and the plugin skip it, because a NuGet.org version is permanent and a preview is for trying files out.

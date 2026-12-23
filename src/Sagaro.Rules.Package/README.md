@@ -5,7 +5,7 @@ Your team's coding rules as real Roslyn analyzers and code fixes, without writin
 ## Install
 
 ```xml
-<PackageReference Include="Sagaro.Rules" Version="0.2.0" PrivateAssets="all" />
+<PackageReference Include="Sagaro.Rules" Version="0.2.1" PrivateAssets="all" />
 ```
 
 Put it in a project, or in `Directory.Build.props` for every project in the repo. No other csproj edits: the package adds your rule files as `AdditionalFiles`.
