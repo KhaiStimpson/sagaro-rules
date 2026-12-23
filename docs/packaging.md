@@ -95,11 +95,37 @@ The analyzer gets the assembly name (for `scope.projects`) from the compilation,
 
 `samples/Directory.Build.props` and `samples/Directory.Build.targets` import the package's own `buildTransitive` files from `src/Sagaro.Rules.Package` and reference Engine + Core as analyzers, so the dev loop uses the same wiring without packing.
 
+### This repo checks itself
+
+`src/` and `extensions/vs/src/` are checked with the **released** `Sagaro.Rules` and `Sagaro.Rules.Essentials`, at the
+version in [`src/SelfCheck.targets`](../src/SelfCheck.targets). Warnings are errors, so a finding fails `dotnet build`, the
+IDE's build and CI. Tests, samples and packs don't import it.
+
+It uses `PackageDownload` and imports the packages' build files itself. A `PackageReference` is a cycle (NU1108), also with
+`PrivateAssets="all"`: `src/Sagaro.Rules.Package` has the package id `Sagaro.Rules` and depends on Engine and Core. Two effects:
+
+- `sagaro-rules list` reads packs from `project.assets.json`, which doesn't have downloads, so it doesn't show the pack here.
+  `check` and `baseline` do see it.
+- The user store is off for these projects, so a personal rule can't fail this repo's build.
+
+**Allow one line:** `#pragma warning disable SR5011 // <why this line is right>`, and restore it after the line. For an
+existing violation that should be fixed later, record it instead: `dotnet run --project src/Sagaro.Rules.Cli -- baseline SR5000
+src/Sagaro.Rules.Cli/Sagaro.Rules.Cli.csproj --no-store`. It also records lines a `#pragma` already allows; remove those entries.
+
+**When the check breaks the build:**
+
+| Cause | Do |
+|---|---|
+| A rule or engine change in this repo | It can't: the check uses the released packages. |
+| A new `SagaroSelfCheckVersion` reports too much, or fails | Put the previous version back in `src/SelfCheck.targets`, fix the rule, and raise it after the next release. |
+| "isn't loaded" | Run `dotnet restore` and build again. In an IDE, reload the solution. |
+| Findings differ from CI's | The package cache may hold a local build of that version. `source` in `~/.nuget/packages/sagaro.rules/<version>/.nupkg.metadata` should be nuget.org; if not, delete that version's `sagaro.rules` and `sagaro.rules.essentials` folders and restore. |
+
 ## Verification
 
 | What | Where |
 |---|---|
-| Pack both packages, list their files, clear the cached copies, build clean consumers, assert the diagnostics | `tools/pack-and-verify.ps1` (PowerShell 7, any OS) |
+| Pack both packages, list their files, build clean consumers with their own package cache, assert the diagnostics | `tools/pack-and-verify.ps1` (PowerShell 7, any OS) |
 | The same, automated, in a temp copy with a unique prerelease version | `tests/Sagaro.Rules.Package.Tests` |
 | Rule wiring (root discovery, `.git` boundary, de-duplication, `None` removal, switches) by real MSBuild evaluation | `RuleFileWiringTests` |
 | Store wiring (every layer with its metadata, link, switches) by real MSBuild evaluation | `StoreWiringTests` |

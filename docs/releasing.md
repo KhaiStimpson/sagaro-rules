@@ -28,6 +28,7 @@ A release is made by `.github/workflows/release.yml` from a version tag. It buil
    ```
 5. **Approve the upload.** The Release workflow builds everything again on `windows-latest` and verifies the packages and the tool in clean projects. Then *Publish to NuGet.org* waits for the `nuget` environment's reviewer. This is the last point where nothing is permanent: check the build job's summary, and its artifact if in doubt, then approve.
 6. **Check the release.** The job pushes the three packages and waits until NuGet.org serves them, usually under 15 minutes. Then the workflow creates the GitHub release *Sagaro Rules vx.y.z* with the files and the CHANGELOG section as notes. Release Claude Code plugin pushes the plugin to `claude-plugin-dist`.
+7. **Check this repo with it.** In a pull request, set `SagaroSelfCheckVersion` in `src/SelfCheck.targets` to `x.y.z`, once NuGet.org serves it ([packaging.md](packaging.md#this-repo-checks-itself)).
 
 ## One-time setup
 

@@ -7,7 +7,8 @@
 .DESCRIPTION
   1. dotnet pack src/Sagaro.Rules.Package and packs/Sagaro.Rules.Essentials -> artifacts/packages/<id>.<version>.nupkg
   2. Checks each package holds exactly the expected files.
-  3. Removes that version from the NuGet global packages folder, so the consumers restore the fresh packages.
+  3. Gives the consumers a new package cache, artifacts/consumer-packages, so they restore the fresh packages. The global
+     one keeps the released packages: src/SelfCheck.targets uses them, and they can have the same version.
   4. Builds samples/PackageConsumer (Billing + Shipping on the SDK compiler, Roslyn48 on the Roslyn 4.8 compiler) and
      samples/EssentialsConsumer (.NET, .NET Standard and .NET Framework).
   5. Asserts the diagnostics: repo rule everywhere, Billing's project override and project-only rule,
@@ -77,12 +78,9 @@ Assert-Contents 'Sagaro.Rules.Essentials' (@('build/Sagaro.Rules.Essentials.prop
   @(Get-ChildItem (Join-Path $root 'packs/Sagaro.Rules.Essentials/sagaro/rules') -File | ForEach-Object { "sagaro/rules/$($_.Name)" }))
 
 # 3. Fresh restore
-Write-Step 'Clear the cached packages and consumer outputs'
-$globalPackages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget/packages' }
-foreach ($id in 'sagaro.rules', 'sagaro.rules.essentials') {
-  $cached = Join-Path $globalPackages "$id/$($version.ToLowerInvariant())"
-  if (Test-Path $cached) { Remove-Item -Recurse -Force $cached; Write-Host "  removed $cached" }
-}
+Write-Step 'New package cache, and clear the consumer outputs'
+$consumerPackages = Join-Path $root 'artifacts/consumer-packages'
+if (Test-Path $consumerPackages) { Remove-Item -Recurse -Force $consumerPackages }
 foreach ($consumer in 'PackageConsumer', 'EssentialsConsumer') {
   Get-ChildItem (Join-Path $root "samples/$consumer") -Recurse -Directory -Include bin, obj | Remove-Item -Recurse -Force
 }
@@ -91,8 +89,12 @@ foreach ($consumer in 'PackageConsumer', 'EssentialsConsumer') {
 $pattern = '^\s*(?<file>.*?)(\((?<line>\d+),(?<col>\d+)\))?\s*:\s*(?<severity>warning|error) (?<id>[A-Z]+\d+)\s*:\s*(?<message>.*)\[(?<project>[^\[\]]+)\]\s*$'
 function Build-Consumer([string] $consumer) {
   Write-Step "Build samples/$consumer against version $version"
-  $output = dotnet build (Join-Path $root "samples/$consumer/$consumer.slnx") "-p:SagaroRulesVersion=$version" --disable-build-servers -tl:off -clp:NoSummary 2>&1 | ForEach-Object { "$_" }
-  $exit = $LASTEXITCODE
+  $savedPackages = $env:NUGET_PACKAGES
+  try {
+    $env:NUGET_PACKAGES = $consumerPackages
+    $output = dotnet build (Join-Path $root "samples/$consumer/$consumer.slnx") "-p:SagaroRulesVersion=$version" --disable-build-servers -tl:off -clp:NoSummary 2>&1 | ForEach-Object { "$_" }
+    $exit = $LASTEXITCODE
+  } finally { $env:NUGET_PACKAGES = $savedPackages }
   if ($exit -ne 0) { $output | Write-Host }
   $diagnostics = $output | ForEach-Object {
     if ($_ -match $pattern) {
