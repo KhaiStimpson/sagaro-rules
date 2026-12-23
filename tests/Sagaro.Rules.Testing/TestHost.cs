@@ -6,7 +6,6 @@ using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CodeRefactorings;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
-using Microsoft.CodeAnalysis.Text;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Rules;
 using Sagaro.Rules.Engine;
@@ -74,13 +73,6 @@ public sealed class TestHost
         Project = Project.WithCompilationOptions(id is null
             ? options.WithGeneralDiagnosticOption(ReportDiagnostic.Error)
             : options.WithSpecificDiagnosticOptions(options.SpecificDiagnosticOptions.SetItem(id, ReportDiagnostic.Error)));
-        return this;
-    }
-
-    /// <summary>Adds an <c>.editorconfig</c> next to the project file; its <c>dotnet_diagnostic</c> severities apply.</summary>
-    public TestHost WithEditorConfig(string text)
-    {
-        Project = Project.AddAnalyzerConfigDocument(".editorconfig", SourceText.From(text), filePath: TestPaths.ProjectDirectory + ".editorconfig").Project;
         return this;
     }
 

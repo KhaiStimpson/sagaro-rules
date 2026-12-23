@@ -110,7 +110,7 @@ It uses `PackageDownload` and imports the packages' build files itself. A `Packa
 
 **Allow one line:** `#pragma warning disable SR5011 // <why this line is right>`, and restore it after the line. For an
 existing violation that should be fixed later, record it instead: `dotnet run --project src/Sagaro.Rules.Cli -- baseline SR5000
-src/Sagaro.Rules.Cli/Sagaro.Rules.Cli.csproj --no-store`. It also records lines a `#pragma` already allows; remove those entries.
+src/Sagaro.Rules.Cli/Sagaro.Rules.Cli.csproj --no-store`.
 
 **When the check breaks the build:**
 

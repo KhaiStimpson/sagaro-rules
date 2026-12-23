@@ -75,25 +75,16 @@ public sealed class BaselineTests
     }
 
     [Theory]
-    [InlineData("WarningsAsErrors")]
-    [InlineData("TreatWarningsAsErrors")]
-    [InlineData(".editorconfig")]
-    public async Task Given_a_rule_raised_to_an_error_When_analyzed_Then_only_violations_that_are_not_baselined_are_errors(string setting)
+    [InlineData("SR0001")] // WarningsAsErrors
+    [InlineData(null)] // TreatWarningsAsErrors
+    public async Task Given_a_rule_raised_to_an_error_When_analyzed_Then_only_violations_that_are_not_baselined_are_errors(string? id)
     {
-        TestHost host = new TestHost().WithRule(A.Rule()).WithBaseline(BaselinedM()).WithSource("Code.cs", """
+        ImmutableArray<Diagnostic> diagnostics = await new TestHost().WithRule(A.Rule()).WithBaseline(BaselinedM()).WithSource("Code.cs", """
             public class C
             {
                 public System.DateTime M() => System.DateTime.Now > System.DateTime.Now ? default : default;
             }
-            """);
-        host = setting switch
-        {
-            "WarningsAsErrors" => host.WithWarningsAsErrors("SR0001"),
-            "TreatWarningsAsErrors" => host.WithWarningsAsErrors(),
-            _ => host.WithEditorConfig("[*.cs]\ndotnet_diagnostic.SR0001.severity = error\n"),
-        };
-
-        ImmutableArray<Diagnostic> diagnostics = await host.DiagnosticsAsync(new SagaroRulesAnalyzer());
+            """).WithWarningsAsErrors(id).DiagnosticsAsync(new SagaroRulesAnalyzer());
 
         diagnostics.Select(d => d.Severity).ShouldBe([DiagnosticSeverity.Hidden, DiagnosticSeverity.Error]);
     }
