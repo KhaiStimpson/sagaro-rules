@@ -132,7 +132,7 @@ internal static class BaselineCommand
                 return ExitCodes.Ok;
             }
 
-            BaselineUpdate update = BaselineUpdate.Compare(existing, violations.Entries);
+            BaselineUpdate update = BaselineUpdate.Compare(existing, violations.Entries, violations.Suppressed);
             BaselineService.Write(target, update.Shrunk);
             await env.Output.WriteLineAsync(update.Summary);
             return ExitCodes.Ok;
@@ -175,6 +175,7 @@ internal static class BaselineCommand
                 : repoRooted;
             int total = 0;
             int left = 0;
+            int suppressed = 0;
             bool newErrors = false;
             List<string> lines = [];
             foreach ((string id, BaselineTarget target) in baselines)
@@ -188,23 +189,23 @@ internal static class BaselineCommand
                 }
 
                 RuleViolations? current = violations.GetValueOrDefault(id);
-                BaselineUpdate update = BaselineUpdate.Compare(baseline, current?.Entries ?? []);
+                BaselineUpdate update = BaselineUpdate.Compare(baseline, current?.Entries ?? [], current?.Suppressed ?? []);
                 total += baseline.Entries.Count;
                 left += update.Shrunk.Entries.Count;
+                suppressed += update.Suppressed.Count;
                 newErrors |= update.New.Count > 0 && current?.Rule.DiagnosticSeverity == DiagnosticSeverity.Error;
                 string where = target.InStore ? " [user store]" : "";
                 lines.Add((current is null ? update.Summary + " (no project runs this rule any more.)" : update.Summary) + where);
             }
 
-            int fixedCount = total - left;
-            await env.Output.WriteLineAsync($"{left} of {total} baselined violations remain ({fixedCount} fixed) across {baselines.Count} {(baselines.Count == 1 ? "baseline" : "baselines")}.");
+            await env.Output.WriteLineAsync($"{left} of {total} baselined violations remain ({BaselineUpdate.Gone(total - left - suppressed, suppressed)}) across {baselines.Count} {(baselines.Count == 1 ? "baseline" : "baselines")}.");
             await env.Output.WriteLineAsync();
             foreach (string line in lines)
             {
                 await env.Output.WriteLineAsync("  " + line);
             }
 
-            if (fixedCount > 0)
+            if (left < total)
             {
                 await env.Output.WriteLineAsync("\nShrink the files with: sagaro-rules baseline --all --update");
             }

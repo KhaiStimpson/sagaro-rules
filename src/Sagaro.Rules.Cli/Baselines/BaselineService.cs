@@ -37,7 +37,8 @@ internal static class BaselineService
                 string relative = RepoPath.Relative(byRoot.Key, scanned.Document.FilePath!);
                 foreach (FingerprintedFinding fingerprinted in BaselineFingerprint.ForFile(byRoot, relative))
                 {
-                    byRule[fingerprinted.Finding.Rule.Id].Entries.Add(fingerprinted.Entry);
+                    RuleViolations violations = byRule[fingerprinted.Finding.Rule.Id];
+                    (scanned.Suppressed.Contains(fingerprinted.Finding) ? violations.Suppressed : violations.Entries).Add(fingerprinted.Entry);
                 }
             }
         }

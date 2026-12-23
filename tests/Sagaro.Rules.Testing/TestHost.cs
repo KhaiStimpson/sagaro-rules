@@ -6,6 +6,7 @@ using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CodeRefactorings;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
 using Sagaro.Rules.Core.Authoring;
 using Sagaro.Rules.Core.Rules;
 using Sagaro.Rules.Engine;
@@ -63,6 +64,23 @@ public sealed class TestHost
     public TestHost WithAssemblyName(string assemblyName)
     {
         Project = Project.Solution.WithProjectAssemblyName(Project.Id, assemblyName).GetProject(Project.Id)!;
+        return this;
+    }
+
+    /// <summary>Raises warnings to errors as the compiler's options do: <paramref name="id"/> as <c>WarningsAsErrors</c> does, or every warning as <c>TreatWarningsAsErrors</c> does (null).</summary>
+    public TestHost WithWarningsAsErrors(string? id = null)
+    {
+        CompilationOptions options = Project.CompilationOptions!;
+        Project = Project.WithCompilationOptions(id is null
+            ? options.WithGeneralDiagnosticOption(ReportDiagnostic.Error)
+            : options.WithSpecificDiagnosticOptions(options.SpecificDiagnosticOptions.SetItem(id, ReportDiagnostic.Error)));
+        return this;
+    }
+
+    /// <summary>Adds an <c>.editorconfig</c> next to the project file; its <c>dotnet_diagnostic</c> severities apply.</summary>
+    public TestHost WithEditorConfig(string text)
+    {
+        Project = Project.AddAnalyzerConfigDocument(".editorconfig", SourceText.From(text), filePath: TestPaths.ProjectDirectory + ".editorconfig").Project;
         return this;
     }
 

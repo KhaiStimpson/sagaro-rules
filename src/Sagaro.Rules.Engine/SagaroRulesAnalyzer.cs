@@ -23,7 +23,7 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
     internal const string PropBaselined = "SagaroRules.Baselined";
 
     /// <summary>Per-rule descriptors (title, severity, help link), made once per compiled rule set.</summary>
-    private static readonly ConditionalWeakTable<CompiledRuleSet, Dictionary<Rule, DiagnosticDescriptor>> DescriptorsByRuleSet = new();
+    private static readonly ConditionalWeakTable<CompiledRuleSet, Dictionary<Rule, RuleDescriptors>> DescriptorsByRuleSet = new();
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         Descriptors.Pool.Add(Descriptors.ConfigError);
@@ -44,7 +44,7 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
         }
 
         CompiledRuleSet rules = CompiledRuleSetCache.GetOrCreate(files);
-        Dictionary<Rule, DiagnosticDescriptor> descriptors = DescriptorsByRuleSet.GetValue(rules, CreateDescriptors);
+        Dictionary<Rule, RuleDescriptors> descriptors = DescriptorsByRuleSet.GetValue(rules, CreateDescriptors);
         string? assemblyName = start.Compilation.AssemblyName;
         BaselineSet baselines = BaselineSet.FromAdditionalFiles(start.Options.AdditionalFiles, start.Options.AnalyzerConfigOptionsProvider, start.CancellationToken);
 
@@ -79,9 +79,9 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
     /// Roslyn descriptors are fixed per id, so each rule gets its own descriptor with the pool id it claims,
     /// its title, its severity as the default, and its help link.
     /// </summary>
-    private static Dictionary<Rule, DiagnosticDescriptor> CreateDescriptors(CompiledRuleSet rules)
+    private static Dictionary<Rule, RuleDescriptors> CreateDescriptors(CompiledRuleSet rules)
     {
-        Dictionary<Rule, DiagnosticDescriptor> descriptors = [];
+        Dictionary<Rule, RuleDescriptors> descriptors = [];
         foreach (CompiledRule compiled in rules.Rules)
         {
             Rule rule = compiled.Rule;
@@ -90,21 +90,28 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
                 continue;
             }
 
-            descriptors[rule] = new DiagnosticDescriptor(
+            // WarningsAsErrors and .editorconfig severities replace whatever severity a finding is reported with, hidden
+            // included, unless its descriptor is tagged NotConfigurable. Without the tag, raising a rule cancels its baseline.
+            descriptors[rule] = new RuleDescriptors(
+                Create(rule.DiagnosticSeverity ?? DiagnosticSeverity.Warning),
+                Create(DiagnosticSeverity.Hidden, WellKnownDiagnosticTags.NotConfigurable));
+
+            DiagnosticDescriptor Create(DiagnosticSeverity severity, params string[] tags) => new(
                 pool.Id,
                 rule.Title,
                 "{0}",
                 Descriptors.Category,
-                rule.DiagnosticSeverity ?? DiagnosticSeverity.Warning,
+                severity,
                 isEnabledByDefault: true,
-                helpLinkUri: rule.HelpUrl ?? RuleIds.DefaultHelpUrl(rule.Id));
+                helpLinkUri: rule.HelpUrl ?? RuleIds.DefaultHelpUrl(rule.Id),
+                customTags: tags);
         }
 
         return descriptors;
     }
 
-    /// <summary>A baselined finding (<c>.sagaro/baseline/</c>) is reported as hidden; new ones keep the rule's severity.</summary>
-    private static Diagnostic ToDiagnostic(RuleFinding finding, DiagnosticDescriptor descriptor, bool baselined)
+    /// <summary>A baselined finding (<c>.sagaro/baseline/</c>) is reported as hidden, whatever the project's settings; new ones keep the rule's severity.</summary>
+    private static Diagnostic ToDiagnostic(RuleFinding finding, RuleDescriptors descriptors, bool baselined)
     {
         ImmutableDictionary<string, string?>.Builder props = ImmutableDictionary.CreateBuilder<string, string?>();
         props[PropRuleId] = finding.Rule.Id;
@@ -124,7 +131,14 @@ public sealed class SagaroRulesAnalyzer : DiagnosticAnalyzer
             props[PropBaselined] = "true";
         }
 
-        DiagnosticSeverity severity = baselined ? DiagnosticSeverity.Hidden : descriptor.DefaultSeverity;
-        return Diagnostic.Create(descriptor, finding.Location, severity, additionalLocations: null, props.ToImmutable(), finding.DisplayMessage);
+        return Diagnostic.Create(baselined ? descriptors.Baselined : descriptors.New, finding.Location, props.ToImmutable(), finding.DisplayMessage);
+    }
+
+    /// <summary>What a rule's findings are reported with: the new ones, and the ones a baseline records.</summary>
+    private sealed class RuleDescriptors(DiagnosticDescriptor @new, DiagnosticDescriptor baselined)
+    {
+        public DiagnosticDescriptor New { get; } = @new;
+
+        public DiagnosticDescriptor Baselined { get; } = baselined;
     }
 }

@@ -48,7 +48,16 @@ public sealed class PackageFixture : IAsyncDisposable
     {
         PackedPackage package = await PackageAsync();
         PackedPackage rulePack = await RulePackAsync();
-        return new RulePackRepo(CopyRulePackSample(package, Path.Combine(_work.Path, "rulepack-" + Guid.NewGuid().ToString("N"))), package.Version, rulePack.Version);
+        return new RulePackRepo(CopyRulePackSample(package, Path.Combine(_work.Path, "rulepack-" + Guid.NewGuid().ToString("N"))), "consumer", "PackConsumer.slnx", package.Version, rulePack.Version);
+    }
+
+    /// <summary>A fresh copy of samples/EssentialsConsumer that restores the packages just packed.</summary>
+    internal async Task<RulePackRepo> EssentialsRepoAsync()
+    {
+        PackedPackage package = await PackageAsync();
+        PackedPackage essentials = await EssentialsAsync();
+        string repo = CopyConsumer(package, RepoPaths.EssentialsConsumer, Path.Combine(_work.Path, "essentials-" + Guid.NewGuid().ToString("N")));
+        return new RulePackRepo(repo, ".", "EssentialsConsumer.slnx", package.Version, essentials.Version);
     }
 
     public async ValueTask DisposeAsync()
@@ -136,17 +145,22 @@ public sealed class PackageFixture : IAsyncDisposable
     private async Task<ConsumerBuild> BuildConsumerAsync(string sample, string solution)
     {
         PackedPackage package = await PackageAsync();
-        string consumer = Path.Combine(_work.Path, Path.GetFileName(sample));
-        CopyDirectory(sample, consumer);
-        Directory.CreateDirectory(Path.Combine(consumer, ".git"));
-        File.WriteAllText(Path.Combine(consumer, ".git", "HEAD"), "ref: refs/heads/main\n"); // the folder a pack's scope globs are relative to
-        UseLocalPackages(consumer, package);
+        string consumer = CopyConsumer(package, sample, Path.Combine(_work.Path, Path.GetFileName(sample)));
 
         ProcessResult result = await ChildProcess.DotNetAsync(
             consumer,
             new Dictionary<string, string?> { ["SAGARO_NO_STORE"] = "1" },
             ["build", solution, $"-p:SagaroRulesVersion={package.Version}", "--disable-build-servers", "-tl:off", "-clp:NoSummary"]);
         return new ConsumerBuild(result, BuildDiagnostic.Parse(result.Output));
+    }
+
+    private static string CopyConsumer(PackedPackage package, string sample, string destination)
+    {
+        CopyDirectory(sample, destination);
+        Directory.CreateDirectory(Path.Combine(destination, ".git"));
+        File.WriteAllText(Path.Combine(destination, ".git", "HEAD"), "ref: refs/heads/main\n"); // the folder a pack's scope globs are relative to
+        UseLocalPackages(destination, package);
+        return destination;
     }
 
     /// <summary>Points a copied sample's nuget.config at the folder the packages were just packed to.</summary>

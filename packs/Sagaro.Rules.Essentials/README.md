@@ -23,6 +23,14 @@ Reference both packages in the root `Directory.Build.props`. The pack needs `Sag
 
 In a repo that already breaks some of the rules, `sagaro-rules baseline --all` records today's findings, so the build only reports new ones.
 
+To make new findings fail the build, name the rules in the same `Directory.Build.props`. Baselined findings don't fail it (from `Sagaro.Rules` 0.2.1):
+
+```xml
+<PropertyGroup>
+  <WarningsAsErrors>$(WarningsAsErrors);SR5000;SR5010;SR5011;SR5020;SR5030</WarningsAsErrors>
+</PropertyGroup>
+```
+
 ## What it checks
 
 - **Test code is left out**: every file under a folder named `test`, `tests`, `*.Test`, `*.Tests`, `*.UnitTests` and so on.
@@ -33,6 +41,8 @@ In a repo that already breaks some of the rules, `sagaro-rules baseline --all` r
   [benchmarks/**.cs]
   dotnet_diagnostic.SR5011.severity = none
   ```
+
+  `WarningsAsErrors` wins over this. If a rule is off in some folders and an error elsewhere, set `severity = error` in `.editorconfig` too, instead of naming it in `WarningsAsErrors`.
 
 - To allow one line, use `#pragma warning disable SR5011` with the reason in a comment.
 - To switch a rule off or replace it for the whole repo, see [Change what a pack does](https://github.com/KhaiStimpson/sagaro-rules/blob/main/docs/packs.md#change-what-a-pack-does). To check tests too, replace the rule with a copy that has no `scope`.

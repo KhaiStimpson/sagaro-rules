@@ -37,7 +37,8 @@ Add a file with the rule's id to the repo's `.sagaro/rules/` (every project) or 
 | Switch a rule off | `id: SR8903` and `enabled: false` |
 | Switch on a rule the pack ships off | `id: SR8901` and `enabled: true`, and nothing else |
 | Replace a rule with your own | A whole rule file with the pack rule's id |
-| Change only its severity | `.editorconfig`: `dotnet_diagnostic.SR8900.severity = error` |
+| Make new findings fail the build | No file: `<WarningsAsErrors>$(WarningsAsErrors);SR8900</WarningsAsErrors>` in `Directory.Build.props` ([why this one](cli.md#fail-the-build-on-new-findings)) |
+| Change its severity for some files | `.editorconfig`: `dotnet_diagnostic.SR8900.severity = suggestion` |
 
 - The switch-on file runs **the pack's rule as the pack has it**, so there is no copy to keep up to date. It can't change
   anything else: another key without `match`, `require` or `forbid` is an error, not a partial override.
@@ -63,7 +64,7 @@ Two packs with the same id clash and neither rule runs; a repo rule with that id
 ### Existing violations
 
 `sagaro-rules baseline SR8900` (or `--all`) works as for any rule. The file goes in the repo's `.sagaro/baseline/`, and
-new violations are still reported. See [cli.md](cli.md#baseline).
+new violations are still reported, as errors if you raise the rule. See [cli.md](cli.md#baseline).
 
 ### Scope globs
 

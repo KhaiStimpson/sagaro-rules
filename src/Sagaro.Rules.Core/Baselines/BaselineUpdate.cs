@@ -8,11 +8,12 @@ namespace Sagaro.Rules.Core.Baselines;
 /// </summary>
 public sealed class BaselineUpdate
 {
-    private BaselineUpdate(Baseline previous, Baseline shrunk, IReadOnlyList<BaselineEntry> fixedEntries, IReadOnlyList<BaselineEntry> newEntries)
+    private BaselineUpdate(Baseline previous, Baseline shrunk, IReadOnlyList<BaselineEntry> fixedEntries, IReadOnlyList<BaselineEntry> suppressed, IReadOnlyList<BaselineEntry> newEntries)
     {
         Previous = previous;
         Shrunk = shrunk;
         Fixed = fixedEntries;
+        Suppressed = suppressed;
         New = newEntries;
     }
 
@@ -24,6 +25,9 @@ public sealed class BaselineUpdate
     /// <summary>Baselined violations that are gone.</summary>
     public IReadOnlyList<BaselineEntry> Fixed { get; }
 
+    /// <summary>Baselined violations that the code now suppresses (e.g. with <c>#pragma warning disable</c>): they no longer need an entry.</summary>
+    public IReadOnlyList<BaselineEntry> Suppressed { get; }
+
     /// <summary>Violations that are not baselined (they are reported at full severity).</summary>
     public IReadOnlyList<BaselineEntry> New { get; }
 
@@ -32,7 +36,7 @@ public sealed class BaselineUpdate
     {
         get
         {
-            string text = string.Format(CultureInfo.InvariantCulture, "{0}: {1} baselined → {2} ({3} fixed).", Previous.RuleId, Previous.Entries.Count, Shrunk.Entries.Count, Fixed.Count);
+            string text = string.Format(CultureInfo.InvariantCulture, "{0}: {1} baselined → {2} ({3}).", Previous.RuleId, Previous.Entries.Count, Shrunk.Entries.Count, Gone(Fixed.Count, Suppressed.Count));
             return New.Count switch
             {
                 0 => text,
@@ -42,14 +46,20 @@ public sealed class BaselineUpdate
         }
     }
 
-    public static BaselineUpdate Compare(Baseline previous, IEnumerable<BaselineEntry> current)
+    /// <summary><c>5 fixed</c>, or <c>5 fixed, 2 suppressed</c>.</summary>
+    public static string Gone(int fixedCount, int suppressedCount) =>
+        string.Format(CultureInfo.InvariantCulture, suppressedCount == 0 ? "{0} fixed" : "{0} fixed, {1} suppressed", fixedCount, suppressedCount);
+
+    /// <summary>Compares with the violations that are reported now (<paramref name="current"/>) and the ones the code suppresses.</summary>
+    public static BaselineUpdate Compare(Baseline previous, IEnumerable<BaselineEntry> current, IEnumerable<BaselineEntry> suppressed)
     {
         List<BaselineEntry> now = [.. current];
         HashSet<string> nowFingerprints = new(now.Select(e => e.Fingerprint), StringComparer.Ordinal);
         HashSet<string> previousFingerprints = new(previous.Entries.Select(e => e.Fingerprint), StringComparer.Ordinal);
         List<BaselineEntry> kept = [.. previous.Entries.Where(e => nowFingerprints.Contains(e.Fingerprint))];
-        List<BaselineEntry> fixedEntries = [.. previous.Entries.Where(e => !nowFingerprints.Contains(e.Fingerprint))];
+        HashSet<string> suppressedFingerprints = new(suppressed.Select(e => e.Fingerprint), StringComparer.Ordinal);
+        ILookup<bool, BaselineEntry> gone = previous.Entries.Where(e => !nowFingerprints.Contains(e.Fingerprint)).ToLookup(e => suppressedFingerprints.Contains(e.Fingerprint));
         List<BaselineEntry> newEntries = [.. now.Where(e => !previousFingerprints.Contains(e.Fingerprint))];
-        return new BaselineUpdate(previous, new Baseline(previous.RuleId, kept), fixedEntries, newEntries);
+        return new BaselineUpdate(previous, new Baseline(previous.RuleId, kept), [.. gone[false]], [.. gone[true]], newEntries);
     }
 }

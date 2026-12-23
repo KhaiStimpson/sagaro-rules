@@ -26,6 +26,8 @@ internal static class SolutionScan
                 continue;
             }
 
+            List<(Document Document, ImmutableArray<RuleFinding> Findings)> scanned = [];
+            Compilation? compilation = null;
             foreach (Document document in project.Documents.OrderBy(d => d.FilePath, StringComparer.OrdinalIgnoreCase))
             {
                 if (document.FilePath is not { } path || IsGenerated(path) || (include is not null && !include(path)) || !seen.Add(path))
@@ -40,7 +42,20 @@ internal static class SolutionScan
                 }
 
                 ImmutableArray<RuleFinding> findings = RuleEvaluator.Analyze(rules, model.SyntaxTree, model, project.AssemblyName, path, cancellationToken);
-                yield return new DocumentFindings(project, document, findings);
+                scanned.Add((document, findings));
+                compilation = model.Compilation;
+            }
+
+            if (compilation is null)
+            {
+                continue;
+            }
+
+            // Once per project: Roslyn reads every global suppression again on each call.
+            ImmutableHashSet<RuleFinding> suppressed = Suppressions.In([.. scanned.SelectMany(s => s.Findings)], compilation);
+            foreach ((Document document, ImmutableArray<RuleFinding> findings) in scanned)
+            {
+                yield return new DocumentFindings(project, document, findings, suppressed);
             }
         }
     }

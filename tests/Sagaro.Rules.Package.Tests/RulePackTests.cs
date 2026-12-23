@@ -61,6 +61,43 @@ public sealed class RulePackTests(PackageFixture fixture)
     }
 
     [Fact]
+    public async Task Given_suppressed_code_When_building_and_checking_Then_both_leave_it_out_and_a_baseline_of_the_rest_matches_the_build()
+    {
+        RulePackRepo repo = (await fixture.RulePackRepoAsync()).WithoutOwnRules()
+            .WithFile("src/Contoso.Storefront/Suppressed.cs", """
+                using System.Diagnostics.CodeAnalysis;
+
+                [assembly: SuppressMessage("SagaroRules", "SR8900", Scope = "member", Target = "~M:Contoso.Storefront.Suppressed.Globally~System.DateTime")]
+
+                namespace Contoso.Storefront;
+
+                public sealed class Suppressed
+                {
+                    public DateTime Globally() => DateTime.Now;
+
+                    [SuppressMessage("SagaroRules", "SR8900")]
+                    public DateTime ByAttribute() => DateTime.Now;
+
+                    public DateTime OnlyTheFirst()
+                    {
+                #pragma warning disable SR8900 // the reason
+                        DateTime first = DateTime.Now;
+                #pragma warning restore SR8900
+                        return first > DateTime.Now ? first : default;
+                    }
+                }
+                """);
+
+        string[] built = await repo.BuildAsync();
+        string[] check = await repo.CheckAsync();
+        await repo.SagaroInConsumerAsync("baseline", "--all", "PackConsumer.slnx");
+
+        built.Where(d => d.StartsWith("Suppressed.cs", StringComparison.Ordinal)).ShouldHaveSingleItem().ShouldStartWith("Suppressed.cs(19,24) SR8900:");
+        check.ShouldBe(built);
+        (await repo.BuildAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Given_the_packs_own_project_When_testing_Then_every_rules_examples_run_also_those_shipped_off()
     {
         RulePackRepo repo = await fixture.RulePackRepoAsync();
