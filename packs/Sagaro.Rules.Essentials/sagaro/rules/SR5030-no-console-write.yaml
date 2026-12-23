@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
+# Off by default: a console app writes to the console. A desktop app or service switches it on with a rule file that has
+# only this id and 'enabled: true'.
+id: SR5030
+title: "Don't write to the console"
+severity: warning
+message: "Don't write to the console: use the app's logger"
+helpUrl: https://github.com/KhaiStimpson/sagaro-rules/blob/main/packs/Sagaro.Rules.Essentials/README.md#sr5030
+enabled: false
+match:
+  - System.Console.WriteLine()
+  - System.Console.WriteLine($a$)
+  - System.Console.WriteLine($a$, $b$)
+  - System.Console.WriteLine($a$, $b$, $c$)
+  - System.Console.WriteLine($a$, $b$, $c$, $d$)
+  - System.Console.WriteLine   # passed as a delegate
+  - System.Console.Write($a$)
+  - System.Console.Write($a$, $b$)
+  - System.Console.Write($a$, $b$, $c$)
+  - System.Console.Write($a$, $b$, $c$, $d$)
+  - System.Console.Write   # passed as a delegate
+scope:
+  exclude: ["**/test/**", "**/tests/**", "**/*.Test/**", "**/*.*Tests/**"]
+examples:
+  bad: |
+    void Loaded(int plans) => System.Console.WriteLine("Loaded {0} plans", plans);
+  good: |
+    void Loaded(int plans, Microsoft.Extensions.Logging.ILogger log) => log.LogInformation("Loaded {Plans} plans", plans);

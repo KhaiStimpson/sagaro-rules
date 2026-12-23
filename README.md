@@ -109,7 +109,7 @@ Neither IDE updates the VSIXs by itself; install the next release's files over t
 
 ### From source
 
-`./tools/pack-and-verify.ps1` packs `artifacts/packages/Sagaro.Rules.0.1.0.nupkg` and builds a clean consumer from it ([`samples/PackageConsumer/nuget.config`](samples/PackageConsumer/nuget.config) shows the package source). `./tools/build-release.ps1` builds every file a release attaches into `artifacts/release/` (Windows, with Visual Studio 2026 for the VS extension). Extension builds: [VS Code](extensions/vscode/README.md), [Visual Studio](extensions/vs/README.md).
+`./tools/pack-and-verify.ps1` packs `Sagaro.Rules` and `Sagaro.Rules.Essentials` into `artifacts/packages/` and builds clean consumers from them ([`samples/PackageConsumer/nuget.config`](samples/PackageConsumer/nuget.config) shows the package source). `./tools/build-release.ps1` builds every file a release attaches into `artifacts/release/` (Windows, with Visual Studio 2026 for the VS extension). Extension builds: [VS Code](extensions/vscode/README.md), [Visual Studio](extensions/vs/README.md).
 
 ## Docs
 
@@ -125,6 +125,7 @@ Neither IDE updates the VSIXs by itself; install the next release's files over t
 | [protocol.md](docs/protocol.md) | The `serve` JSON-RPC protocol (v2) between the server and the extensions |
 | [pr-bot.md](docs/pr-bot.md) | The GitHub App: commands, replay, configuration, setup |
 | [packs.md](docs/packs.md) | Rule packs: use one, override it, write one |
+| [Sagaro.Rules.Essentials](packs/Sagaro.Rules.Essentials/README.md) | The first rule pack: system clock, blocking calls, `HttpClient`, console |
 | [packaging.md](docs/packaging.md) | What's in the package and how rule files reach the analyzer |
 | [releasing.md](docs/releasing.md) | Versioning and cutting a release |
 | [performance.md](docs/performance.md) | Measured cost: per document, on `dotnet build`, and in the server |
@@ -149,8 +150,8 @@ extensions/claude/            the Claude Code plugin: MCP server config, hooks, 
 extensions/marketplace/       Marketplace listing copy
 schema/                       JSON schemas for rule files and the user store's config.yaml and repos.yaml
 tests/                        Core, Engine, Package, Cli, PrBot and Samples tests, plus the shared Testing kit
-samples/                      a stand-in customer repo: Contoso.Orders(.Api), Bookings (the dogfood app), PackageConsumer, RulePack
-packs/                        registry.yaml: which rule pack owns which ids
+samples/                      a stand-in customer repo: Contoso.Orders(.Api), Bookings (the dogfood app), PackageConsumer, EssentialsConsumer, RulePack
+packs/                        Sagaro.Rules.Essentials, the rule pack released with Sagaro.Rules, and registry.yaml: which rule pack owns which ids
 tools/                        pack-and-verify.ps1, prbot-replay, bench, screenshots
 assets/icon/                  the product icon
 ```

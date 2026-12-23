@@ -25,6 +25,17 @@ An ASP.NET Core controllers project on top of Contoso.Orders. `dotnet build samp
 
 Contoso.Orders is built as a dependency with `RunAnalyzers=false` (its SR0003 error would otherwise stop the API from compiling). For the same reason the API is in `SagaroRules.sln` but not part of the solution build: the solution would build Contoso.Orders twice with different settings.
 
+## EssentialsConsumer
+
+A repo that references only `Sagaro.Rules` and the [`Sagaro.Rules.Essentials`](../packs/Sagaro.Rules.Essentials/README.md) pack, from `artifacts/packages`. `./tools/pack-and-verify.ps1` packs both and builds it.
+
+| Project | Target | Reported |
+|---|---|---|
+| Contoso.Pricing | .NET Standard 2.0 | SR5000, SR5010, SR5011, SR5020 |
+| Contoso.Legacy | .NET Framework 4.7.2 | the same |
+| Contoso.Till | .NET 10 | the same, and SR5030, which its own `.sagaro/rules` switches on |
+| Contoso.Pricing.Tests | .NET 10 | nothing: the pack leaves test code out |
+
 ## RulePack
 
 A [rule pack](../docs/packs.md), `Contoso.Rules.Sample`, and `consumer/`, a repo that uses it. Both use the real packages from `artifacts/packages`, not the engine from source:

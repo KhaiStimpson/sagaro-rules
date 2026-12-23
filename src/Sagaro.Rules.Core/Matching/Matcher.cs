@@ -181,7 +181,7 @@ public static class Matcher
             case ObjectCreationExpressionSyntax po when cand is ObjectCreationExpressionSyntax co:
                 return MatchType(state, po.Type, co.Type)
                     && MatchArguments(state, po.ArgumentList?.Arguments ?? default, co.ArgumentList?.Arguments ?? default, co)
-                    && MatchOptional(state, po.Initializer, co.Initializer)
+                    && MatchInitializer(state, po.Initializer, co.Initializer)
                     && state.Pair(po, co);
 
             case ObjectCreationExpressionSyntax po when cand is ImplicitObjectCreationExpressionSyntax ic:
@@ -189,7 +189,7 @@ public static class Matcher
                 return state.Model is not null
                     && !po.Type.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Any(p.IsPlaceholder)
                     && MatchArguments(state, po.ArgumentList?.Arguments ?? default, ic.ArgumentList.Arguments, ic)
-                    && MatchOptional(state, po.Initializer, ic.Initializer)
+                    && MatchInitializer(state, po.Initializer, ic.Initializer)
                     && state.Pair(po, ic);
 
             case ObjectCreationExpressionSyntax:
@@ -268,8 +268,12 @@ public static class Matcher
         return true;
     }
 
-    private static bool MatchOptional(MatchState state, SyntaxNode? pat, SyntaxNode? cand) =>
-        pat is null ? cand is null : cand is not null && Match(state, pat, cand);
+    /// <summary>
+    /// <c>new T { X = 1 }</c> still creates a <c>T</c>, so a ban rule written without an initializer reports it; a replace
+    /// rule would drop the initializer, so it needs one in its pattern.
+    /// </summary>
+    private static bool MatchInitializer(MatchState state, InitializerExpressionSyntax? pat, InitializerExpressionSyntax? cand) =>
+        pat is null ? cand is null || !state.Pattern.Rule.IsReplaceRule : cand is not null && Match(state, pat, cand);
 
     /// <summary><c>a == b</c> also matches <c>b == a</c>, and <c>a &gt; b</c> matches <c>b &lt; a</c>.</summary>
     private static bool MatchBinary(MatchState state, BinaryExpressionSyntax pat, BinaryExpressionSyntax cand)
@@ -554,7 +558,9 @@ public static class Matcher
         ExpressionSyntax standalone = Substitute(state, Standalone((ExpressionSyntax)pat));
         SymbolInfo spec = model.GetSpeculativeSymbolInfo(position, standalone, SpeculativeBindingOption.BindAsExpression);
         ISymbol? patternSymbol = spec.Symbol ?? (spec.CandidateSymbols.Length == 1 ? spec.CandidateSymbols[0] : null);
-        return SameSymbol(candidateSymbol, patternSymbol);
+        return SameSymbol(candidateSymbol, patternSymbol)
+            // A bare method name in the pattern means the method group: whichever overload the code picked is one of them.
+            || (pat is MemberAccessExpressionSyntax or SimpleNameSyntax && spec.CandidateSymbols.Any(s => SameSymbol(candidateSymbol, s)));
     }
 
     private static bool ReferencesOuterDeclaredName(CompiledPattern p, SyntaxNode node)

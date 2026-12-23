@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Packs the Sagaro.Rules.Essentials rule pack: YAML and props files, no DLLs (docs/packs.md). It is versioned and released
+    with Sagaro.Rules. Checks: tests/Sagaro.Rules.Package.Tests. Release steps: docs/releasing.md.
+  -->
+  <PropertyGroup>
+    <!-- Every example has to be found with the oldest framework the pack supports. -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackageId>Sagaro.Rules.Essentials</PackageId>
+    <Title>Sagaro Rules Essentials</Title>
+    <Description>A rule pack for Sagaro Rules: no direct system clock reads, no blocking on tasks or threads, no scattered HttpClients and, if you switch it on, no console output.</Description>
+    <PackageTags>sagaro-rules-pack;sagaro;rules;coding-standards;async;timeprovider;httpclient</PackageTags>
+    <PackageProjectUrl>https://github.com/KhaiStimpson/sagaro-rules</PackageProjectUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReleaseNotes>https://github.com/KhaiStimpson/sagaro-rules/blob/main/CHANGELOG.md</PackageReleaseNotes>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <PackageOutputPath Condition="'$(PackageOutputPath)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\packages\</PackageOutputPath>
+  </PropertyGroup>
+
+  <!-- The project gets its own rules the way a consumer does, so `sagaro-rules test` runs their examples. Sagaro.Rules' part comes from source. -->
+  <Import Project="..\..\src\Sagaro.Rules.Package\buildTransitive\Sagaro.Rules.props" />
+  <Import Project="buildTransitive\Sagaro.Rules.Essentials.props" />
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\assets\icon\sagaro-rules-128.png" Pack="true" PackagePath="icon.png" Visible="false" />
+    <None Include="sagaro\**" Pack="true" PackagePath="sagaro\" />
+    <None Include="buildTransitive\**" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="build\**" Pack="true" PackagePath="build\" />
+  </ItemGroup>
+
+  <Import Project="..\..\src\Sagaro.Rules.Package\buildTransitive\Sagaro.Rules.targets" />
+
+</Project>

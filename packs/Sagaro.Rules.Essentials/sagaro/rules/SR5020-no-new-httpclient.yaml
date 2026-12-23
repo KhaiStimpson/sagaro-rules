@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/KhaiStimpson/sagaro-rules/main/schema/sagaro-rule.schema.json
+id: SR5020
+title: "Don't create an HttpClient"
+severity: warning
+message: "Don't create an HttpClient here: inject one, or get it from IHttpClientFactory, so connections are reused"
+helpUrl: https://github.com/KhaiStimpson/sagaro-rules/blob/main/packs/Sagaro.Rules.Essentials/README.md#sr5020
+match:
+  - new System.Net.Http.HttpClient()
+  - new System.Net.Http.HttpClient($handler$)
+  - new System.Net.Http.HttpClient($handler$, $disposeHandler$)
+scope:
+  exclude: ["**/test/**", "**/tests/**", "**/*.Test/**", "**/*.*Tests/**"]
+examples:
+  bad: |
+    var http = new System.Net.Http.HttpClient();
+  good: |
+    System.Net.Http.HttpClient Rates(System.Net.Http.IHttpClientFactory clients) => clients.CreateClient("rates");

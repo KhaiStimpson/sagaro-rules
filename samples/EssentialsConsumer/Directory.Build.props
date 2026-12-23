@@ -1,0 +1,17 @@
+<Project>
+  <!--
+    A customer repo that references only Sagaro.Rules and the Sagaro.Rules.Essentials pack, both from the local pack output.
+    Deliberately does not import samples/ or the root Directory.Build.props.
+    Verified by tools/pack-and-verify.ps1 and tests/Sagaro.Rules.Package.Tests.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <!-- The version to test: the two packages are always packed and released together. -->
+    <SagaroRulesVersion Condition="'$(SagaroRulesVersion)' == ''">*-*</SagaroRulesVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Sagaro.Rules" Version="$(SagaroRulesVersion)" PrivateAssets="all" />
+    <PackageReference Include="Sagaro.Rules.Essentials" Version="$(SagaroRulesVersion)" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

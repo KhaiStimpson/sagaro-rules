@@ -30,7 +30,7 @@
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 
-  <!-- Only src/Sagaro.Rules.Package produces a package (Sagaro.Rules); Core and Engine ship inside it. -->
+  <!-- Off unless a project says otherwise: Core and Engine ship inside the Sagaro.Rules package (src/Sagaro.Rules.Package). -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
   </PropertyGroup>

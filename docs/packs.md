@@ -4,7 +4,10 @@
 the IDEs and the CLI of that repo. The repo's own rules still win. A pack holds YAML and a props file, no DLLs, so it
 can't run code.
 
-A complete one, with a repo that uses it: [`samples/RulePack`](../samples/README.md#rulepack).
+**[`Sagaro.Rules.Essentials`](../packs/Sagaro.Rules.Essentials/README.md)** is a ready-made one: system clock, blocking calls,
+`HttpClient` and console output. It is released with `Sagaro.Rules`, at the same version.
+
+A complete sample, with a repo that uses it: [`samples/RulePack`](../samples/README.md#rulepack).
 
 ## Use a pack
 

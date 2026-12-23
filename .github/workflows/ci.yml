@@ -85,7 +85,7 @@ jobs:
       # Contoso.Orders fails by design, and the CLI test project runs separately.
       - name: Build
         run: |
-          $projects = Get-ChildItem src, tests -Recurse -Filter *.csproj |
+          $projects = Get-ChildItem src, packs, tests -Recurse -Filter *.csproj |
             Where-Object { $_.FullName -notmatch '[\\/]Fixtures[\\/]' -and $_.Name -ne 'Sagaro.Rules.Cli.Tests.csproj' } |
             ForEach-Object { [IO.Path]::GetRelativePath($PWD.Path, $_.FullName).Replace('/', '\') }
           @{ solution = @{ path = 'SagaroRules.sln'; projects = $projects } } |
@@ -95,7 +95,7 @@ jobs:
       - name: Test
         run: dotnet test --solution ci.slnf -c Release --no-build
 
-      - name: Pack and verify from a clean consumer
+      - name: Pack and verify from clean consumers
         run: ./tools/pack-and-verify.ps1
 
       # Every sample rule's examples (bad -> one finding, good -> none, fix(bad) == good) and rule file checks, via the CLI.
@@ -109,11 +109,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --project src/Sagaro.Rules.Cli -c Release --no-build -- test samples/Bookings/Bookings.slnx
 
-      - name: Upload package
+      - name: Upload packages
         if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v7
         with:
-          name: Sagaro.Rules-nupkg
+          name: Sagaro.Rules-nupkgs
           path: artifacts/packages/*.nupkg
           if-no-files-found: error
 

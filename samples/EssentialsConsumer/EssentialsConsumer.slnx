@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Contoso.Legacy/Contoso.Legacy.csproj" />
+    <Project Path="src/Contoso.Pricing/Contoso.Pricing.csproj" />
+    <Project Path="src/Contoso.Till/Contoso.Till.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Contoso.Pricing.Tests/Contoso.Pricing.Tests.csproj" />
+  </Folder>
+</Solution>

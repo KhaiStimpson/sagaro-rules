@@ -37,6 +37,12 @@ internal static class RepoPaths
 
     public static string PackageConsumer => Path.Combine(Root, "samples", "PackageConsumer");
 
+    /// <summary>The Sagaro.Rules.Essentials rule pack.</summary>
+    public static string EssentialsProject => Path.Combine(Root, "packs", "Sagaro.Rules.Essentials", "Sagaro.Rules.Essentials.csproj");
+
+    /// <summary>A repo that references Sagaro.Rules and the Essentials pack.</summary>
+    public static string EssentialsConsumer => Path.Combine(Root, "samples", "EssentialsConsumer");
+
     /// <summary>The sample rule pack and the repo that uses it.</summary>
     public static string RulePackSample => Path.Combine(Root, "samples", "RulePack");
 
